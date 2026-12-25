@@ -35,6 +35,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -149,20 +150,24 @@ final class MenuPages {
     }
 
     private static List<Tab> wear(Visuals v) {
-        List<Setting> foot = List.of(new Chips("", List.of(
-                Chip.toggle("Original colours", () -> v.ownColors && !v.rainbow, b -> {
-                    v.ownColors = b;
-                    v.rainbow = false;
-                }), Chip.toggle("Rainbow", () -> v.rainbow, b -> v.rainbow = b))),
-                new Swatches("Own colour", () -> v.cosmeticColor, i -> {
-                    v.cosmeticColor = i;
-                    v.ownColors = false;
-                    v.rainbow = false;
-                }));
+        // The shorter name leaves room for one more button on the page with the capes.
+        Function<String, Chip> original = name -> Chip.toggle(name, () -> v.ownColors && !v.rainbow, b -> {
+            v.ownColors = b;
+            v.rainbow = false;
+        });
+        Chip rainbow = Chip.toggle("Rainbow", () -> v.rainbow, b -> v.rainbow = b);
+        Chip wavy = Chip.toggle("Wavy", () -> v.wavyCape, b -> v.wavyCape = b);
+        Swatches color = new Swatches("Own colour", () -> v.cosmeticColor, i -> {
+            v.cosmeticColor = i;
+            v.ownColors = false;
+            v.rainbow = false;
+        });
+        List<Setting> foot = List.of(new Chips("", List.of(original.apply("Original colours"), rainbow)), color);
+        List<Setting> capeFoot = List.of(new Chips("", List.of(wavy, original.apply("Original"), rainbow)), color);
         List<Tab> all = new ArrayList<>();
         all.add(worn("Head", Show.FRONT, foot, Visuals.HeadCosmetic.class, () -> v.head, (x, e) -> x.head = e, Shot.FACE));
         all.add(worn("Wings", Show.BACK, foot, Visuals.BackCosmetic.class, () -> v.back, (x, e) -> x.back = e, Shot.BEHIND));
-        all.add(worn("Cape", Show.BACK, foot, Visuals.Cape.class, () -> v.cape, (x, e) -> x.cape = e, Shot.CAPE));
+        all.add(worn("Cape", Show.BACK, capeFoot, Visuals.Cape.class, () -> v.cape, (x, e) -> x.cape = e, Shot.CAPE));
         all.add(worn("Tail", Show.TAIL, foot, Visuals.Tail.class, () -> v.tail, (x, e) -> x.tail = e, Shot.TAIL));
         all.add(worn("Suit", Show.FRONT, foot, Visuals.Suit.class, () -> v.suit, (x, e) -> x.suit = e, Shot.WHOLE));
         all.add(worn("Companion", Show.FRONT, foot, Visuals.Companion.class, () -> v.companion, (x, e) -> x.companion = e,

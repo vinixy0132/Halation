@@ -23,7 +23,12 @@ public final class Visuals {
     }
 
     public enum Cape {
-        NONE, SUNRISE, GALAXY, FLAME, OCEAN, BLOSSOM, AURORA, MOON, DRAGON, SKULL, SWORDS, HEARTS, CIRCUIT, STORM, RUNES,
+        NONE,
+        // Flat ones with a picture, like the game's own.
+        BLACK, WHITE, GLITTER, SYNTHWAVE, MIDNIGHT, WAVE, SAKURA, EMBER, PINES, ROSE, NEON_HEART, BUTTERFLY, ECLIPSE,
+        BLACK_CAT, GHOST, SKYLINE, CLOUDS,
+        // Long cloth with a collar.
+        SUNRISE, GALAXY, FLAME, OCEAN, BLOSSOM, AURORA, MOON, DRAGON, SKULL, SWORDS, HEARTS, CIRCUIT, STORM, RUNES,
         ROYAL, CHECKER, STRIPES
     }
 
@@ -64,6 +69,8 @@ public final class Visuals {
     public HeadCosmetic head = HeadCosmetic.NONE;
     public BackCosmetic back = BackCosmetic.NONE;
     public Cape cape = Cape.NONE;
+    /** Whether capes wave in the wind while the player stands still. */
+    public boolean wavyCape = true;
     public Tail tail = Tail.NONE;
     public Suit suit = Suit.NONE;
     public Companion companion = Companion.NONE;

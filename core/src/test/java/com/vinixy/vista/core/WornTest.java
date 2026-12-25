@@ -225,6 +225,45 @@ class WornTest {
         return out;
     }
 
+    @Test
+    void aFlatCapeOnlyBendsWhenItIsWavy() {
+        Visuals v = new Visuals();
+        v.cape = Visuals.Cape.MIDNIGHT;
+        Outfit wavy = new Outfit(v);
+        v.wavyCape = false;
+        assertFalse(wavy.fits(v));
+        Outfit straight = new Outfit(v);
+        Motion motion = new Motion();
+        double z = 0;
+        double most = 0;
+        for (int tick = 0; tick < 60; tick++) {
+            z += tick < 10 ? 0 : 0.28;
+            motion.tick(0, 0, z, 0, true, false);
+            assertEquals(0, bend(straight, motion.pose(1, tick * 50L)), 1e-6, "straight at tick " + tick);
+            most = Math.max(most, bend(wavy, motion.pose(1, tick * 50L)));
+        }
+        assertTrue(most > 0.04, "bends by " + most);
+    }
+
+    /** How far the corners of the picture stand off the plane through its first, last and one more corner. */
+    private static double bend(Outfit o, Motion.Pose pose) {
+        List<double[]> all = new ArrayList<>();
+        Brush none = new Brush((x, y, z, u, v, argb) -> { });
+        o.drawBody(pose, false, none, new Brush((x, y, z, u, v, argb) -> all.add(new double[] {x, y, z})), none);
+        double[] a = all.getFirst();
+        double[] b = all.get(all.size() - 2);
+        double[] c = all.getLast();
+        double[] n = new double[3];
+        for (int k = 0; k < 3; k++) {
+            int i = (k + 1) % 3;
+            int j = (k + 2) % 3;
+            n[k] = (b[i] - a[i]) * (c[j] - a[j]) - (b[j] - a[j]) * (c[i] - a[i]);
+        }
+        double size = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        return all.stream().mapToDouble(p -> Math.abs((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2]) / size)
+                .max().orElseThrow();
+    }
+
     static Stream<WorldTheme> themes() {
         return Stream.of(WorldTheme.values());
     }

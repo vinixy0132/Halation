@@ -328,6 +328,7 @@ public final class VistaSettings {
         choice(all, "cosmetics.head", Visuals.HeadCosmetic.class, () -> v.head, e -> v.head = e);
         choice(all, "cosmetics.back", Visuals.BackCosmetic.class, () -> v.back, e -> v.back = e);
         choice(all, "cosmetics.cape", Visuals.Cape.class, () -> v.cape, e -> v.cape = e);
+        flag(all, "cosmetics.wavyCape", () -> v.wavyCape, b -> v.wavyCape = b);
         choice(all, "cosmetics.tail", Visuals.Tail.class, () -> v.tail, e -> v.tail = e);
         choice(all, "cosmetics.suit", Visuals.Suit.class, () -> v.suit, e -> v.suit = e);
         choice(all, "cosmetics.companion", Visuals.Companion.class, () -> v.companion, e -> v.companion = e);

@@ -34,7 +34,8 @@ final class Capes {
     private Capes() {
     }
 
-    static Piece make(Visuals.Cape kind, Dye dye, Paper paper) {
+    /** wind is how far the cloth waves by itself, from 0 to 1. */
+    static Piece make(Visuals.Cape kind, Dye dye, double wind, Paper paper) {
         return new Cloth(switch (kind) {
             case SUNRISE -> sunrise(dye);
             case GALAXY -> galaxy(dye);
@@ -53,7 +54,8 @@ final class Capes {
             case ROYAL -> royal(dye);
             case CHECKER -> checker(dye);
             case STRIPES, NONE -> stripes(dye);
-        }, paper);
+            default -> throw new IllegalArgumentException(kind + " is not made of cloth");
+        }, wind, paper);
     }
 
     // The cloth itself
@@ -84,12 +86,16 @@ final class Capes {
         private final double[][] frame = new double[H + 1][9];
         private final double[] corners = new double[(COLUMNS + 1) * (ROWS + 1) * 3];
         private final int[] shade = new int[COLUMNS * ROWS];
+        private final double wind;
         private double wander;
         private double ripple;
         private double wave;
+        /** Waves that run down the cloth in the wind. */
+        private double gust;
 
-        Cloth(Design design, Paper paper) {
+        Cloth(Design design, double wind, Paper paper) {
             this.design = design;
+            this.wind = wind;
             for (int i = 0; i < cut.length; i++) {
                 cut[i] = gone(design.hem, i % W, i / W);
             }
@@ -225,6 +231,7 @@ final class Capes {
         private void hang(Motion.Pose pose) {
             wander = pose.time * 0.35;
             wave = pose.beat * 1.7;
+            gust = pose.time * 3.1;
             ripple = 0.008 + 0.05 * pose.speed + 0.04 * pose.air;
             int last = pose.cape.length - 1;
             for (int row = 0; row <= H; row++) {
@@ -276,7 +283,8 @@ final class Capes {
                 double y = (i / COLUMNS + 0.5) * DOWN;
                 double deep = 0.5 - 0.5 * Math.cos(phase(2 * x / W - 1, y / H));
                 // A few steps of shadow in the bottom of the folds.
-                int step = (int) Math.round(deep * Math.min(1, 0.25 + y / H) * 4);
+                double slope = wind * Math.min(1, y / H * 1.5) * Math.max(0, Math.cos(gust(2 * x / W - 1, y / H)));
+                int step = (int) Math.round(deep * Math.min(1, 0.25 + y / H) * 4 + slope * 1.6);
                 shade[i] = 0xFF000000 | 0x010101 * (255 - step * 19);
             }
         }
@@ -290,6 +298,10 @@ final class Capes {
                     + 0.4 * u * s * Math.sin(wander * 0.7 + 2) + 0.5;
         }
 
+        private double gust(double u, double s) {
+            return s * 7.6 - gust + 0.8 * u + 0.5 * Math.sin(gust * 0.31 + u * 1.7);
+        }
+
         /** Where a point of the picture is. x and y are pixels, out is how far it stands off the lining. */
         private void place(double x, int y, double out, double[] p) {
             double[] f = frame[y];
@@ -299,7 +311,9 @@ final class Capes {
             double fold = depth(s);
             double run = Math.sin(s * 9.5 - wave + u * 0.9);
             double off = fold * (0.5 + 0.5 * Math.cos(phase)) + ripple * s * (1 + run) * 0.5 + out;
-            double side = -u * (0.33 + 0.06 * s) + 0.22 * fold * Math.sin(phase);
+            // Only ever outwards, so that the cloth never waves into the player.
+            off += wind * 0.075 * Math.pow(s, 1.2) * (0.5 + 0.5 * Math.sin(gust(u, s)));
+            double side = -u * (0.33 + 0.06 * s) + 0.22 * fold * Math.sin(phase) + wind * 0.025 * s * s * Math.sin(gust * 0.62 - s * 2.4);
             for (int k = 0; k < 3; k++) {
                 p[k] = f[k] + f[3 + k] * side + f[6 + k] * off;
             }

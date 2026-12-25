@@ -129,6 +129,7 @@ public final class OutfitWear {
         c.head = v.head;
         c.back = v.back;
         c.cape = v.cape;
+        c.wavyCape = v.wavyCape;
         c.tail = v.tail;
         c.companion = v.companion;
         c.suit = v.suit;

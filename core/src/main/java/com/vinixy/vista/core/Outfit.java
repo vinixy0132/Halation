@@ -21,7 +21,7 @@ public final class Outfit {
     /** Moving pictures are repainted this many times a second, which looks right for pixel art. */
     private static final double FRAMES = 12;
 
-    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, Dye dye) {
+    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, double wind, Dye dye) {
     }
 
     private final Choice choice;
@@ -38,7 +38,8 @@ public final class Outfit {
         Dye dye = choice.dye;
         head = v.head == Visuals.HeadCosmetic.NONE ? null : Headgear.make(v.head, dye, paper);
         back = v.back == Visuals.BackCosmetic.NONE ? null : Wings.make(v.back, dye, paper);
-        cape = v.cape == Visuals.Cape.NONE ? null : Capes.make(v.cape, dye, paper);
+        cape = v.cape == Visuals.Cape.NONE ? null : v.cape.ordinal() < Visuals.Cape.SUNRISE.ordinal()
+                ? new Posters(v.cape, dye, choice.wind, paper) : Capes.make(v.cape, dye, choice.wind, paper);
         tail = v.tail == Visuals.Tail.NONE ? null : Tails.make(v.tail, dye, paper);
         companion = v.companion == Visuals.Companion.NONE ? null : Companions.make(v.companion, dye, paper);
     }
@@ -46,8 +47,13 @@ public final class Outfit {
     private static Choice choice(Visuals v) {
         // The rainbow moves in steps, because each new colour means painting everything again.
         long step = System.currentTimeMillis() / 250 * 250;
-        return new Choice(v.head, v.back, v.cape, v.tail, v.companion,
+        return new Choice(v.head, v.back, v.cape, v.tail, v.companion, wind(v),
                 new Dye(v.ownColors && !v.rainbow, v.ownColors && !v.rainbow ? 0 : v.cosmeticColor(step)));
+    }
+
+    /** Between wings there is not much room for a cape to wave. */
+    private static double wind(Visuals v) {
+        return !v.wavyCape || v.cape == Visuals.Cape.NONE ? 0 : v.back == Visuals.BackCosmetic.NONE ? 1 : 0.3;
     }
 
     /** Whether this is still what the settings ask for. */
