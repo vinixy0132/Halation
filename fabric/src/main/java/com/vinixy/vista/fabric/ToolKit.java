@@ -11,13 +11,11 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
-import org.joml.Vector3f;
 
 /** Keys, light, sounds and movement locks from the Tools page. */
 public final class ToolKit {
@@ -105,11 +103,9 @@ public final class ToolKit {
         }
     }
 
-    /** Lifts the darkest light. The Darkness effect still works because the game applies it afterwards. */
-    public static void light(LightmapRenderState state) {
-        if (tools().fullbright) {
-            state.ambientColor = new Vector3f(state.ambientColor).lerp(new Vector3f(1), (float) tools().brightness);
-        }
+    /** How far the darkest light is lifted, from 0 to 1. */
+    public static float lift() {
+        return tools().fullbright ? (float) tools().brightness : 0;
     }
 
     public static boolean sprint(boolean down) {

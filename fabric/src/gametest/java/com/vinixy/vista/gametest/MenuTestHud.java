@@ -84,10 +84,12 @@ public final class MenuTestHud implements FabricClientGameTest {
         context.setScreen(() -> new HudEditorScreen(null));
         context.waitTicks(10);
         HudElement fps = s.elements.getFirst();
-        // Whatever would catch the pill on its way.
-        s.elements.stream().filter(e -> List.of("smash", "day", "server", "memory").contains(e.id))
-                .forEach(e -> e.enabled = false);
+        // Any of the others could catch the pill on its way.
+        List<HudElement> others = s.elements.stream().filter(e -> e != fps && e.enabled).toList();
+        others.forEach(e -> e.enabled = false);
         drag(fps, 70, 85, false);
+        others.stream().filter(e -> !List.of("smash", "day", "server", "memory").contains(e.id))
+                .forEach(e -> e.enabled = true);
         check(fps.offsetX == 75 && fps.offsetY == 90, "drag ended at " + fps.offsetX + ", " + fps.offsetY);
         drag(fps, -68, -87, false);
         check(fps.offsetX == 5 && fps.offsetY == 5, "no snapping to the edge: " + fps.offsetX + ", " + fps.offsetY);

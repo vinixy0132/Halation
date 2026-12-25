@@ -1,6 +1,10 @@
 package com.vinixy.vista.core;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -136,7 +140,7 @@ public enum TexturePack {
         }
 
         public List<TexturePack> packs() {
-            return Arrays.stream(TexturePack.values()).filter(p -> p.mode == this).toList();
+            return Arrays.stream(TexturePack.values()).filter(p -> p.mode == this && p.path != null).toList();
         }
     }
 
@@ -148,9 +152,33 @@ public enum TexturePack {
     public final String hint;
     /** How often it had been downloaded when it was chosen. */
     final int downloads;
-    public final int bytes;
-    private final String path;
-    public final String sha512;
+    public int bytes;
+    /** Nothing if there is no file for this version of the game. */
+    private String path;
+    public String sha512;
+
+    static {
+        // Other versions of the game need other files of some packs.
+        try (InputStream in = TexturePack.class.getResourceAsStream("/vista-packs.txt")) {
+            if (in != null) {
+                new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().forEach(TexturePack::replace);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static void replace(String line) {
+        String[] part = line.split(" ");
+        if (line.startsWith("#") || part.length < 2) {
+            return;
+        }
+        TexturePack pack = valueOf(part[0]);
+        boolean there = part.length == 4;
+        pack.bytes = there ? Integer.parseInt(part[1]) : 0;
+        pack.path = there ? part[2] : null;
+        pack.sha512 = there ? part[3] : "";
+    }
 
     TexturePack(Mode mode, String title, String author, String hint, int downloads, int bytes, String path, String sha512) {
         this.mode = mode;

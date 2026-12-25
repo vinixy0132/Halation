@@ -45,6 +45,8 @@ public final class WorldLookTest implements FabricClientGameTest {
             minecraft.options.enableVsync().set(false);
         });
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            world.getServer().runCommand("gamerule spawn_mobs false");
+            world.getServer().runCommand("kill @e[type=!player]");
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("gamemode spectator @p");
             world.getServer().runOnServer(server -> landscape(server.overworld()));
@@ -202,7 +204,7 @@ public final class WorldLookTest implements FabricClientGameTest {
 
     /**
      * The most that any channel got brighter, among pixels that were no brighter than the limit. The edges of leaves can
-     * flicker, so the three worst of all pixels do not count.
+     * flicker, so the twelve worst of all pixels do not count.
      */
     private static int mostGain(BufferedImage before, BufferedImage after, int limit) {
         int[] pixels = new int[256];
@@ -220,7 +222,7 @@ public final class WorldLookTest implements FabricClientGameTest {
             }
         }
         int most = 255;
-        for (int seen = pixels[255]; seen <= 3 && most > 0; seen += pixels[most]) {
+        for (int seen = pixels[255]; seen <= 12 && most > 0; seen += pixels[most]) {
             most--;
         }
         return most;

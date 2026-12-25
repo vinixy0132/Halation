@@ -12,13 +12,14 @@ layout(std140) uniform SamplerInfo {
     vec2 WideSize;
 };
 
+// Single numbers first: Minecraft 1.21.11 and 26.3 disagree on where a number after a vec3 goes.
 layout(std140) uniform MoodConfig {
-    vec3 Shadows;
     float Contrast;
-    vec3 Highlights;
     float Saturation;
-    vec3 Glow;
     float KeepRed;
+    vec3 Shadows;
+    vec3 Highlights;
+    vec3 Glow;
     vec3 Corners;
 };
 

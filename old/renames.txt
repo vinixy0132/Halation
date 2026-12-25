@@ -1,0 +1,158 @@
+# What only had another name in the older game: pattern => what stands there instead. Used on every shared file, in order.
+com\.mojang\.renderpearl\.api\.pipeline\.RenderPipeline => com.mojang.blaze3d.pipeline.RenderPipeline
+com/mojang/renderpearl/api/pipeline/RenderPipeline => com/mojang/blaze3d/pipeline/RenderPipeline
+com\.mojang\.renderpearl\.api\.textures\. => com.mojang.blaze3d.textures.
+com\.mojang\.renderpearl\.api\.commands\. => com.mojang.blaze3d.systems.
+com\.mojang\.renderpearl\.api\.buffers\. => com.mojang.blaze3d.buffers.
+GuiGraphicsExtractor => GuiGraphics
+net\.minecraft\.util\.LightCoordsUtil => net.minecraft.client.renderer.LightTexture
+LightCoordsUtil\.max => Lights.max
+LightCoordsUtil\.getLightCoords => Lights.at
+LightCoordsUtil => LightTexture
+net\.fabricmc\.fabric\.api\.client\.keymapping\.v1\.KeyMappingHelper => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+KeyMappingHelper\.registerKeyMapping => KeyBindingHelper.registerKeyBinding
+rendering\.v1\.level\.LevelRender => rendering.v1.world.WorldRender
+LevelRenderEvents\.COLLECT_SUBMITS => WorldRenderEvents.BEFORE_ENTITIES
+LevelRenderContext => WorldRenderContext
+context\.poseStack\(\) => context.matrices()
+context\.submitNodeCollector\(\) => context.commandQueue()
+renderer\.state\.gui\.pip\. => gui.render.state.pip.
+net\.minecraft\.client\.renderer\.state\.gui\. => net.minecraft.client.gui.render.state.
+renderer\.state\.level\. => renderer.state.
+renderer/state/level/ => renderer/state/
+\.gui\.screen\(\) => .screen
+\.gui\.setScreen\( => .setScreen(
+\.gui\.hud\.isHidden\(\) => .options.hideGui
+\.gui\.hud\. => .gui.
+mainCamera\(\) => getMainCamera()
+addPicturesInPictureState => submitPicturesInPictureState
+pass\.setUniform\("Sampler => pass.bindTexture("Sampler
+registerReloadListener => registerReloader
+multiplayer\.chat\.GuiMessage => GuiMessage
+Items\.(BED|WOOL)\.red\(\) => Items.RED_$1
+VanillaHudElements\.MOB_EFFECTS => VanillaHudElements.STATUS_EFFECTS
+
+# Screens and the HUD were drawn straight away and had other names for it.
+[MenuBase MenuScreen HudEditorScreen QuickWheel HudLayer ToolKit]
+extractRenderState => render
+extractBackground => renderBackground
+[GuiCanvas MenuPreview]
+graphics\.text\( => graphics.drawString(
+graphics\.item\( => graphics.renderItem(
+[MenuStage]
+import net\.fabricmc.*PictureInPictureRendererRegistry => import net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry
+PictureInPictureRendererRegistry\.register\(context -> new MenuScene\.Renderer\(\)\) => SpecialGuiElementRegistry.register(context -> new MenuScene.Renderer(context.vertexConsumers()))
+s\.scoreText = null; => if (s instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) a.scoreText = null;
+[BodyFacts]
+getOverworldClockTime => getDayTime
+[Clicks]
+options\.(\w+)\.matches\(key\) => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(options.$1).equals(key)
+[SuitShell]
+state\.outlineColor\); => state.outlineColor, null);
+^( +OverlayTexture\.NO_OVERLAY, 0)\); => $1, null);
+[OutfitWear]
+texture\.getPixels\(\)\.getPixelBytes\(\)\.slice.* => texture.getPixels(), 0, 0, 0, top, SIZE, rows, 0, top);
+[ToolKit]
+^import net\.minecraft\.client\.renderer\.state\.Lightmap.* => 
+
+[all]
+# The older game leaves out faces seen from behind here, the newer one does not.
+RenderTypes\.entityCutout\( => RenderTypes.entityCutoutNoCull(
+
+# Pictures and shapes on the graphics card.
+[SkyTexture]
+com\.mojang\.renderpearl\.api\.GpuFormat => com.mojang.blaze3d.textures.TextureFormat
+GpuFormat\.RGBA8_UNORM => TextureFormat.RGBA8
+sizes\[i\], i, 0, 0, 0\) => sizes[i], i, 0, 0, 0, sizes[i].getWidth(), sizes[i].getHeight(), 0, 0)
+[SkyModel]
+com\.mojang\.renderpearl\.api\.pipeline\.IndexType => com.mojang.blaze3d.vertex.VertexFormat
+^import com\.mojang\.renderpearl\.api\.pipeline\.PrimitiveTopology;$ => 
+IndexType\.INT => VertexFormat.IndexType.INT
+PrimitiveTopology\. => VertexFormat.Mode.
+\.slice\(\)\); => );
+pass\.drawIndexed\((.*), 1, (.*), 0, 0\); => pass.drawIndexed(0, $2, $1, 1);
+
+# Hands and what they hold.
+[HandMotion]
+pose\.rotateDegrees\(Axis\.(..), (.*)\);$ => pose.mulPose(Axis.$1.rotationDegrees($2));
+[WeaponLook HandMotion]
+^import net\.minecraft\.client\.renderer\.(entity\.)?state\.(AvatarRenderState|FirstPersonHands\w+);$ => 
+AvatarRenderState|FirstPersonHandsAndItemsRenderState => HandFrame
+LivingEntity\.SwingDescription => HandFrame.Swing
+ATTACK_ANIMATION => SWING_ANIMATION
+[WeaponKnife]
+void submit\(PoseStack => void submit(net.minecraft.world.item.ItemDisplayContext context, PoseStack
+foil && glint \? RenderTypes\.entitySolidGlint\(texture\.color\)$ => RenderTypes.entitySolid(texture.color),
+^ +: RenderTypes\.entitySolid\(texture\.color\), (\(last.*light\)\);)$ =>                     $1 if (foil && glint) collector.submitCustomGeometry(pose, RenderTypes.entityGlint(), $1
+
+# The places in the game that the mod changes.
+[HandsRendererMixin ToolsHandHeightMixin]
+client\.renderer\.FirstPersonHandsAndItemsRenderer|client\.player\.FirstPersonHandsAndItems => client.renderer.ItemInHandRenderer
+FirstPersonHandsAndItemsRenderer|FirstPersonHandsAndItems => ItemInHandRenderer
+submitArmWithItem => renderArmWithItem
+[HudMixin ToolsPumpkinMixin]
+client\.gui\.Hud; => client.gui.Gui;
+client/gui/Hud; => client/gui/Gui;
+Hud\.class => Gui.class
+Hud self => Gui self
+extractCrosshair => renderCrosshair
+extractCameraOverlays => renderCameraOverlays
+extractTextureOverlay => renderTextureOverlay
+[SkinGraphicsMixin SkinTitleMixin]
+GuiGraphics;text\( => GuiGraphics;drawString(
+"text\( => "drawString(
+"itemDecorations => "renderItemDecorations
+"itemCount" => "renderItemCount"
+[SkinTitleMixin SkinOverlayMixin SkinToastMixin]
+"extractRenderState" => "render"
+[SkinScreenMixin]
+extractTransparentBackground => renderTransparentBackground
+extractRenderStateWithTooltipAndSubtitles => renderWithTooltipAndSubtitles
+[SkinListMixin]
+extractSelection => renderSelection
+[SkinLevelMixin]
+ContextualBar\b => ContextualBarRenderer
+extractExperienceLevel => renderExperienceLevel
+[SkinPanoramaMixin]
+Panorama\b => PanoramaRenderer
+extractRenderState => render
+int width, int height, => int width, int height, boolean turn,
+[ToolsCameraMixin]
+alignWithEntity => setup
+[FramerateLimitTrackerMixin]
+getWindow\(\)\.isFocused\(\) => isWindowActive()
+[WorldLightmapMixin]
+\bLightmap\b => LightTexture
+"render" => "updateLightTexture"
+[WorldFrameMixin]
+"update" => "updateCamera"
+
+# The older game draws these in no particular order, so the order has to be said.
+[all]
+([\w.]+(?:\(\))?)\.submitCustomGeometry\(pose, (type|\w+\.\w+\([\w.]*\)) => VistaTexture.queue($1, $2).submitCustomGeometry(pose, $2
+
+# VulkanMod swaps red and blue when everything about a corner is given at once.
+[OutfitMesh]
+floats\[at \+ 2\], ints\[i \+ c\], floats\[at \+ 3\], floats\[at \+ 4\],$ => floats[at + 2]).setColor(ints[i + c]).setUv(floats[at + 3], floats[at + 4])
+^ +OverlayTexture\.NO_OVERLAY, ints\[i \+ 4\], (.*)\);$ => .setOverlay(OverlayTexture.NO_OVERLAY).setLight(ints[i + 4]).setNormal($1);
+
+# The tests.
+[all]
+world\.getConnection\(\)\.waitForChunksRender\(\) => Look.ready(context, world)
+context\.worldBuilder\(\) => Look.worldBuilder(context)
+TestDedicatedServerConnection => TestServerConnection
+context\.getInput\(\)\.lookAt\((.*)\); => Look.at(context, $1);
+\.gui\.overlay\(\) => .getOverlay()
+\.gui\.toastManager\(\) => .getToastManager()
+InputConstants\.Type\.KEYBOARD => InputConstants.Type.KEYSYM
+\.isSwinging\(\) => .swinging
+\.setPermanentlyInvulnerable\( => .setInvulnerable(
+addClientSystemMessage\( => addMessage(
+net\.minecraft\.world\.entity\.EntityTypes => net.minecraft.world.entity.EntityType
+EntityTypes\. => EntityType.
+connection\.waitForChunksRender => connection.getClientWorld().waitForChunksRender
+[WorldLookTest]
+minecraft\.gameRenderer\.getRequestedPostEffects\(\)\.toString\(\) => minecraft.gameRenderer.currentPostEffect() + " mood_golden_hour"
+[ToolsViewTest]
+client\.gui\.Hud; => client.gui.Gui;
+mc\.gui\.hud, Hud\.class => mc.gui, Gui.class

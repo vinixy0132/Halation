@@ -78,12 +78,12 @@
             "output": "full",
             "uniforms": {
                 "MoodConfig": [
-                    { "name": "Shadows", "type": "vec3", "value": [ 0.72, 0.80, 1.00 ] },
                     { "name": "Contrast", "type": "float", "value": 0.32 },
-                    { "name": "Highlights", "type": "vec3", "value": [ 0.92, 0.98, 1.08 ] },
                     { "name": "Saturation", "type": "float", "value": 0.90 },
-                    { "name": "Glow", "type": "vec3", "value": [ 0.28, 0.34, 0.50 ] },
                     { "name": "KeepRed", "type": "float", "value": 0.00 },
+                    { "name": "Shadows", "type": "vec3", "value": [ 0.72, 0.80, 1.00 ] },
+                    { "name": "Highlights", "type": "vec3", "value": [ 0.92, 0.98, 1.08 ] },
+                    { "name": "Glow", "type": "vec3", "value": [ 0.28, 0.34, 0.50 ] },
                     { "name": "Corners", "type": "vec3", "value": [ 0.50, 0.56, 0.76 ] }
                 ]
             }

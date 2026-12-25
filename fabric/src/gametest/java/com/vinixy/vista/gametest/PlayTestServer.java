@@ -22,6 +22,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 
 /** Joins a server over the network, fights another player there, dies, travels, leaves and comes back. */
@@ -52,9 +53,11 @@ public final class PlayTestServer implements FabricClientGameTest {
                         "a hit on a player counts");
                 check(runs(context) > 0, "a hit on a player shows an effect");
                 server.runCommand("effect give Player0 strength 60 100 true");
-                context.waitTicks(15);
+                context.waitFor(mc -> mc.player.hasEffect(MobEffects.STRENGTH), 400);
+                context.waitTicks(20);
                 context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
-                context.waitTicks(12);
+                context.waitFor(mc -> mc.level.players().stream().anyMatch(p -> p != mc.player && !p.isAlive()), 400);
+                context.waitTicks(6);
                 check(kills(context) == 1, "a player's death shows one kill effect: " + kills(context));
                 context.takeScreenshot("rival_killed");
                 server.runCommand("say this is a chat line");

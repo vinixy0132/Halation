@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
+@Execution(ExecutionMode.SAME_THREAD)
 class TexturePackTest {
     @Test
     void everyModeHasPacksAndTheMostPopularOneComesFirst() {
@@ -30,6 +33,24 @@ class TexturePackTest {
             assertEquals("https", p.address().getScheme());
             assertTrue(p.sha512.matches("[0-9a-f]{128}"), p + " cannot be checked");
         }
+    }
+
+    @Test
+    void anotherVersionOfTheGameCanHaveOtherFilesOrNone() {
+        TexturePack p = TexturePack.LOW_MACE;
+        String path = p.address().getRawPath().substring("/data/".length());
+        String before = p.name() + " " + p.bytes + " " + path + " " + p.sha512;
+        try {
+            TexturePack.replace(p.name() + " 1234 abc/versions/def/Low%20Mace.zip " + "0".repeat(128));
+            assertEquals(1234, p.bytes);
+            assertEquals("https://cdn.modrinth.com/data/abc/versions/def/Low%20Mace.zip", p.address().toString());
+            TexturePack.replace("# only a remark about packs");
+            TexturePack.replace(p.name() + " none");
+            assertTrue(!p.mode.packs().contains(p));
+        } finally {
+            TexturePack.replace(before);
+        }
+        assertTrue(p.mode.packs().contains(p));
     }
 
     @Test
