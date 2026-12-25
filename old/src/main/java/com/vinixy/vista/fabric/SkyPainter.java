@@ -46,7 +46,7 @@ public final class SkyPainter {
     private static final String[] PARTS = {"dome", "lights", "front"};
     private static final RenderPipeline[] SKY = pipelines();
     private static final RenderPipeline SHOWN = wholeScreen("sky_shown", Identifier.withDefaultNamespace("core/screenquad"))
-            .withSampler("Sampler0").build();
+            .withSampler("Sampler0").withSampler("Sampler1").build();
     private static final RenderPipeline FAR_LAND = wholeScreen("far_land", VistaClient.id("core/far_land"))
             .withSampler("Sampler0").withSampler("Sampler1").build();
 
@@ -277,10 +277,14 @@ public final class SkyPainter {
         drawn = true;
     }
 
-    /** Shows the painted sky in place of the game's plain one. */
+    /**
+     * Shows the painted sky in place of the game's plain one, but only where nothing stands in front of it: mods like
+     * Polydium draw the sky after the land.
+     */
     public static void draw() {
-        if (drawn && accepted(SHOWN)) {
-            cover("Vista sky shown", SHOWN, 0, null);
+        GpuTextureView depth = Minecraft.getInstance().getMainRenderTarget().getDepthTextureView();
+        if (drawn && depth != null && accepted(SHOWN)) {
+            cover("Vista sky shown", SHOWN, 0, depth);
         }
     }
 
@@ -305,9 +309,7 @@ public final class SkyPainter {
             RenderSystem.bindDefaultUniforms(pass);
             pass.bindTexture("Sampler0", painted.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            if (depth != null) {
-                pass.bindTexture("Sampler1", depth, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            }
+            pass.bindTexture("Sampler1", depth, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("DynamicTransforms", values);
             pass.draw(0, 3);
         }
