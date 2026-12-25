@@ -1,0 +1,8 @@
+{
+  "providers": [
+    { "type": "space", "advances": { " ": 2.5 } },
+    { "type": "ttf", "file": "vista:sora_bold.ttf", "size": 8.0, "oversample": 12.0, "shift": [0.0, 0.0] },
+    { "type": "reference", "id": "minecraft:include/default" },
+    { "type": "reference", "id": "minecraft:include/unifont" }
+  ]
+}

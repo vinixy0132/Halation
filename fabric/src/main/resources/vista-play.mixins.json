@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CombatPacketMixin",
+    "OutfitPreviewMixin",
+    "PvpBlastMixin",
+    "PvpCrystalMixin",
+    "PvpScreenMixin",
+    "PvpShakeMixin",
+    "PvpTintAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,93 @@
+package com.vinixy.vista.core;
+
+/** Themes, sky, world effects and cosmetics. Everything here is drawn on this computer only. */
+public final class Visuals {
+    public enum JumpStyle { NONE, RING, DOUBLE_RING, SQUARE, STAR, SHOCKWAVE, PETALS, FLAMES, SNOW, RUNES, PIXELS }
+
+    public enum Trail { NONE, GLOW, FLAMES, PETALS, STARS, PIXELS, HEARTS, SNOW, RAINBOW }
+
+    /** Whose falls get a kill effect. */
+    public enum KillScope { MINE, EVERYONE }
+
+    public enum Ambience { NONE, FIREFLIES, EMBERS, STARDUST, PETALS, SNOW, LEAVES }
+
+    public enum Aura { NONE, ORBIT, RISING, SIGIL, PETALS, FLAMES }
+
+    public enum HeadCosmetic {
+        NONE, HALO, CROWN, BRIM_HAT, WITCH_HAT, HORNS, FOX_EARS, SHARD_CROWN, FLOWER_CROWN, BUNNY_EARS, SANTA_HAT,
+        HEADPHONES, KITSUNE_MASK
+    }
+
+    public enum BackCosmetic {
+        NONE, FEATHER_WINGS, DRAGON_WINGS, CRYSTAL_WINGS, BUTTERFLY_WINGS, PHOENIX_WINGS, MECHA_WINGS, VOID_WINGS, KATANAS
+    }
+
+    public enum Cape {
+        NONE, SUNRISE, GALAXY, FLAME, OCEAN, BLOSSOM, AURORA, MOON, DRAGON, SKULL, SWORDS, HEARTS, CIRCUIT, STORM, RUNES,
+        ROYAL, CHECKER, STRIPES
+    }
+
+    public enum Tail { NONE, FOX, CAT, DRAGON, KITSUNE }
+
+    /** Covers the whole player. */
+    public enum Suit { NONE, STARLIGHT, MAGMA, FROST, RUNES }
+
+    /** Floats next to the player's shoulder. */
+    public enum Companion { NONE, WISP, PLANET, CRYSTAL, GHOST, MINI_DRAGON }
+
+    public WorldTheme theme = WorldTheme.VANILLA;
+    /** Parts of a theme that can be turned off one by one. */
+    public boolean themeLand = true;
+    public boolean themeLight = true;
+    public boolean themeGrade = true;
+    public boolean themeMenus = true;
+    public boolean themeFont = true;
+    /** Whether choosing a theme also puts on its cosmetics. */
+    public boolean themeOutfit = true;
+
+    public SkyPreset sky = SkyPreset.VANILLA;
+    public int skyTop = 0xFF5B8CFF;
+    public int skyHorizon = 0xFFFF8AC6;
+
+    public JumpStyle jump = JumpStyle.RING;
+    public HitEffect hit = HitEffect.SPARKS;
+    public KillEffect kill = KillEffect.SOULS;
+    public KillScope killScope = KillScope.MINE;
+    public boolean effectSounds = true;
+    public Trail trail = Trail.NONE;
+    public Ambience ambience = Ambience.NONE;
+    public Aura aura = Aura.NONE;
+    public int effectColor = 0xFFA06BFF;
+    /** Cycles effects and cosmetics through every hue instead of using their colours. */
+    public boolean rainbow;
+
+    public HeadCosmetic head = HeadCosmetic.NONE;
+    public BackCosmetic back = BackCosmetic.NONE;
+    public Cape cape = Cape.NONE;
+    public Tail tail = Tail.NONE;
+    public Suit suit = Suit.NONE;
+    public Companion companion = Companion.NONE;
+    /** Pieces keep the colours they were designed with. Otherwise their main part takes cosmeticColor. */
+    public boolean ownColors = true;
+    public int cosmeticColor = 0xFFA06BFF;
+
+    /** How much wider things look, from 1 to 2. Below 1 would show more to the sides than the game allows. */
+    public double stretch = 1;
+
+    /** The sky as it is drawn now, with the player's own colours filled in. */
+    public Look look() {
+        if (sky != SkyPreset.CUSTOM) {
+            return sky.look;
+        }
+        return new Look(skyTop & 0xFFFFFF, Colors.mix(skyTop, skyHorizon, 0.6) & 0xFFFFFF, skyHorizon & 0xFFFFFF,
+                sky.look.stars(), false, 0, Look.Body.NONE, Scenery.NONE, 0);
+    }
+
+    public int effectColor(long millis) {
+        return rainbow ? Colors.rainbow(millis) : effectColor;
+    }
+
+    public int cosmeticColor(long millis) {
+        return rainbow ? Colors.rainbow(millis) : cosmeticColor;
+    }
+}

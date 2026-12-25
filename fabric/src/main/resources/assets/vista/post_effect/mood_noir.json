@@ -1,0 +1,105 @@
+{
+    "targets": {
+        "near": { "width": 480, "height": 270 },
+        "near_swap": { "width": 480, "height": 270 },
+        "wide": { "width": 128, "height": 72 },
+        "wide_swap": { "width": 128, "height": 72 },
+        "full": {}
+    },
+    "passes": [
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/bright",
+            "inputs": [
+                { "sampler_name": "In", "target": "minecraft:main", "bilinear": true }
+            ],
+            "output": "near"
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/spread",
+            "inputs": [
+                { "sampler_name": "In", "target": "near", "bilinear": true }
+            ],
+            "output": "near_swap",
+            "uniforms": {
+                "SpreadConfig": [
+                    { "name": "Direction", "type": "vec2", "value": [ 1.0, 0.0 ] }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/spread",
+            "inputs": [
+                { "sampler_name": "In", "target": "near_swap", "bilinear": true }
+            ],
+            "output": "near",
+            "uniforms": {
+                "SpreadConfig": [
+                    { "name": "Direction", "type": "vec2", "value": [ 0.0, 1.0 ] }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/spread",
+            "inputs": [
+                { "sampler_name": "In", "target": "near", "bilinear": true }
+            ],
+            "output": "wide_swap",
+            "uniforms": {
+                "SpreadConfig": [
+                    { "name": "Direction", "type": "vec2", "value": [ 1.0, 0.0 ] }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/spread",
+            "inputs": [
+                { "sampler_name": "In", "target": "wide_swap", "bilinear": true }
+            ],
+            "output": "wide",
+            "uniforms": {
+                "SpreadConfig": [
+                    { "name": "Direction", "type": "vec2", "value": [ 0.0, 1.0 ] }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "vista:post/mood",
+            "inputs": [
+                { "sampler_name": "In", "target": "minecraft:main", "bilinear": true },
+                { "sampler_name": "Near", "target": "near", "bilinear": true },
+                { "sampler_name": "Wide", "target": "wide", "bilinear": true }
+            ],
+            "output": "full",
+            "uniforms": {
+                "MoodConfig": [
+                    { "name": "Shadows", "type": "vec3", "value": [ 0.90, 0.92, 1.00 ] },
+                    { "name": "Contrast", "type": "float", "value": 0.52 },
+                    { "name": "Highlights", "type": "vec3", "value": [ 1.04, 1.02, 0.98 ] },
+                    { "name": "Saturation", "type": "float", "value": 0.16 },
+                    { "name": "Glow", "type": "vec3", "value": [ 0.34, 0.34, 0.33 ] },
+                    { "name": "KeepRed", "type": "float", "value": 0.85 },
+                    { "name": "Corners", "type": "vec3", "value": [ 0.50, 0.50, 0.52 ] }
+                ]
+            }
+        },
+        {
+            "vertex_shader": "minecraft:core/screenquad",
+            "fragment_shader": "minecraft:post/blit",
+            "inputs": [
+                { "sampler_name": "In", "target": "full", "bilinear": false }
+            ],
+            "output": "minecraft:main",
+            "uniforms": {
+                "BlitConfig": [
+                    { "name": "ColorModulate", "type": "vec4", "value": [ 1.0, 1.0, 1.0, 1.0 ] }
+                ]
+            }
+        }
+    ]
+}

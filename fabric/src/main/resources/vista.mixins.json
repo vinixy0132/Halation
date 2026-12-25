@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "AvatarRendererMixin",
+    "CameraMixin",
+    "EnvironmentAttributeProbeMixin",
+    "FramerateLimitTrackerMixin",
+    "HandsRendererMixin",
+    "HudMixin",
+    "InventoryScreenAccessor",
+    "LevelRendererMixin",
+    "MouseHandlerMixin",
+    "ParticleEngineMixin",
+    "SkyRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

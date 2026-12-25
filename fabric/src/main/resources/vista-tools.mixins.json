@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "HudChatAccessor",
+    "ToolsCameraMixin",
+    "ToolsClickMixin",
+    "ToolsCooldownAccessor",
+    "ToolsCooldownsAccessor",
+    "ToolsFireworkMixin",
+    "ToolsHandHeightMixin",
+    "ToolsHandsMixin",
+    "ToolsInputMixin",
+    "ToolsKeysMixin",
+    "ToolsLightMixin",
+    "ToolsNameMixin",
+    "ToolsParticlesMixin",
+    "ToolsPiecesMixin",
+    "ToolsPumpkinMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

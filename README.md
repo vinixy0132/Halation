@@ -1,1 +1,96 @@
+<p align="center"><img src="pictures/logo.png" width="160" alt="Halation's logo, a glowing purple cat with a halo"></p>
+
 # Halation
+
+**A purely visual Minecraft client.** Halation changes how your whole game looks: the sky, the land, the menus, your outfit
+and your weapons. Nothing plays for you, and it never shows players through walls or anyone's hidden health. Only you see the
+cosmetics, effects, knives and skins.
+
+For Minecraft 26.3 with Fabric. Press **Right Shift** in the game to open the menu.
+
+| | |
+| --- | --- |
+| ![Butterfly knife](pictures/01-butterfly-knife.jpg) | ![Lyrics on the floor](pictures/02-lyrics-on-the-floor.jpg) |
+| ![Dragon wings](pictures/03-cinder-dragon-wings.jpg) | ![The menu](pictures/05-menu-themes.jpg) |
+| ![Butterfly wings](pictures/07-blossom-butterfly-wings.jpg) | ![A kill effect](pictures/09-kill-effect-frost.jpg) |
+
+## Install
+
+1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.3.
+2. Download `halation-0.5.1.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+   `vista-client-0.1.0.jar` if you had it; your settings stay.
+3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
+   with Sodium 0.9.4.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Right Shift | Open the menu |
+| V | Inspect your weapon (hold to keep looking) |
+| Left Alt (hold) | Free look |
+| B | Fullbright on or off |
+| C (hold) | Zoom |
+| H | Show or hide the HUD |
+| Not set | Next PvP style |
+
+Change them under Options, Controls.
+
+## Features
+
+- **Looks:** five for the client itself: Halation, Emberfox, Moonmoth, Glowtide and Duskwing.
+- **Presets:** nine for the whole client (Halation, Cozy, Inferno, Frost, Show-off, Clean PvP, Max FPS, Cinematic and Plain),
+  five slots for your own, and an undo, under Themes, Presets. Slots are files in `config/vista-presets`, which you can copy.
+- **World themes:** eight that change sky, land colours, light, mood, menus, font and outfit with one click. Every part can be
+  turned off. There are eight skies, and one with your own colours.
+- **Knives:** your sword becomes a butterfly knife, karambit, bayonet, flip knife, hunting knife, kunai or a pair of push
+  daggers, each with its own way of being drawn, inspected and used. Or keep the normal sword.
+- **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
+  and a kill counter on the weapon.
+- **Cosmetics:** 12 for the head, 7 pairs of wings and katanas, 17 capes, tails, suits, companions and auras. They move with you.
+- **Effects:** 18 for hits, 33 for kills, and jump marks, trails and things in the air.
+- **PvP styles:** sword, crystal, mace, cart, axe and shield, spear, pot, and UHC and bow. One click sets the view, the
+  particles and the HUD for that fight, such as smash damage while you fall with a mace, seconds above a lit TNT cart, or
+  crystals that stand still. "My own" brings your own settings back.
+- **Particles:** remove explosions, totem sparks, smoke, flames, death puffs, wind bursts or everything with one tap (PvP,
+  Particles), or set how many you want (Tools, Particles).
+- **PvP view:** low fire, low shield, less shaking, small totems and totem pops, crystal size, hit colour, hit sounds, hitboxes,
+  TNT timer, particle amounts, sword block, steady hand.
+- **HUD:** FPS, ping, coordinates, WASD with LMB and RMB and their clicks per second, a compass with the real time, signal, wifi and a make-believe battery beside it, clock, armour, potions and the music that is playing (Spotify,
+  YouTube, YouTube Music, Amazon Music, SoundCloud, Apple Music, Deezer, TIDAL and more). Drag it with "Move HUD".
+- **Lyrics:** one line below the compass whose words fill with the theme's colour as they are sung, and if you like the same
+  words in the sky, on the floor or in the air of your world. Under HUD, Lyrics. Off until you switch them on.
+- **Texture packs:** popular packs for ten ways of playing, under PvP, Packs. "Get" fetches one from Modrinth.
+- **View and speed:** zoom, stretch, crosshair, block outline, hand position, and a lower FPS limit in the background.
+
+Settings are saved in `config/vista.properties`, where colours can be any `#AARRGGBB` value.
+
+## Good to know
+
+- Free look switches itself off on Hypixel, The Hive and MCC Island, whose rules forbid it. Other servers have rules about free
+  look, fullbright and hitboxes too, so check them before you join.
+- Lyrics come from [LRCLIB](https://lrclib.net). While they are on, the title and artist of your song are sent there.
+- Texture packs belong to their authors and are not part of this mod. Halation downloads them from their Modrinth pages and
+  only accepts exactly the file that was tried with this version.
+- The music display asks your own computer what is playing. It uses PowerShell on Windows and `playerctl` on Linux.
+- With push daggers, the second one is only drawn while your other hand is empty.
+
+The menu font is [Sora](https://github.com/sora-xor/sora-font), under the SIL Open Font License (included in the jar).
+All other artwork is generated by the code.
+
+## Building
+
+Needs Java 25. Run `gradlew build`; the jar ends up in `fabric/build/libs`.
+
+- `core` has everything that does not need the game, with unit tests.
+- `fabric` connects it to Minecraft. `gradlew :fabric:runClientGameTest` starts the real game and enters a world, and
+  saves screenshots in `fabric/build/run/clientGameTest/screenshots`. The other tests
+  in `fabric/src/gametest` run when you name them in its `fabric.mod.json`.
+
+## Licence
+
+The code is open source under the [MIT License](LICENSE). The menu font keeps its own licence, the SIL Open Font License.
+
+**Co-made with Claude.**
+
+*Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.*

@@ -1,0 +1,88 @@
+package com.vinixy.vista.fabric;
+
+import com.vinixy.vista.core.Brand;
+import com.vinixy.vista.core.Colors;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+
+/** One tile for each of the client's own names, side by side. */
+final class MenuLooks extends Setting {
+    private static final int GAP = 4;
+    private static final int FOOT = 13;
+    private static final Brand[] ALL = Brand.values();
+
+    private final double[] over = new double[ALL.length];
+    private final double[] chosen = new double[ALL.length];
+
+    MenuLooks() {
+        super("Look");
+    }
+
+    private static double step(int width) {
+        return (width - PAD * 2 + GAP) / (double) ALL.length;
+    }
+
+    /** Wide tiles would only make the row high, so they stop growing at some point. */
+    private static int room(int width) {
+        return Math.min((int) step(width) - GAP - 4, 44);
+    }
+
+    @Override
+    int height(int width) {
+        return room(width) + FOOT + 12;
+    }
+
+    @Override
+    void draw(GuiCanvas canvas, MenuColors theme, int x, int y, int width, double mouseX, double mouseY, double seconds) {
+        int mouse = at(mouseX, mouseY, width);
+        for (int i = 0; i < ALL.length; i++) {
+            over[i] = ease(over[i], i == mouse ? 1 : 0, seconds);
+            chosen[i] = ease(chosen[i], ALL[i] == VistaClient.settings().brand ? 1 : 0, seconds * 1.2);
+            int left = x + PAD + (int) Math.round(i * step(width));
+            int right = x + PAD + (int) Math.round((i + 1) * step(width)) - GAP;
+            tile(canvas, i, left, y + 4 - (int) Math.round(over[i] * 1.4), right - left, room(width) + FOOT + 2);
+        }
+    }
+
+    private void tile(GuiCanvas canvas, int i, int x, int y, int w, int h) {
+        Brand b = ALL[i];
+        canvas.glow(x + w / 2, y + h / 2, w * 0.8, h * 0.8, Colors.fade(b.accent, 0.4 * chosen[i]));
+        int rim = Colors.mix(Colors.mix(0x26FFFFFF, 0x70FFFFFF, over[i]), b.accent, chosen[i]);
+        canvas.panel(x - 1, y - 1, w + 2, h + 2, 7, rim);
+        canvas.panel(x, y, w, h, 6, b.surface);
+        int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        Identifier back = Pictures.get(List.of("look", b, w, h, scale), w * scale, h * scale, true,
+                () -> MenuArt.look(b, w * scale, h * scale, 6 * scale));
+        if (back != null) {
+            canvas.picture(back, x, y, w, h, Colors.WHITE);
+        }
+        int room = h - FOOT;
+        canvas.mascot(b, x + w / 2, y + room / 2 + 1, room - 4, Colors.WHITE);
+        double size = 1;
+        for (Brand each : ALL) {
+            size = Math.min(size, (w - 3.0) / canvas.textWidth(each.title, true));
+        }
+        canvas.scaled(b.title, x + (w - canvas.textWidth(b.title, true) * size) / 2, y + h - 4, size,
+                Colors.mix(Colors.fade(b.text, 0.75), b.text, Math.max(over[i], chosen[i])), true);
+    }
+
+    private static int at(double x, double y, int width) {
+        int index = (int) Math.floor((x - PAD) / step(width));
+        return x < PAD || y < 3 || y >= room(width) + FOOT + 7 || index >= ALL.length ? -1 : index;
+    }
+
+    @Override
+    void press(double x, double y, int width) {
+        int index = at(x, y, width);
+        if (index >= 0) {
+            ALL[index].apply(VistaClient.settings());
+            VistaClient.save();
+        }
+    }
+
+    @Override
+    boolean reacts(double x, double y, int width) {
+        return at(x, y, width) >= 0;
+    }
+}

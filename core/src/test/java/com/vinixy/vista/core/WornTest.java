@@ -1,0 +1,261 @@
+package com.vinixy.vista.core;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/** Every worn thing in every kind of movement. */
+@Execution(ExecutionMode.CONCURRENT)
+class WornTest {
+    private static final int QUADS = 6500;
+
+    /** Counts corners and keeps the outermost ones. */
+    private static final class Probe implements Brush.Sink {
+        final double limit;
+        int vertices;
+        double reach;
+        /** Corners outside the limit. */
+        int far;
+        /** Corners in front of the eyes. */
+        int blocking;
+
+        Probe(double limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public void vertex(double x, double y, double z, float u, float v, int argb) {
+            assertTrue(Double.isFinite(x + y + z), "not a number");
+            assertTrue(u >= 0 && u <= 1 && v >= 0 && v <= 1, "outside the texture");
+            vertices++;
+            double out = Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)));
+            reach = Math.max(reach, out);
+            if (out > limit) {
+                far++;
+            }
+            if (Math.abs(x) < 0.2 && y > -0.36 && y < -0.05 && z < -0.24 && argb >>> 24 > 40) {
+                blocking++;
+            }
+        }
+    }
+
+    static Stream<String> items() {
+        List<String> all = new ArrayList<>();
+        Stream.of(Visuals.HeadCosmetic.values()).skip(1).forEach(e -> all.add("head " + e));
+        Stream.of(Visuals.BackCosmetic.values()).skip(1).forEach(e -> all.add("back " + e));
+        Stream.of(Visuals.Cape.values()).skip(1).forEach(e -> all.add("cape " + e));
+        Stream.of(Visuals.Tail.values()).skip(1).forEach(e -> all.add("tail " + e));
+        Stream.of(Visuals.Companion.values()).skip(1).forEach(e -> all.add("companion " + e));
+        return all.stream();
+    }
+
+    private static Visuals wear(String item) {
+        String[] p = item.split(" ");
+        Visuals v = new Visuals();
+        switch (p[0]) {
+            case "head" -> v.head = Visuals.HeadCosmetic.valueOf(p[1]);
+            case "back" -> v.back = Visuals.BackCosmetic.valueOf(p[1]);
+            case "cape" -> v.cape = Visuals.Cape.valueOf(p[1]);
+            case "tail" -> v.tail = Visuals.Tail.valueOf(p[1]);
+            default -> v.companion = Visuals.Companion.valueOf(p[1]);
+        }
+        return v;
+    }
+
+    @ParameterizedTest
+    @MethodSource("items")
+    void staysInShapeWhateverThePlayerDoes(String item) {
+        Outfit outfit = new Outfit(wear(item));
+        Motion motion = new Motion();
+        double y = 0;
+        double z = 0;
+        double yaw = 0;
+        double limit = item.startsWith("back") ? 2.4 : item.startsWith("companion") ? 1.7 : 1.9;
+        for (int tick = 0; tick < 300; tick++) {
+            boolean air = tick > 120 && tick < 180;
+            z += tick > 40 && tick < 200 ? 0.28 : 0;
+            y += air ? 0.4 - (tick - 120) * 0.02 : 0;
+            yaw += tick > 200 && tick < 230 ? 45 : 0;
+            motion.tick(0, y, z, yaw, !air, tick > 260);
+            if (tick % 6 != 0) {
+                continue;
+            }
+            Motion.Pose pose = motion.pose(0.5, tick * 50L);
+            outfit.repaint(pose.time);
+            Probe solid = new Probe(limit);
+            Probe light = new Probe(limit);
+            draw(outfit, pose, solid, light);
+            String at = item + " at tick " + tick;
+            assertTrue(solid.vertices > 0, at + " shows nothing solid");
+            assertEquals(0, solid.vertices % 4, at);
+            assertEquals(0, light.vertices % 4, at);
+            // Single feathers and sparks may drift a little further than the piece they came off.
+            assertTrue(solid.far + light.far <= (solid.vertices + light.vertices) / 50, at + " is too big");
+            assertTrue(Math.max(solid.reach, light.reach) < limit + 0.5,
+                    at + " reaches " + Math.max(solid.reach, light.reach));
+            assertTrue(solid.vertices + light.vertices <= QUADS * 4, at + " has " + (solid.vertices + light.vertices) / 4);
+            if (!item.contains("MASK")) {
+                assertEquals(0, solid.blocking, at + " hides the face");
+            }
+        }
+    }
+
+    @Test
+    void aCapeStaysCloseToTheBackUnderWings() {
+        Motion motion = new Motion();
+        double y = 0;
+        double z = 0;
+        for (int tick = 0; tick < 200; tick++) {
+            boolean air = tick > 120;
+            z += 0.28;
+            y += air ? 0.4 - (tick - 120) * 0.02 : 0;
+            motion.tick(0, y, z, 0, !air, false);
+            double[][] free = motion.pose(1, 0).cape;
+            double[][] under = Outfit.under(free);
+            for (int i = 1; i < under.length; i++) {
+                assertEquals(length(free[i - 1], free[i]), length(under[i - 1], under[i]), 1e-6, "keeps its length");
+                assertTrue(under[i][1] > 0.7 || under[i][2] < 0.24, "tick " + tick + " stands off " + under[i][2]);
+                assertTrue(under[i][2] > 0.14, "tick " + tick + " goes into the back");
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Visuals.Tail.class, names = {"FOX", "CAT", "DRAGON"})
+    void aCapeLiesOverTheTail(Visuals.Tail tail) {
+        Visuals v = new Visuals();
+        v.cape = Visuals.Cape.MOON;
+        v.tail = tail;
+        Outfit o = new Outfit(v);
+        Brush none = new Brush((x, y, z, s, t, argb) -> { });
+        Motion motion = new Motion();
+        double y = 0;
+        double z = 0;
+        double yaw = 0;
+        double[][] last = null;
+        double[][] loose = null;
+        int brushes = 0;
+        for (int tick = 0; tick < 260; tick++) {
+            boolean air = tick > 60 && tick < 74;
+            z += tick < 20 || tick > 150 ? 0 : tick < 40 ? 0.21 : 0.28;
+            y += air ? 0.42 - (tick - 60) * 0.065 : 0;
+            yaw += tick > 110 && tick < 118 || tick > 180 && tick < 186 ? 25 : 0;
+            motion.tick(0, y, z, yaw, !air, tick > 220);
+            Motion.Pose pose = motion.pose(1, tick * 50);
+            double[][] free = pose.cape;
+            o.drawBody(pose, false, none, none, none);
+            assertSame(free, pose.cape, "others get the free cape");
+            double[][] over = Outfit.over(free, pose.bulk);
+            for (int i = 1; i < over.length; i++) {
+                assertEquals(length(free[i - 1], free[i]), length(over[i - 1], over[i]), 1e-6, "keeps its length");
+                double deep = 0;
+                for (double[] q : pose.bulk) {
+                    if (Math.abs(q[0] - over[i][0]) <= 0.3) {
+                        deep = Math.max(deep, q[3] - Math.hypot(q[1] - over[i][1], q[2] - over[i][2]));
+                    }
+                }
+                if (i < over.length - 2) {
+                    assertTrue(deep < 0.01, tail + " pokes through at tick " + tick + ", part " + i);
+                } else if (deep > 0.01) {
+                    // For a moment after a wild turn the curled end may brush the hem.
+                    brushes++;
+                    assertTrue(deep < 0.13, tail + " goes " + deep + " into the hem at tick " + tick);
+                }
+                double more = last == null ? 0 : length(last[i], over[i]) - length(loose[i], free[i]);
+                assertTrue(more < 0.3, tail + " makes it jump by " + more + " at tick " + tick + ", part " + i);
+            }
+            last = over;
+            loose = Arrays.stream(free).map(double[]::clone).toArray(double[][]::new);
+        }
+        assertTrue(brushes <= 12, tail + " touches the hem " + brushes + " times");
+    }
+
+    private static double length(double[] a, double[] b) {
+        return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+    }
+
+    private static void draw(Outfit o, Motion.Pose pose, Probe solid, Probe light) {
+        Brush matter = new Brush(solid, Outfit.WHITE);
+        Brush shine = new Brush(light, Outfit.WHITE);
+        Brush soft = new Brush(light);
+        o.drawHead(pose, matter, shine, soft);
+        o.drawBody(pose, false, matter, shine, soft);
+        o.drawCompanion(pose, matter, shine, soft);
+    }
+
+    @ParameterizedTest
+    @MethodSource("items")
+    void takesThePickedColourAndKeepsItsOutline(String item) {
+        Visuals v = wear(item);
+        Outfit own = new Outfit(v);
+        assertTrue(own.fits(v));
+        v.ownColors = false;
+        v.cosmeticColor = 0xFF10C040;
+        assertFalse(own.fits(v));
+        Outfit picked = new Outfit(v);
+        Motion.Pose pose = new Motion().pose(1, 1000);
+        List<Integer> a = colours(own, pose);
+        List<Integer> b = colours(picked, pose);
+        assertEquals(a.size(), b.size());
+        assertNotEquals(a, b, item + " ignores the picked colour");
+    }
+
+    /** Every corner's colour, multiplied with the texture it points at. */
+    private static List<Integer> colours(Outfit o, Motion.Pose pose) {
+        o.repaint(pose.time);
+        List<Integer> out = new ArrayList<>();
+        Brush.Sink sink = (x, y, z, u, v, argb) -> {
+            int at = Math.min(Outfit.SIZE - 1, (int) (v * Outfit.SIZE)) * Outfit.SIZE + Math.min(Outfit.SIZE - 1, (int) (u * Outfit.SIZE));
+            out.add(argb * 31 + o.pixels()[at]);
+        };
+        Brush b = new Brush(sink, Outfit.WHITE);
+        Brush soft = new Brush((x, y, z, u, v, argb) -> { });
+        o.drawHead(pose, b, b, soft);
+        o.drawBody(pose, false, b, b, soft);
+        o.drawCompanion(pose, b, b, soft);
+        return out;
+    }
+
+    static Stream<WorldTheme> themes() {
+        return Stream.of(WorldTheme.values());
+    }
+
+    @ParameterizedTest
+    @MethodSource("themes")
+    void wholeOutfitsFitOnOneTexture(WorldTheme theme) {
+        Visuals v = new Visuals();
+        theme.wear(v);
+        Outfit o = new Outfit(v);
+        assertNotNull(o.repaint(1));
+        assertNull(o.repaint(1), "nothing changed, so nothing to upload");
+    }
+
+    @ParameterizedTest
+    @MethodSource("suits")
+    void suitsLeaveTheFaceFreeAndMove(Visuals.Suit suit) {
+        Visuals v = new Visuals();
+        int[] first = SuitArt.pixels(suit, v, 0);
+        assertTrue(SuitArt.frames(suit) > 1);
+        assertFalse(Arrays.equals(first, SuitArt.pixels(suit, v, SuitArt.frames(suit) / 2)));
+        // The face is the 8 x 8 square at 8, 8 of a skin. Eyes sit in its lower half.
+        int scale = SuitArt.SIZE / 64;
+        for (int y = 12 * scale; y < 14 * scale; y++) {
+            for (int x = 9 * scale; x < 15 * scale; x++) {
+                assertTrue(first[y * SuitArt.SIZE + x] >>> 24 < 60, suit + " covers the eyes");
+            }
+        }
+    }
+
+    static Stream<Visuals.Suit> suits() {
+        return Stream.of(Visuals.Suit.values()).skip(1);
+    }
+}

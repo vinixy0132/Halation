@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "vista",
+  "version": "${version}",
+  "name": "Halation",
+  "description": "A visual client: world themes, cosmetics, hit and kill effects, knives and weapon skins, a movable HUD with your music, and PvP view settings. Only you see it.",
+  "authors": ["vinixy"],
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.vinixy.vista.fabric.VistaClient"]
+  },
+  "mixins": ["vista.mixins.json", "vista-world.mixins.json", "vista-skin.mixins.json", "vista-play.mixins.json", "vista-menu.mixins.json",
+    "vista-tools.mixins.json", "vista-weapon.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "minecraft": "~${minecraft}",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "sodium": "*"
+  }
+}

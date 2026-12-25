@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "WorldBiomeMixin",
+    "WorldFogMixin",
+    "WorldFrameMixin",
+    "WorldLightmapMixin",
+    "WorldTintMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

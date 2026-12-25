@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "WeaponHandsMixin",
+    "WeaponPairMixin",
+    "WeaponPairOutsideMixin",
+    "WeaponLayerMixin",
+    "WeaponResolverMixin",
+    "WeaponSpriteAccessor",
+    "WeaponStateAccessor",
+    "WeaponTridentAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

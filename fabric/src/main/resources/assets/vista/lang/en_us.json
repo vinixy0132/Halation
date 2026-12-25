@@ -1,0 +1,14 @@
+{
+  "key.category.vista.main": "Halation",
+  "key.vista.menu": "Open settings",
+  "key.vista.zoom": "Zoom (hold)",
+  "key.vista.hud": "Show or hide HUD",
+  "key.vista.fullbright": "Fullbright on or off",
+  "key.vista.freelook": "Free look (hold)",
+  "key.vista.style": "Next PvP style",
+  "message.vista.style": "PvP style: %s",
+  "key.vista.inspect": "Inspect weapon",
+  "message.vista.fullbright.on": "Fullbright on",
+  "message.vista.fullbright.off": "Fullbright off",
+  "message.vista.freelook.forbidden": "Free look is off here: this server's rules forbid it"
+}

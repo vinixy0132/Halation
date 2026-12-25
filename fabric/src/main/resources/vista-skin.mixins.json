@@ -1,0 +1,25 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "SkinFontMixin",
+    "SkinGraphicsMixin",
+    "SkinGuiMixin",
+    "SkinKeyboardMixin",
+    "SkinLevelLoadingMixin",
+    "SkinLevelMixin",
+    "SkinListMixin",
+    "SkinMouseMixin",
+    "SkinOverlayMixin",
+    "SkinPanoramaMixin",
+    "SkinScreenMixin",
+    "SkinTextMixin",
+    "SkinTitleMixin",
+    "SkinToastMixin",
+    "SkinTutorialMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
