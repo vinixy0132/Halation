@@ -24,10 +24,8 @@ public final class Visuals {
 
     public enum Cape {
         NONE,
-        // Flat ones with a picture, like the game's own.
         BLACK, WHITE, GLITTER, SYNTHWAVE, MIDNIGHT, WAVE, SAKURA, EMBER, PINES, ROSE, NEON_HEART, BUTTERFLY, ECLIPSE,
         BLACK_CAT, GHOST, SKYLINE, CLOUDS,
-        // Long cloth with a collar.
         SUNRISE, GALAXY, FLAME, OCEAN, BLOSSOM, AURORA, MOON, DRAGON, SKULL, SWORDS, HEARTS, CIRCUIT, STORM, RUNES,
         ROYAL, CHECKER, STRIPES
     }

@@ -26,9 +26,6 @@ public final class PlayTestCapes implements FabricClientGameTest {
             context.getInput().holdKeyFor(options -> options.keyUp, 6);
             context.getInput().pressKey(options -> options.keyToggleGui);
             for (Visuals.Cape cape : Visuals.Cape.values()) {
-                if (cape == Visuals.Cape.SUNRISE) {
-                    break;
-                }
                 if (cape != Visuals.Cape.NONE) {
                     wear(context, cape, true);
                     context.takeScreenshot("capes_" + cape.name().toLowerCase(Locale.ROOT));
@@ -54,7 +51,8 @@ public final class PlayTestCapes implements FabricClientGameTest {
                 context.waitTicks(20);
             }
             server.runCommand("time set 18000");
-            for (Visuals.Cape cape : new Visuals.Cape[] {Visuals.Cape.NEON_HEART, Visuals.Cape.EMBER, Visuals.Cape.WHITE}) {
+            for (Visuals.Cape cape : new Visuals.Cape[] {Visuals.Cape.NEON_HEART, Visuals.Cape.EMBER, Visuals.Cape.WHITE,
+                Visuals.Cape.RUNES, Visuals.Cape.DRAGON}) {
                 wear(context, cape, true);
                 context.takeScreenshot("capes_night_" + cape.name().toLowerCase(Locale.ROOT));
             }

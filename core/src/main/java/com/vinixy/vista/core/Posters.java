@@ -8,7 +8,7 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * Capes in the plain shape of the game's own: a flat slab with a sharp picture on it. It bends like cloth, or stays
- * straight like the game's when waving is turned off. The pictures are drawn by art/capes/draw.js.
+ * straight like the game's when waving is turned off. The pictures are drawn by the scripts in art/capes.
  */
 final class Posters implements Piece {
     /** 16 for each pixel of a normal cape. */
@@ -25,7 +25,7 @@ final class Posters implements Piece {
     private static final int ROWS = 32;
 
     /** What moves in a picture. */
-    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB }
+    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM }
 
     /** glow is how much of the picture shines in the dark, pulse how much of that comes and goes. */
     private record Style(Move move, double glow, double pulse) {
@@ -35,7 +35,9 @@ final class Posters implements Piece {
     private final double wind;
     private final boolean wavy;
     private final int[] base;
+    /** What the game moves over it, and what stays in front of that. Null when there is nothing. */
     private final int[] over;
+    private final int[] front;
     /** The colour of what flies through the picture. */
     private final int spark;
     private final Pix art = new Pix(W, H);
@@ -60,6 +62,17 @@ final class Posters implements Piece {
             case CLOUDS -> new Style(Move.DRIFT, 0, 0);
             case GHOST -> new Style(Move.BOB, 0.25, 0.2);
             case ECLIPSE -> new Style(Move.STILL, 0.5, 0.35);
+            case SUNRISE -> new Style(Move.TWINKLE, 0.15, 0);
+            case MOON -> new Style(Move.TWINKLE, 0.22, 0);
+            case GALAXY -> new Style(Move.SPIN, 0.4, 0);
+            case FLAME -> new Style(Move.SPARKS, 0.5, 0.25);
+            case OCEAN -> new Style(Move.BOB, 0.1, 0);
+            case BLOSSOM -> new Style(Move.PETALS, 0, 0);
+            case AURORA -> new Style(Move.SWAY, 0.35, 0.2);
+            case SKULL -> new Style(Move.STILL, 0.2, 0.6);
+            case CIRCUIT, RUNES -> new Style(Move.RUN, 0.4, 0);
+            case STORM -> new Style(Move.RAIN, 0.12, 0);
+            case DRAGON, SWORDS, HEARTS, ROYAL, CHECKER, STRIPES -> new Style(Move.GLEAM, 0.06, 0);
             default -> new Style(Move.STILL, 0, 0);
         };
         if (kind == Visuals.Cape.BLACK || kind == Visuals.Cape.WHITE) {
@@ -67,7 +80,11 @@ final class Posters implements Piece {
         } else {
             base = load(kind, "", dye);
         }
-        over = style.move == Move.DRIFT || style.move == Move.BOB || kind == Visuals.Cape.EMBER ? load(kind, "-over", dye) : null;
+        over = switch (style.move) {
+            case SPARKS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN -> load(kind, "-over", dye);
+            default -> null;
+        };
+        front = style.move == Move.SWAY ? load(kind, "-front", dye) : null;
         int own = style.move == Move.SPARKS ? 0xFFFFB84A : 0xFFFFD3E0;
         spark = dye.own() ? own : dyed(own, 0xFF000000 | dye.color());
         paint(0);
@@ -148,6 +165,11 @@ final class Posters implements Piece {
             case PETALS -> petals(t);
             case DRIFT -> shifted((int) Math.floor(t * 4), 0);
             case BOB -> shifted(0, (int) Math.round(5 * Math.sin(t * 1.7)));
+            case SPIN -> spin(t);
+            case SWAY -> sway(t);
+            case RUN -> run(t);
+            case RAIN -> rain(t);
+            case GLEAM -> gleam(t);
             default -> {
             }
         }
@@ -164,6 +186,100 @@ final class Posters implements Piece {
             int y = i / W - dy;
             int c = y < 0 || y >= H ? 0 : over[y * W + Math.floorMod(i % W + dx, W)];
             lay(i % W, i / W, c, (c >>> 24) / 255.0);
+        }
+    }
+
+    /** Turns the galaxy around its middle, slowly. */
+    private void spin(double t) {
+        double cos = Math.cos(t * 0.12);
+        double sin = Math.sin(t * 0.12);
+        for (int y = 98 - 78; y < 98 + 78; y++) {
+            for (int x = 80 - 78; x < 80 + 78; x++) {
+                int dx = x - 80;
+                int dy = y - 98;
+                if (dx * dx + dy * dy >= 78 * 78) {
+                    continue;
+                }
+                double fx = 80 + dx * cos - dy * sin;
+                double fy = 98 + dx * sin + dy * cos;
+                int left = (int) fx;
+                int top = (int) fy;
+                double a = 0;
+                double r = 0;
+                double g = 0;
+                double b = 0;
+                for (int k = 0; k < 4; k++) {
+                    int c = over[(top + k / 2) * W + left + k % 2];
+                    double part = (k % 2 == 0 ? 1 - fx + left : fx - left) * (k / 2 == 0 ? 1 - fy + top : fy - top) * (c >>> 24);
+                    a += part;
+                    r += part * (c >> 16 & 255);
+                    g += part * (c >> 8 & 255);
+                    b += part * (c & 255);
+                }
+                if (a > 0) {
+                    lay(x, y, (int) (r / a) << 16 | (int) (g / a) << 8 | (int) (b / a), a / 255);
+                }
+            }
+        }
+    }
+
+    /** Curtains of light that swing and come and go, behind the mountains. */
+    private void sway(double t) {
+        for (int x = 0; x < W; x++) {
+            int from = Math.clamp(Math.round(x + 5 * Math.sin(x * 0.045 + t * 0.6) + 2 * Math.sin(x * 0.13 - t * 0.9)), 0, W - 1);
+            double light = 0.72 + 0.2 * Math.sin(x * 0.07 - t * 0.8) + 0.12 * Math.sin(x * 0.21 + t * 1.7);
+            for (int y = 0; y < H; y++) {
+                int c = over[y * W + from];
+                lay(x, y, c, (c >>> 24) / 255.0 * light);
+            }
+        }
+        for (int i = 0; i < front.length; i++) {
+            lay(i % W, i / W, front[i], (front[i] >>> 24) / 255.0);
+        }
+    }
+
+    /** Light that runs outwards from the middle, along the lines of the picture. */
+    private void run(double t) {
+        for (int i = 0; i < over.length; i++) {
+            int c = over[i];
+            if (c >>> 24 > 0) {
+                double far = Math.hypot(i % W - 80, i / W - 114);
+                double wave = 0.5 + 0.5 * Math.sin(far * 0.07 - t * 2.6);
+                lay(i % W, i / W, c, (c >>> 24) / 255.0 * (0.3 + 0.7 * wave * wave));
+            }
+        }
+    }
+
+    /** Rain, and lightning that flickers for half a second now and then. */
+    private void rain(double t) {
+        double since = (t + 4) % 6.5;
+        double flash = since > 0.55 ? 0 : (1 - since / 0.55) * (Math.sin(since * 48) > -0.35 ? 1 : 0.25);
+        if (flash > 0) {
+            for (int i = 0; i < over.length; i++) {
+                lay(i % W, i / W, over[i], (over[i] >>> 24) / 255.0 * flash);
+            }
+        }
+        for (int i = 0; i < 70; i++) {
+            double fall = t * (1.5 + 0.7 * Noise.at(i, 341)) + Noise.at(i, 342);
+            double k = fall - Math.floor(fall);
+            double x = Noise.at(i + 71 * (int) Math.floor(fall), 343) * (W + 50) - k * 50;
+            int length = 5 + (int) (6 * Noise.at(i, 344));
+            for (int d = 0; d < length; d++) {
+                lay((int) (x + d * 0.2), (int) (k * (H + 20)) - d, 0xFFC4DCF0, 0.12 + 0.3 * (1 - (double) d / length));
+            }
+        }
+    }
+
+    /** A band of light that slides over gold, steel and stones. Dark parts do not reflect it. */
+    private void gleam(double t) {
+        double at = (t * 95 + 380) % 520 - 60;
+        for (int i = 0; i < base.length; i++) {
+            double off = (i % W + i / W * 0.6 - at) / 11;
+            if (off * off < 6) {
+                int c = base[i];
+                double light = ((c >> 16 & 255) * 0.4 + (c >> 8 & 255) * 0.5 + (c & 255) * 0.1) / 255;
+                lay(i % W, i / W, 0xFFFFFFF0, 0.75 * Math.exp(-off * off) * Math.clamp((light - 0.3) * 1.8, 0, 1));
+            }
         }
     }
 

@@ -1,11 +1,13 @@
 // Draws the poster capes. Run with: node draw.js PNG_FOLDER [GAME_FOLDER] (needs Playwright with Chromium).
+// ONLY=dragon,moon draws just those.
 // The game's own files are gzipped: all of red, green, blue and alpha, each pixel as the difference to the one before.
 // Every picture is 160 x 256 pixels, 16 for each pixel of a normal cape. "over" layers are moved by the game.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const zlib = require('zlib');
+const detailed = require('./detailed.js');
 
-function pictures(names) {
+function pictures(names, detailed) {
   const W = 160, H = 256, FINE = 4;
   const TAU = Math.PI * 2;
   let seed = 1;
@@ -145,24 +147,6 @@ function pictures(names) {
       cloud(c, 34, 214, 104, ['#8fa3e4', '#5e74c0', '#3c5099']); cloud(c, 128, 228, 112, ['#a5b6ef', '#6d83cd', '#4358a6']); cloud(c, 52, 256, 160, ['#c3cff8', '#8a9de0', '#5468b6']); cloud(c, 140, 258, 90, ['#d5defc', '#9badea', '#6177c4']);
       frame(c, '#a9bdf5'); return c;
     },
-    wave() {
-      const c = layer(); sky(c, [0, '#071a33'], [0.55, '#0f4468'], [1, '#1b7a94']); stars(c, 60, 6, 110); halo(c, 118, 48, 56, '255,240,200', 0.5); disc(c, 118, 48, 17, '#fff3cf'); disc(c, 112, 44, 3, 'rgba(214,190,130,.5)'); disc(c, 123, 54, 4, 'rgba(214,190,130,.45)');
-      hill(c, 176, 5, 20, 0.6, '#0c3f62');
-      const g = c.createLinearGradient(40, 80, 90, 230); g.addColorStop(0, '#58d3dc'); g.addColorStop(0.45, '#1f8fb4'); g.addColorStop(1, '#0a3f6e');
-      const body = 'M0 256L0 150C14 104 52 76 92 82C124 87 141 112 136 138C133 154 116 160 106 151C113 147 116 137 110 128C100 113 76 116 68 138C60 162 78 190 112 196C132 199 148 194 160 188L160 256Z';
-      path(c, body, g); c.save(); c.clip(new Path2D(body));
-      [['M-6 176C8 122 48 90 90 94C112 97 126 112 126 130', '#8be9e6', 2.6], ['M-6 200C8 144 44 104 82 105C96 105 106 109 113 117', '#3fb7cb', 2.2], ['M-6 224C12 176 34 130 64 122', '#69d6da', 1.8],
-        ['M4 256C14 214 34 166 58 146', '#2f9fbe', 2.4], ['M26 256C32 226 42 194 58 172', '#5accd6', 1.6], ['M52 256C54 236 58 216 68 200', '#2f9fbe', 2.2], ['M84 256C84 240 86 226 92 214', '#5accd6', 1.6], ['M116 256C114 240 116 228 122 218', '#2f9fbe', 2]]
-        .forEach(([d, col, w]) => path(c, d, null, col, w)); c.restore();
-      // Foam along the lip, with drops flying off.
-      const lip = [[42, 95, 5], [51, 90, 6], [61, 85, 6.5], [72, 82, 7], [83, 80, 7], [94, 81, 7.5], [105, 84, 7.5], [115, 89, 8], [124, 96, 8], [131, 105, 8], [136, 116, 7.5], [138, 127, 7], [137, 138, 6.5], [132, 147, 6], [125, 153, 5.5], [117, 156, 4.5], [109, 155, 3.5]];
-      lip.forEach(([x, y, r]) => disc(c, x, y + 1.6, r, '#9adfe6')); lip.forEach(([x, y, r]) => { disc(c, x, y, r * 0.88, '#ffffff'); });
-      for (let i = 0; i < 46; i++) { const [x, y, r] = lip[Math.floor(rnd() * lip.length)]; disc(c, x + range(-4, 13), y + range(-15, 6), range(0.6, 2), '#f4ffff'); }
-      hill(c, 224, 4, 13, 1.2, '#0d4a78'); hill(c, 238, 4, 11, 3, '#0a3863');
-      c.strokeStyle = 'rgba(190,244,245,.75)'; c.lineWidth = 1.2;
-      for (const [y, l, o] of [[224, 13, 1.2], [238, 11, 3]]) { c.beginPath(); for (let x = 0; x <= W; x++) { const yy = y + 4 * (Math.sin(x / l + o) + 0.45 * Math.sin(x / l * 2.3 + o * 2)); x ? c.lineTo(x, yy) : c.moveTo(x, yy); } c.stroke(); }
-      frame(c, '#7fe0e4'); return c;
-    },
     sakura() {
       const c = layer(); sky(c, [0, '#2c1440'], [0.55, '#8d3f74'], [1, '#f08fa8']); halo(c, 66, 92, 88, '255,220,225', 0.55); disc(c, 66, 92, 42, '#ffe3dc'); halo(c, 80, 106, 40, '245,160,170', 0.4);
       hill(c, 226, 6, 22, 2, '#6b2f62'); hill(c, 240, 5, 17, 4.4, '#4a1f4c');
@@ -188,25 +172,6 @@ function pictures(names) {
       [[-2, 150], [20, 108], [142, 126], [164, 168], [120, 74], [42, 66], [80, 44]].forEach(([x, h]) => pine(c, x, 250, h, '#0f2d2d')); hill(c, 240, 3, 24, 2, '#0f2d2d');
       c.strokeStyle = '#1d4444'; c.lineWidth = 1.3; [[62, 62, 5], [74, 54, 4], [92, 66, 4.5]].forEach(([x, y, r]) => { c.beginPath(); c.moveTo(x - r, y - r * 0.5); c.quadraticCurveTo(x - r * 0.4, y - r * 0.7, x, y); c.quadraticCurveTo(x + r * 0.4, y - r * 0.7, x + r, y - r * 0.5); c.stroke(); });
       frame(c, '#cfe0b8'); return c;
-    },
-    rose() {
-      const c = layer(); c.fillStyle = '#050506'; c.fillRect(0, 0, W, H); halo(c, 80, 100, 84, '225,30,60', 0.42);
-      const stem = '#1f6b43', leaf = (x, y, a, l) => {
-        c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, -l * 0.3, 0, l * 0.3); g.addColorStop(0, '#46b277'); g.addColorStop(1, '#0f4a30'); c.fillStyle = g;
-        c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(l * 0.3, -l * 0.42, l * 0.75, -l * 0.3, l, 0); c.bezierCurveTo(l * 0.7, l * 0.32, l * 0.3, l * 0.34, 0, 0); c.fill(); c.strokeStyle = '#8fe0b0'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(0, 0); c.lineTo(l * 0.92, 0);
-        for (let k = 0.25; k < 0.85; k += 0.18) { c.moveTo(l * k, 0); c.lineTo(l * (k + 0.12), -l * 0.15); c.moveTo(l * k, 0); c.lineTo(l * (k + 0.12), l * 0.14); } c.stroke(); c.restore();
-      };
-      path(c, 'M80 128C84 156 74 178 80 214', null, stem, 4); path(c, 'M79 128C83 156 73 178 79 214', null, '#4fbd82', 1);
-      leaf(80, 160, -0.55, 34); leaf(77, 178, 3.6, 32); [[81, 146, 5, -3], [77, 170, -5, -3], [79, 194, 5, -3]].forEach(([x, y, dx, dy]) => path(c, `M${x} ${y - 2}L${x + dx} ${y + dy}L${x} ${y + 2}Z`, stem));
-      path(c, 'M62 122C66 134 74 137 80 137C86 137 94 134 98 122L104 134L90 134L80 146L70 134L56 134Z', '#2f8a58');
-      // Outer petals first, then ever smaller ones that wrap around the heart of the flower.
-      const p = (d, hi, lo, x, y, r) => { const g = c.createRadialGradient(x, y, 1, x, y, r); g.addColorStop(0, lo); g.addColorStop(1, hi); c.save(); c.shadowColor = 'rgba(30,0,8,.85)'; c.shadowBlur = 9; path(c, d, g); c.restore(); path(c, d, null, 'rgba(255,150,165,.55)', 0.7); };
-      p('M80 132C46 134 34 110 40 86C46 74 58 76 66 84Z', '#e02a4c', '#6d0a20', 76, 112, 44); p('M80 132C114 134 126 110 120 86C114 74 102 76 94 84Z', '#d62445', '#6d0a20', 84, 112, 44);
-      p('M54 92C44 74 58 56 74 58C86 58 88 70 84 82Z', '#f0486a', '#8a0f2b', 72, 88, 34); p('M106 92C118 74 104 54 86 58C74 60 72 72 78 82Z', '#e43c5e', '#7d0c26', 88, 88, 34);
-      p('M50 88C54 116 68 130 82 130C70 118 66 104 70 90C64 82 54 80 50 88Z', '#ff6480', '#a11433', 74, 114, 38); p('M110 88C106 116 94 130 78 130C92 118 96 104 90 90C96 82 106 80 110 88Z', '#f65472', '#93102d', 86, 114, 38);
-      p('M62 84C62 104 72 116 82 116C92 114 100 102 98 84C90 92 72 94 62 84Z', '#ff7d95', '#b01a3a', 80, 88, 32); p('M64 80C66 66 92 62 97 80C92 92 70 94 64 80Z', '#d92f50', '#5d081b', 80, 82, 18);
-      path(c, 'M70 80C72 72 88 70 91 79C89 86 76 87 74 81C76 76 84 76 86 80C84 83 80 83 79 81', null, '#ff93a7', 1.5);
-      [[30, 60, 3], [132, 74, 4], [126, 160, 3], [26, 148, 3.5]].forEach(s => spark(c, ...s, 'rgba(255,170,185,.8)')); return c;
     },
     'neon_heart'() {
       const c = layer(); c.fillStyle = '#060509'; c.fillRect(0, 0, W, H); halo(c, 80, 118, 100, '255,30,110', 0.34);
@@ -275,6 +240,7 @@ function pictures(names) {
       glow(c, '#fff', 14, () => { disc(c, 80, 112, 41, '#fff'); disc(c, 80, 112, 41, '#fff'); }); disc(c, 80, 112, 39.4, '#030305'); glow(c, '#fff', 12, () => { disc(c, 107, 83, 4.4, '#fff'); disc(c, 107, 83, 4.4, '#fff'); }); spark(c, 107, 83, 19, '#fff'); return c;
     }
   };
+  Object.assign(art, detailed({ W, H, FINE, TAU, rnd, range, layer, sky, halo, disc, path, glow, spark, stars, frame, hill, pine, cloud, petal, blossom, flames }));
   const out = {};
   for (const n of names || Object.keys(art)) {
     seed = 1; for (const ch of n) seed = seed * 31 % 2147483647 + ch.charCodeAt(0);
@@ -289,7 +255,9 @@ function pictures(names) {
 
 (async () => {
   const folder = process.argv[2]; const browser = await chromium.launch(); const page = await browser.newPage();
-  const all = await page.evaluate(pictures, null); fs.mkdirSync(folder, { recursive: true });
+  page.on('pageerror', e => console.error(e));
+  const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+  const all = await page.evaluate(`(${pictures})(${JSON.stringify(only)}, ${detailed})`); fs.mkdirSync(folder, { recursive: true });
   const game = process.argv[3]; if (game) fs.mkdirSync(game, { recursive: true });
   for (const [name, [url, plain]] of Object.entries(all)) {
     fs.writeFileSync(`${folder}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));

@@ -38,8 +38,7 @@ public final class Outfit {
         Dye dye = choice.dye;
         head = v.head == Visuals.HeadCosmetic.NONE ? null : Headgear.make(v.head, dye, paper);
         back = v.back == Visuals.BackCosmetic.NONE ? null : Wings.make(v.back, dye, paper);
-        cape = v.cape == Visuals.Cape.NONE ? null : v.cape.ordinal() < Visuals.Cape.SUNRISE.ordinal()
-                ? new Posters(v.cape, dye, choice.wind, paper) : Capes.make(v.cape, dye, choice.wind, paper);
+        cape = v.cape == Visuals.Cape.NONE ? null : new Posters(v.cape, dye, choice.wind, paper);
         tail = v.tail == Visuals.Tail.NONE ? null : Tails.make(v.tail, dye, paper);
         companion = v.companion == Visuals.Companion.NONE ? null : Companions.make(v.companion, dye, paper);
     }
