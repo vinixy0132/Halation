@@ -28,7 +28,7 @@ public final class SuitShell {
     private static final float BODY = 0.32F;
     private static final float HEAD = 0.56F;
 
-    /** A picture of a suit, or only its bright parts. */
+    /** A picture of a suit, or of its light. */
     private record Art(Visuals.Suit suit, boolean own, int color, int frame, boolean bright) {
     }
 
@@ -83,9 +83,10 @@ public final class SuitShell {
 
     /** The frame for this moment, or the last one that is ready. */
     private static Identifier picture(Visuals v, boolean bright) {
-        int frames = Math.max(1, SuitArt.frames(v.suit));
+        // Only the light moves; the suit itself is one large picture.
+        int frames = bright ? Math.max(1, SuitArt.frames(v.suit)) : 1;
         long now = Util.getMillis();
-        if (shown != v.suit) {
+        if (bright && shown != v.suit) {
             shown = v.suit;
             shownFrame = 0;
         }
@@ -99,35 +100,22 @@ public final class SuitShell {
             Identifier id = frame(new Art(v.suit, own, color, i, bright), v);
             if (id != null && (i == wanted || i == shownFrame && found == null)) {
                 found = id;
-                shownFrame = i;
+                shownFrame = bright ? i : shownFrame;
             }
         }
         return found;
     }
 
     private static Identifier frame(Art art, Visuals v) {
-        return Pictures.get(art, SuitArt.SIZE, SuitArt.SIZE, false, () -> {
+        int size = art.bright ? SuitArt.LIGHT_SIZE : SuitArt.SIZE;
+        return Pictures.get(art, size, size, false, () -> {
             Visuals wanted = OutfitWear.copy(v);
             wanted.suit = art.suit;
             wanted.rainbow = false;
             wanted.ownColors = art.own;
             wanted.cosmeticColor = art.color;
-            int[] pixels = SuitArt.pixels(art.suit, wanted, art.frame);
-            return art.bright ? brightParts(pixels) : pixels;
+            return art.bright ? SuitArt.light(art.suit, wanted, art.frame) : SuitArt.body(art.suit, wanted);
         });
-    }
-
-    /** Keeps what looks like it gives off light: strong and bright colours. */
-    private static int[] brightParts(int[] pixels) {
-        int[] out = new int[pixels.length];
-        for (int i = 0; i < pixels.length; i++) {
-            int c = pixels[i];
-            int most = Math.max(c >> 16 & 255, Math.max(c >> 8 & 255, c & 255));
-            double t = Math.clamp((most / 255.0 - 0.5) / 0.4, 0, 1);
-            int alpha = (int) ((c >>> 24) * t * t * (3 - 2 * t) * 0.85);
-            out[i] = alpha << 24 | c & 0xFFFFFF;
-        }
-        return out;
     }
 
     private static PlayerModel model(PlayerModelType type) {

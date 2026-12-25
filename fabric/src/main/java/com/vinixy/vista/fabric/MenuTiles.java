@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 /** Every choice at once as a shop shelf: a picture of each item with its name below. */
@@ -118,7 +117,7 @@ final class MenuTiles<E> extends Setting {
                 canvas.sprite(Sprite.GLOW, x + 1, y + 1, w - 2, room + 2,
                         Colors.fade(theme.accent(), 0.16 + 0.14 * Math.max(over[i], chosen[i])));
             }
-            int scale = Math.min(Minecraft.getInstance().getWindow().getGuiScale(), Math.max(1, 200 / w));
+            int scale = Math.min(canvas.pixels, Math.max(1, 200 / w));
             int inside = kind == Kind.CARD ? 0 : 1;
             int pw = w - inside * 2;
             int ph = kind == Kind.CARD ? h : room;

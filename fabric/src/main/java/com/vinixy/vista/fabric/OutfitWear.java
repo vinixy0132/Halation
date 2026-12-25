@@ -46,6 +46,7 @@ public final class OutfitWear {
     private static final Identifier WINGS = VistaClient.id("elytra");
     private static final Identifier ELYTRA = Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
     private static final int SIZE = Outfit.SIZE;
+    private static final int HEIGHT = Outfit.HEIGHT;
     private static final double DEGREES = Math.PI / 180;
     /** Where a chestplate has the game push capes, and how much bigger a helmet is than the head. */
     private static final float PLATE_UP = -0.053125F;
@@ -73,7 +74,7 @@ public final class OutfitWear {
     private static long retryAt;
     private static DynamicTexture texture;
     /** What the texture shows, to upload only the rows that changed. */
-    private static final int[] SHOWN = new int[SIZE * SIZE];
+    private static final int[] SHOWN = new int[SIZE * HEIGHT];
     private static long lastTick;
     private static long lastSeen;
     /** The player's way as seen by someone standing upright, whichever way the body lies. */
@@ -163,29 +164,29 @@ public final class OutfitWear {
     /** Counts the pixels that are neither solid nor empty, so that any rectangle can be checked at once. */
     private static OutfitMesh.Veil veil(int[] pixels) {
         int row = SIZE + 1;
-        int[] sums = new int[row * row];
-        for (int y = 0; y < SIZE; y++) {
+        int[] sums = new int[row * (HEIGHT + 1)];
+        for (int y = 0; y < HEIGHT; y++) {
             for (int x = 0; x < SIZE; x++) {
                 int alpha = pixels[y * SIZE + x] >>> 24;
                 int one = alpha > 24 && alpha < 250 ? 1 : 0;
                 sums[(y + 1) * row + x + 1] = one + sums[y * row + x + 1] + sums[(y + 1) * row + x] - sums[y * row + x];
             }
         }
-        if (sums[row * row - 1] == 0) {
+        if (sums[sums.length - 1] == 0) {
             return (u0, v0, u1, v1) -> false;
         }
         return (u0, v0, u1, v1) -> {
             int x0 = Math.clamp((int) Math.floor(u0 * SIZE + 0.01F), 0, SIZE);
-            int y0 = Math.clamp((int) Math.floor(v0 * SIZE + 0.01F), 0, SIZE);
+            int y0 = Math.clamp((int) Math.floor(v0 * HEIGHT + 0.01F), 0, HEIGHT);
             int x1 = Math.clamp((int) Math.ceil(u1 * SIZE - 0.01F), 0, SIZE);
-            int y1 = Math.clamp((int) Math.ceil(v1 * SIZE - 0.01F), 0, SIZE);
+            int y1 = Math.clamp((int) Math.ceil(v1 * HEIGHT - 0.01F), 0, HEIGHT);
             return sums[y1 * row + x1] - sums[y0 * row + x1] - sums[y1 * row + x0] + sums[y0 * row + x0] > 0;
         };
     }
 
     private static void upload(int[] pixels) {
         if (texture == null) {
-            texture = Pictures.upload(ID, pixels, SIZE, SIZE, false);
+            texture = Pictures.upload(ID, pixels, SIZE, HEIGHT, false);
             System.arraycopy(pixels, 0, SHOWN, 0, pixels.length);
             return;
         }
@@ -195,7 +196,7 @@ public final class OutfitWear {
         }
         int top = first / SIZE;
         int bottom = top;
-        for (int y = top; y < SIZE; y++) {
+        for (int y = top; y < HEIGHT; y++) {
             int from = y * SIZE;
             int left = Arrays.mismatch(pixels, from, from + SIZE, SHOWN, from, from + SIZE);
             for (int x = left; left >= 0 && x < SIZE; x++) {

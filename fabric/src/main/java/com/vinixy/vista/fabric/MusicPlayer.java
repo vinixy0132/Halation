@@ -66,7 +66,7 @@ final class MusicPlayer {
     private static boolean wanted(Minecraft minecraft) {
         VistaSettings s = VistaClient.settings();
         Screen screen = minecraft.gui.screen();
-        return (minecraft.player != null || screen instanceof HudEditorScreen || screen instanceof MenuScreen)
+        return (minecraft.player != null || screen instanceof HudEditorScreen || screen instanceof MenuScreen || screen instanceof MenuBase)
                 && (s.lyrics() || s.hudVisible && s.elements.stream().anyMatch(e -> e.enabled && isMusic(e)));
     }
 

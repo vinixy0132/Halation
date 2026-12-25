@@ -53,7 +53,7 @@ final class Sheet implements Region {
 
     @Override
     public float v(double amount) {
-        return (float) ((top + amount * art.h) / Outfit.SIZE);
+        return (float) ((top + amount * art.h) / Outfit.HEIGHT);
     }
 
     void draw(Brush brush, double thick, int tint, Bend bend) {

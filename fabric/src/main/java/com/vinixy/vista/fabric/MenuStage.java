@@ -24,6 +24,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Pose;
+import org.joml.Matrix3x2fStack;
 
 /** The shop window: the player on a podium of light in front of the theme's landscape, with live effects. */
 final class MenuStage {
@@ -76,7 +77,7 @@ final class MenuStage {
 
     /** The landscape from the left edge of the window to "right", so it can pass under the panel's edge. */
     void landscape(GuiCanvas canvas, Look look, boolean clouds, int right, int height, double seconds, double opacity) {
-        double detail = Math.min(Minecraft.getInstance().getWindow().getGuiScale(), 640.0 / height);
+        double detail = Math.min(canvas.pixels, 640.0 / height);
         int w = (int) (right * detail);
         int h = (int) (height * detail);
         Identifier next = Pictures.get(List.of("stage", look, clouds, w, h), w, h, true,
@@ -195,26 +196,30 @@ final class MenuStage {
         boolean gone = show == Show.KILL && v.kill != KillEffect.NONE && fired;
         stand = Setting.ease(stand, gone ? 0 : 1, seconds * (gone ? 3 : 0.7));
         EntityRenderState state = gone || show == Show.SCREEN ? null : state(angle, clock);
-        MenuScene.Extras around = (pose, out) -> extras(theme, v, now, pose, out);
-        MenuScene.Extras nothing = (pose, out) -> {
+        MenuScene.Extras around = (stack, out) -> extras(theme, v, now, stack, out);
+        MenuScene.Extras nothing = (stack, out) -> {
         };
+        // These pictures know nothing of the canvas being moved or scaled, so their places are worked out here.
+        Matrix3x2fStack pose = canvas.graphics.pose();
+        double scale = this.scale * pose.m00();
+        int floor = Math.round(feet * pose.m11() + pose.m21());
         // Wide enough for wings at any angle and for everything an effect throws around.
         int half = (int) Math.round(2.4 * scale);
         int over = (int) Math.round(3.7 * scale);
         int under = (int) Math.round(0.8 * scale);
-        int left = (int) Math.round(middle) - half;
+        int left = (int) Math.round(middle * pose.m00() + pose.m20()) - half;
         float size = (float) scale;
         int mirror = (int) Math.round(0.9 * MenuArt.FLAT * scale);
         ScreenRectangle clip = canvas.graphics.scissorStack.peek();
         if (state != null) {
             // The floor of the podium is polished.
             canvas.graphics.guiRenderState.addPicturesInPictureState(new MenuScene(state, lift, nothing, true,
-                    0.2 * opened * stand, mirror / size, left, feet, left + half * 2, feet + mirror, size, clip));
+                    0.2 * opened * stand, mirror / size, left, floor, left + half * 2, floor + mirror, size, clip));
         }
         canvas.graphics.guiRenderState.addPicturesInPictureState(new MenuScene(state, lift, around, false, opened,
-                under / size, left, feet - over, left + half * 2, feet + under, size, clip));
+                under / size, left, floor - over, left + half * 2, floor + under, size, clip));
         if (!gone && stand < 0.99) {
-            canvas.glow(middle, feet - scale * 0.85, scale * 0.7, scale * 1.05,
+            canvas.glow(middle, feet - this.scale * 0.85, this.scale * 0.7, this.scale * 1.05,
                     Colors.fade(Colors.mix(theme.accent(), Colors.WHITE, 0.5), 0.8 * (1 - stand)));
         }
     }

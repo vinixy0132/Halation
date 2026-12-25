@@ -99,33 +99,51 @@ public final class Thumbnail {
     private final class Quads implements Brush.Sink {
         private final int[] texture;
         private final int size;
+        private final int high;
         private final boolean glow;
         private final double[][] corner = new double[4][];
         private int next;
+        private boolean round;
 
         Quads(int[] texture, int size, boolean glow) {
             this.texture = texture;
             this.size = size;
+            high = texture.length / size;
             this.glow = glow;
         }
 
         @Override
+        public void vertex(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
+            double rz = nx * turn[1] + nz * turn[0];
+            double[] to = {nx * turn[0] - nz * turn[1], ny * turn[2] - rz * turn[3], ny * turn[3] + rz * turn[2]};
+            round = true;
+            vertex(x, y, z, u, v, argb, to);
+        }
+
+        @Override
         public void vertex(double x, double y, double z, float u, float v, int argb) {
+            vertex(x, y, z, u, v, argb, null);
+        }
+
+        private void vertex(double x, double y, double z, float u, float v, int argb, double[] n) {
             double rx = x * turn[0] - z * turn[1];
             double rz = x * turn[1] + z * turn[0];
             double ry = y * turn[2] - rz * turn[3];
             double far = y * turn[3] + rz * turn[2];
             corner[next++] = new double[] {(rx - middleX) * scale + width / 2.0, (ry - middleY) * scale + height / 2.0,
-                far * scale, u * size, v * size, argb >>> 24, argb >> 16 & 255, argb >> 8 & 255, argb & 255};
+                far * scale, u * size, v * high, argb >>> 24, argb >> 16 & 255, argb >> 8 & 255, argb & 255,
+                n == null ? 0 : n[0], n == null ? 0 : n[1], n == null ? 0 : n[2]};
             if (next == 4) {
                 next = 0;
-                double light = light();
-                triangle(corner[0], corner[1], corner[2], light);
-                triangle(corner[2], corner[3], corner[0], light);
+                light();
+                round = false;
+                triangle(corner[0], corner[1], corner[2]);
+                triangle(corner[2], corner[3], corner[0]);
             }
         }
 
-        private double light() {
+        /** Leaves the light at each corner in the place of its direction. */
+        private void light() {
             double ax = corner[2][0] - corner[0][0];
             double ay = corner[2][1] - corner[0][1];
             double az = corner[2][2] - corner[0][2];
@@ -138,10 +156,13 @@ public final class Thumbnail {
             double length = Math.max(1e-9, Math.sqrt(nx * nx + ny * ny + nz * nz));
             // Always lit from the viewer's side, a little from the upper left.
             double side = nz > 0 ? -1 : 1;
-            return glow ? 1 : 0.5 + 0.55 * Math.max(0, side * (nx * -0.35 + ny * -0.6 + nz * -0.72) / length);
+            for (double[] c : corner) {
+                double toward = round ? c[9] * -0.35 + c[10] * -0.6 + c[11] * -0.72 : (nx * -0.35 + ny * -0.6 + nz * -0.72) / length;
+                c[9] = glow ? 1 : 0.5 + 0.55 * Math.max(0, side * toward);
+            }
         }
 
-        private void triangle(double[] a, double[] b, double[] c, double light) {
+        private void triangle(double[] a, double[] b, double[] c) {
             double area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
             if (Math.abs(area) < 1e-9) {
                 return;
@@ -166,12 +187,13 @@ public final class Thumbnail {
                         continue;
                     }
                     int tx = Math.clamp((int) (a[3] * wa + b[3] * wb + c[3] * wc), 0, size - 1);
-                    int ty = Math.clamp((int) (a[4] * wa + b[4] * wb + c[4] * wc), 0, size - 1);
+                    int ty = Math.clamp((int) (a[4] * wa + b[4] * wb + c[4] * wc), 0, high - 1);
                     int texel = texture[ty * size + tx];
                     double alpha = (a[5] * wa + b[5] * wb + c[5] * wc) / 255 * (texel >>> 24) / 255;
                     if (alpha < 0.02) {
                         continue;
                     }
+                    double light = a[9] * wa + b[9] * wb + c[9] * wc;
                     double r = (a[6] * wa + b[6] * wb + c[6] * wc) / 255 * (texel >> 16 & 255) / 255 * light;
                     double g = (a[7] * wa + b[7] * wb + c[7] * wc) / 255 * (texel >> 8 & 255) / 255 * light;
                     double l = (a[8] * wa + b[8] * wb + c[8] * wc) / 255 * (texel & 255) / 255 * light;

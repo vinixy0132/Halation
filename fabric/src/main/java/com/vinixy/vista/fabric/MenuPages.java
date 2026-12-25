@@ -13,6 +13,7 @@ import com.vinixy.vista.core.LyricStage;
 import com.vinixy.vista.core.ParticleSet;
 import com.vinixy.vista.core.Performance;
 import com.vinixy.vista.core.Pvp;
+import com.vinixy.vista.core.Quick;
 import com.vinixy.vista.core.SkyPreset;
 import com.vinixy.vista.core.Supply;
 import com.vinixy.vista.core.Tools;
@@ -74,7 +75,7 @@ final class MenuPages {
         VistaSettings s = VistaClient.settings();
         Visuals v = s.visuals;
         return List.of(
-                new Page(MenuIcon.THEMES, "Themes", List.of(themes(s, v), presets())),
+                new Page(MenuIcon.THEMES, "Themes", List.of(themes(s, v), presets(), menus(s))),
                 new Page(MenuIcon.SKY, "Sky", List.of(sky(v))),
                 new Page(MenuIcon.WEAR, "Wear", wear(v)),
                 new Page(MenuIcon.EFFECTS, "Effects", effects(v)),
@@ -101,6 +102,32 @@ final class MenuPages {
         return new Tab("Presets", Show.FRONT, null, List.of(
                 new Heading("Ready to use"), MenuStyles.presets(), new Heading("Your own"), new MenuSlots(),
                 new Note("A slot keeps everything: look, HUD, skins and settings. Kills keep counting.")), List.of());
+    }
+
+    private static Tab menus(VistaSettings s) {
+        List<Chip> chips = new ArrayList<>();
+        for (Quick q : Quick.values()) {
+            chips.add(Chip.toggle(q.title, () -> s.quick().contains(q), b -> s.quick(q, b)));
+        }
+        return new Tab("Menu", Show.FRONT, null, List.of(
+                new Heading("How the menu opens"), new MenuChoice(),
+                new Heading("Quick wheel"),
+                new Toggle("Quick wheel", () -> s.wheel, b -> s.wheel = b),
+                new Note("Hold " + QuickWheel.key() + ", move to a favourite and let go. It works next to every menu. The key "
+                        + "can be changed in the game's controls."),
+                new Chips("On the wheel, up to " + Quick.MOST, chips)), List.of());
+    }
+
+    /** Takes everything off. */
+    static void undress() {
+        Visuals v = VistaClient.settings().visuals;
+        v.head = Visuals.HeadCosmetic.NONE;
+        v.back = Visuals.BackCosmetic.NONE;
+        v.cape = Visuals.Cape.NONE;
+        v.tail = Visuals.Tail.NONE;
+        v.suit = Visuals.Suit.NONE;
+        v.companion = Visuals.Companion.NONE;
+        v.aura = Visuals.Aura.NONE;
     }
 
     private static Tab themes(VistaSettings s, Visuals v) {

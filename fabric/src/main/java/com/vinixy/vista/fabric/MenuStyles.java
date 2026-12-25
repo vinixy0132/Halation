@@ -15,8 +15,6 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
     private static final int FOOT = 13;
     private static final int LINE = 11;
 
-    private static final int COLUMNS = 3;
-
     private final E[] all;
     private final Supplier<E> get;
     private final Consumer<E> set;
@@ -85,8 +83,12 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
         };
     }
 
+    private static int columns(int width) {
+        return width < 146 ? 2 : 3;
+    }
+
     private static double step(int width) {
-        return (width - PAD * 2 + GAP) / (double) COLUMNS;
+        return (width - PAD * 2 + GAP) / (double) columns(width);
     }
 
     private static int tall(int width) {
@@ -94,7 +96,7 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
     }
 
     private int grid(int width) {
-        return (all.length + COLUMNS - 1) / COLUMNS * (tall(width) + GAP);
+        return (all.length + columns(width) - 1) / columns(width) * (tall(width) + GAP);
     }
 
     @Override
@@ -122,10 +124,10 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
         for (int i = 0; i < all.length; i++) {
             over[i] = ease(over[i], i == mouse ? 1 : 0, seconds);
             chosen[i] = ease(chosen[i], all[i] == now ? 1 : 0, seconds * 1.2);
-            int column = i % COLUMNS;
+            int column = i % columns(width);
             int left = x + PAD + (int) Math.round(column * step(width));
             int right = x + PAD + (int) Math.round((column + 1) * step(width)) - GAP;
-            tile(canvas, theme, i, left, y + head(width) + 3 + i / COLUMNS * (tall(width) + GAP) - (int) Math.round(over[i] * 1.4),
+            tile(canvas, theme, i, left, y + head(width) + 3 + i / columns(width) * (tall(width) + GAP) - (int) Math.round(over[i] * 1.4),
                     right - left, tall(width));
         }
         int line = y;
@@ -150,10 +152,10 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
     private int at(double x, double y, int width) {
         double column = (x - PAD) / step(width);
         double row = (y - head(width) - 3) / (tall(width) + GAP);
-        if (column < 0 || column >= COLUMNS || row < 0) {
+        if (column < 0 || column >= columns(width) || row < 0) {
             return -1;
         }
-        int index = (int) row * COLUMNS + (int) column;
+        int index = (int) row * columns(width) + (int) column;
         return index < all.length ? index : -1;
     }
 

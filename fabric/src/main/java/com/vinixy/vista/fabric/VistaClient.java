@@ -29,6 +29,8 @@ public final class VistaClient implements ClientModInitializer {
 
     private static final Zoom ZOOM = new Zoom();
     private static long lastZoomNanos;
+    /** Stays close without holding the key, until the key is pressed. */
+    static boolean zoomed;
     private static VistaSettings settings = new VistaSettings();
 
     @Override
@@ -50,6 +52,7 @@ public final class VistaClient implements ClientModInitializer {
         MenuSkin.register();
         MusicPlayer.register();
         ToolKit.register(CATEGORY);
+        QuickWheel.register(CATEGORY);
         WeaponLook.register(CATEGORY);
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> VistaTexture.upload());
         ClientTickEvents.END_CLIENT_TICK.register(VistaClient::handleKeys);
@@ -62,9 +65,10 @@ public final class VistaClient implements ClientModInitializer {
         }
         while (MENU.consumeClick()) {
             if (minecraft.gui.screen() == null) {
-                minecraft.gui.setScreen(new MenuScreen());
+                minecraft.gui.setScreen(MenuChoice.open());
             }
         }
+        QuickWheel.tick(minecraft);
     }
 
     public static VistaSettings settings() {
@@ -82,7 +86,8 @@ public final class VistaClient implements ClientModInitializer {
     /** Called once per frame with the game's field of view. */
     public static float zoomFov(float fov) {
         long now = System.nanoTime();
-        ZOOM.advance(ZOOM_KEY.isDown(), Math.min(0.1, (now - lastZoomNanos) / 1e9));
+        zoomed &= !ZOOM_KEY.isDown();
+        ZOOM.advance(ZOOM_KEY.isDown() || zoomed, Math.min(0.1, (now - lastZoomNanos) / 1e9));
         lastZoomNanos = now;
         return (float) ZOOM.apply(fov, settings.zoomStrength);
     }

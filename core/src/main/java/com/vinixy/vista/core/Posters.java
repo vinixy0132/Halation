@@ -86,7 +86,7 @@ final class Posters implements Piece {
         };
         front = style.move == Move.SWAY ? load(kind, "-front", dye) : null;
         int own = style.move == Move.SPARKS ? 0xFFFFB84A : 0xFFFFD3E0;
-        spark = dye.own() ? own : dyed(own, 0xFF000000 | dye.color());
+        spark = dye.own() ? own : dye.over(own);
         paint(0);
         sheet = paper.sheet(art, W);
         Pix in = new Pix(4, 4);
@@ -128,18 +128,10 @@ final class Posters implements Piece {
         }
         if (!dye.own()) {
             for (int i = 0; i < out.length; i++) {
-                out[i] = dyed(out[i], 0xFF000000 | dye.color());
+                out[i] = dye.over(out[i]);
             }
         }
         return out;
-    }
-
-    /** The same light and dark in one colour: black stays black, white nearly stays white. */
-    private static int dyed(int argb, int color) {
-        double light = ((argb >> 16 & 255) * 0.3 + (argb >> 8 & 255) * 0.59 + (argb & 255) * 0.11) / 255;
-        int out = light < 0.55 ? Colors.mix(0xFF000000, color, light / 0.55)
-                : Colors.mix(color, 0xFFFFFFFF, (light - 0.55) / 0.45 * 0.9);
-        return argb & 0xFF000000 | out & 0xFFFFFF;
     }
 
     private int average() {

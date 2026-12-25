@@ -103,8 +103,8 @@ final class OutfitMesh {
     }
 
     static final class Batch implements SubmitNodeCollector.CustomGeometryRenderer {
-        /** Four times x, y, z, u, v and then the direction the quad faces. */
-        private static final int FLOATS = 23;
+        /** Four times x, y, z, u, v and the direction the surface faces there. */
+        private static final int FLOATS = 32;
         /** Four colours and the light. */
         private static final int INTS = 5;
 
@@ -130,9 +130,9 @@ final class OutfitMesh {
                 int f = q * FLOATS;
                 int i = q * INTS;
                 for (int c = 0; c < 4; c++) {
-                    int at = f + c * 5;
+                    int at = f + c * 8;
                     out.addVertex(floats[at], floats[at + 1], floats[at + 2], ints[i + c], floats[at + 3], floats[at + 4],
-                            OverlayTexture.NO_OVERLAY, ints[i + 4], floats[f + 20], floats[f + 21], floats[f + 22]);
+                            OverlayTexture.NO_OVERLAY, ints[i + 4], floats[at + 5], floats[at + 6], floats[at + 7]);
                 }
             }
         }
@@ -149,12 +149,26 @@ final class OutfitMesh {
         private final float[] u = new float[4];
         private final float[] v = new float[4];
         private final int[] color = new int[4];
+        /** The directions at the corners of round things. */
+        private final float[] turned = new float[12];
+        private boolean round;
         private int next;
 
         Pen(Batch opaque, Batch clear, Veil veil) {
             this.opaque = opaque;
             this.clear = clear;
             this.veil = veil;
+        }
+
+        @Override
+        public void vertex(double px, double py, double pz, float pu, float pv, int argb, double nx, double ny, double nz) {
+            // Laid over a saddle the direction would be wrong, so there every quad finds its own again.
+            round = py <= seat;
+            int i = next * 3;
+            turned[i] = (float) (place.m00() * nx + place.m10() * ny + place.m20() * nz);
+            turned[i + 1] = (float) (place.m01() * nx + place.m11() * ny + place.m21() * nz);
+            turned[i + 2] = (float) (place.m02() * nx + place.m12() * ny + place.m22() * nz);
+            vertex(px, py, pz, pu, pv, argb);
         }
 
         @Override
@@ -175,6 +189,7 @@ final class OutfitMesh {
             if (next == 4) {
                 next = 0;
                 finish();
+                round = false;
             }
         }
 
@@ -219,16 +234,27 @@ final class OutfitMesh {
             int[] n = into.ints;
             int at = q * Batch.FLOATS;
             for (int i = 0; i < 4; i++) {
-                f[at + i * 5] = x[i];
-                f[at + i * 5 + 1] = y[i];
-                f[at + i * 5 + 2] = z[i];
-                f[at + i * 5 + 3] = u[i];
-                f[at + i * 5 + 4] = v[i];
+                f[at + i * 8] = x[i];
+                f[at + i * 8 + 1] = y[i];
+                f[at + i * 8 + 2] = z[i];
+                f[at + i * 8 + 3] = u[i];
+                f[at + i * 8 + 4] = v[i];
+                f[at + i * 8 + 5] = nx;
+                f[at + i * 8 + 6] = ny;
+                f[at + i * 8 + 7] = nz;
+                if (round) {
+                    float sx = turned[i * 3];
+                    float sy = turned[i * 3 + 1];
+                    float sz = turned[i * 3 + 2];
+                    float all = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+                    if (all > 1e-9F) {
+                        f[at + i * 8 + 5] = sx / all;
+                        f[at + i * 8 + 6] = sy / all;
+                        f[at + i * 8 + 7] = sz / all;
+                    }
+                }
                 n[q * Batch.INTS + i] = color[i];
             }
-            f[at + 20] = nx;
-            f[at + 21] = ny;
-            f[at + 22] = nz;
             n[q * Batch.INTS + 4] = opaque == clear ? FULL_BRIGHT : lamp == null ? light
                     : lamp.at((x[0] + x[2]) / 2, (y[0] + y[2]) / 2, (z[0] + z[2]) / 2);
         }

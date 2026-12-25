@@ -8,6 +8,11 @@ public final class Brush {
     @FunctionalInterface
     public interface Sink {
         void vertex(double x, double y, double z, float u, float v, int argb);
+
+        /** The same with the direction the surface faces there, which makes round things look round. */
+        default void vertex(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
+            vertex(x, y, z, u, v, argb);
+        }
     }
 
     /** Corners of plain pieces that are as thin as paper have this u. */
@@ -66,8 +71,18 @@ public final class Brush {
         return this;
     }
 
+    /** How much a wall that looks this way is seen from the side: 0 from its front or back, 1 along it. */
+    double beside(double x, double z) {
+        return Math.min(1, Math.abs(x * rightX + z * rightZ));
+    }
+
     void raw(double x, double y, double z, float u, float v, int argb) {
         sink.vertex(x, y, z, u, v, argb);
+    }
+
+    /** A corner of something round, with the direction it faces. */
+    void smooth(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
+        sink.vertex(x, y, z, u, v, argb, nx, ny, nz);
     }
 
     public void point(Region s, double x, double y, double z, double u, double v, int argb) {
@@ -88,6 +103,19 @@ public final class Brush {
 
     private void corner(Region s, double x, double y, double z, double right, double up, double u, double v, int argb) {
         point(s, x + rightX * right + upX * up, y + upY * up, z + rightZ * right + upZ * up, u, v, argb);
+    }
+
+    /** Like a billboard, but it stays upright and may be higher than wide. */
+    public void streak(Region s, double x, double y, double z, double wide, double high, int argb) {
+        if (argb >>> 24 < 3) {
+            return;
+        }
+        double rx = rightX * wide;
+        double rz = rightZ * wide;
+        point(s, x - rx, y - high, z - rz, 0, 1, argb);
+        point(s, x + rx, y - high, z + rz, 1, 1, argb);
+        point(s, x + rx, y + high, z + rz, 1, 0, argb);
+        point(s, x - rx, y + high, z - rz, 0, 0, argb);
     }
 
     /** Lies flat, visible from above. */

@@ -17,17 +17,17 @@ final class Headgear {
 
     static Piece make(Visuals.HeadCosmetic kind, Dye dye, Paper paper) {
         return switch (kind) {
-            case HALO -> halo(dye);
-            case CROWN -> crown(dye);
+            case HALO -> halo(dye, paper);
+            case CROWN -> crown(dye, paper);
             case BRIM_HAT -> strawHat(dye, paper);
-            case WITCH_HAT -> witchHat(dye);
-            case HORNS -> horns(dye);
-            case FOX_EARS -> foxEars(dye);
-            case SHARD_CROWN -> shardCrown(dye);
-            case FLOWER_CROWN -> flowerCrown(dye);
-            case BUNNY_EARS -> bunnyEars(dye);
-            case SANTA_HAT -> santaHat(dye);
-            case HEADPHONES -> headphones(dye);
+            case WITCH_HAT -> witchHat(dye, paper);
+            case HORNS -> horns(dye, paper);
+            case FOX_EARS -> foxEars(dye, paper);
+            case SHARD_CROWN -> shardCrown(dye, paper);
+            case FLOWER_CROWN -> flowerCrown(dye, paper);
+            case BUNNY_EARS -> bunnyEars(dye, paper);
+            case SANTA_HAT -> santaHat(dye, paper);
+            case HEADPHONES -> headphones(dye, paper);
             case KITSUNE_MASK -> foxMask(dye, paper);
             case NONE -> (pose, on) -> {
             };
@@ -193,11 +193,11 @@ final class Headgear {
         return t < length ? Math.sin(Math.PI * t / length) : 0;
     }
 
-    /** A band of light that wanders over polished things. */
-    private static int polish(int argb, double place, double time, double every) {
-        double t = (time / every % 1) * 2.4 - 0.7;
-        double d = Math.abs(place - t);
-        return d < 0.05 ? Colors.mix(argb, WARM, d < 0.025 ? 0.7 : 0.3) : argb;
+    /** Sunlight that wanders over polished things now and then: how bright it is at a place from 0 to 1. */
+    static int sun(double place, double time, double every) {
+        double t = (time / every % 1) * 3 - 1;
+        double d = 1 - Math.abs(place - t) / 0.16;
+        return d <= 0 ? 0 : Colors.fade(WARM, 0.75 * d * d * (3 - 2 * d));
     }
 
     private static double grain(double x, double y, double z, int salt) {
@@ -206,35 +206,10 @@ final class Headgear {
 
     // ------------------------------------------------------------------------------------------------ halo
 
-    private static Piece halo(Dye dye) {
-        int[] gold = dye.main(0xE6A32A, 8);
-        int[] gem = Pix.ramp(0x35C9DE, 6);
+    private static Piece halo(Dye dye, Paper paper) {
+        Sculpt gold = Sculpt.of("halo", dye, paper);
         int light = dye.light(0xFFFFD98A);
-        double fine = 0.68;
-        double radius = 0.283;
-        // One of six pieces, laid out straight: x along the ring, z away from its middle.
-        Voxels arc = Voxels.of(-7, -1, -4, 8, 1, 9, (x, y, z) -> {
-            double a = Math.abs(x - 0.5);
-            boolean band = Math.abs(z) < 2 && a < 6 - Math.max(0, Math.abs(z) - 1);
-            boolean leaf = z > 2 && a < 2.7 - Math.abs(z - 3.2) * 0.5;
-            boolean spike = z > 2 && a > 3.9 && a < 5 && z < 4.2;
-            boolean bead = z < -2 && z > -3 && (a < 1 || a > 2.9 && a < 4);
-            if (!band && !leaf && !spike && !bead) {
-                return 0;
-            }
-            double tone = 0.5 - 0.09 * y;
-            if (band) {
-                boolean edge = Math.abs(z) > 1 || a > 5;
-                tone += edge ? z > 0 ? 0.22 : 0.06 : a < 1 ? 0.4 : (int) a % 2 == 0 ? -0.36 : -0.2;
-            } else {
-                tone += leaf ? a < 0.6 ? 0.3 : a > 1.7 - Math.abs(z - 3.2) * 0.5 ? -0.12 : 0.04 : 0.12;
-            }
-            return Voxels.grain(gold, tone, x, y, z, 0.05);
-        });
-        Voxels stone = Voxels.of(-2, -2, -2, 2, 2, 2, (x, y, z) -> Math.abs(x) + Math.abs(y) + Math.abs(z) > 3.1 ? 0
-                : Pix.tone(gem, 0.55 - 0.16 * y - 0.12 * x + 0.1 * z));
-        Voxels ray = Voxels.of(-2, -2, 0, 2, 2, 11, (x, y, z) -> Math.max(Math.abs(x), Math.abs(y)) > 1.7 - z * 0.13
-                ? 0 : Pix.tone(gold, 0.42 + z * 0.045 - (y > 0 ? 0.14 : 0) + (z < 1 ? 0.3 : 0)));
+        double radius = 9.1 * U;
         return (pose, on) -> {
             double t = pose.time;
             double high = -0.785 + 0.012 * Math.sin(t * 1.5) + pose.swayY * 0.22;
@@ -242,54 +217,21 @@ final class Headgear {
             Place ring = new Place(pose.swayX * 0.35, high, 0.05 + pose.swayZ * 0.35)
                     .pitch(0.56 + 0.03 * Math.sin(t * 0.9) - pose.swayZ * 0.8)
                     .roll(0.03 * Math.cos(t * 0.7) + pose.swayX * 0.6);
+            Place turning = new Place(0, 0, 0).yaw(t * 0.42);
+            gold.draw(on.solid(), p -> {
+                turning.at(p);
+                ring.at(p);
+            });
+            gold.gleam(on.shine(), (argb, x, y, z) -> sun(0.5 + x * 1.1 + z * 0.4, t, 3.4));
+            gold.glow(on.shine(), (argb, x, y, z) -> Colors.fade(argb,
+                    0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.2 - Math.atan2(z, x)), 2)));
             for (int i = 0; i < 6; i++) {
-                double turn = t * 0.42 + Math.TAU * i / 6;
-                double lift = 0.008 * Math.sin(t * 2.1 + i * Math.TAU / 3);
-                int part = i;
-                arc.draw(on.solid(), p -> {
-                    double a = turn + (p[0] - U / 2) * fine / radius;
-                    double r = radius + p[2] * fine;
-                    p[0] = Math.sin(a) * r;
-                    p[1] = p[1] * fine + lift;
-                    p[2] = -Math.cos(a) * r;
-                    ring.at(p);
-                }, (argb, x, y, z) -> polish(argb, (part + 0.5 + x / 14 / U) / 6 + y * 0.6, t, 3.4));
-                double between = turn + Math.PI / 6;
-                Place spot = new Place(Math.sin(between) * radius, lift * -1.5, -Math.cos(between) * radius)
-                        .yaw(between).size(fine);
-                double glint = Math.pow(Math.max(0, Math.sin(t * 2.2 - i * Math.TAU / 6)), 6);
-                stone.draw(on.solid(), p -> {
-                    spot.at(p);
-                    ring.at(p);
-                }, (argb, x, y, z) -> Colors.mix(argb, Colors.WHITE, glint * 0.5));
-                Place out = new Place(Math.sin(between) * (radius + 0.04), lift * -1.5, -Math.cos(between) * (radius + 0.04))
-                        .yaw(between + Math.PI).size(fine * 0.9);
-                ray.draw(on.solid(), p -> {
-                    out.at(p);
-                    ring.at(p);
-                });
-                double[] at = {0, 0, 0};
-                spot.at(at);
+                double[] at = {Math.cos(Math.TAU * i / 6) * radius, 0, Math.sin(Math.TAU * i / 6) * radius};
+                turning.at(at);
                 ring.at(at);
+                double glint = Math.pow(Math.max(0, Math.sin(t * 2.2 - i * Math.TAU / 6)), 6);
                 on.soft().billboard(Sprite.GLOW, at[0], at[1], at[2], 0.09, 0, Colors.fade(light, 0.28 + 0.3 * glint));
                 on.soft().billboard(Sprite.SPARK, at[0], at[1], at[2], 0.13 * glint, 0, Colors.fade(Colors.WHITE, 0.8));
-            }
-            // A thin ring of light dashes turns the other way inside the gold.
-            for (int i = 0; i < 24; i++) {
-                double a = -t * 0.6 + Math.TAU * i / 24;
-                double wide = i % 3 == 0 ? 0.6 : 0.3;
-                double from = i % 3 == 0 ? 0.18 : 0.198;
-                int tint = Colors.fade(light, 0.5 + 0.35 * Math.sin(t * 3 + i * 0.8));
-                double[] p = new double[3];
-                for (int c = 0; c < 4; c++) {
-                    double angle = a + (c == 1 || c == 2 ? 1 : -1) * wide * Math.PI / 24;
-                    double r = c >= 2 ? 0.219 : from;
-                    p[0] = Math.sin(angle) * r;
-                    p[1] = 0;
-                    p[2] = -Math.cos(angle) * r;
-                    ring.at(p);
-                    on.shine().point(Outfit.WHITE, p[0], p[1], p[2], 0.5, 0.5, tint);
-                }
             }
             for (int i = 0; i < 7; i++) {
                 double life = (t * 0.32 + i * 0.391) % 1;
@@ -303,92 +245,25 @@ final class Headgear {
 
     // ------------------------------------------------------------------------------------------------ crown
 
-    private static Piece crown(Dye dye) {
-        int[] gold = dye.main(0xE4A022, 9);
-        int[] velvet = Pix.ramp(0x8E1639, 7);
-        int[] pearl = Pix.ramp(0xE9E2F2, 5);
-        Voxels metal = Voxels.of(-13, -28, -13, 13, -14, 13, (x, y, z) -> {
-            double up = -14 - y;
-            double r = round(x, z, 6);
-            double q = Math.min(Math.abs(x), Math.abs(z));
-            boolean rim = up < 1 || up > 5 && up < 6;
-            double wall = rim ? 11.6 : 10.7;
-            if (r < 9.4) {
-                // Cushioned cloth between the spikes.
-                double dome = 3.2 + 3.4 * Math.sqrt(Math.max(0, 1 - r * r / 90)) + 0.5 * Math.cos(Math.atan2(z, x) * 8);
-                double fold = Math.cos(Math.atan2(z, x) * 8);
-                return up < 1 || up > dome ? 0 : Voxels.grain(velvet, 0.52 + 0.22 * fold - 0.03 * r + (r < 1.5 ? 0.3 : 0),
-                        x, y, z, 0.1);
-            }
-            if (r > wall) {
-                return 0;
-            }
-            // In the middle of each side a lily, spikes at the corners, small teeth between them.
-            double lily = up < 7 ? 2.6 : up < 8 ? 1.5 : up < 10 ? 3.6 : up < 11 ? 2.6 : up < 12 ? 1.5 : up < 13 ? 0.6 : -1;
-            double corner = up < 11 ? (11 - up) * 0.55 : -1;
-            double tooth = up < 8 ? 1.4 - (up - 6) * 0.5 : -1;
-            if (up > 6 && q > lily && 9.6 - q > corner && Math.abs(q - 5.4) > tooth) {
-                return 0;
-            }
-            double tone = 0.5;
-            if (rim) {
-                tone += up < 1 ? 0.06 : 0.24;
-            } else if (up < 5) {
-                int along = (int) Math.floor(q + 0.5);
-                int row = (int) up;
-                boolean cut = (along + row) % 4 == 0 || Math.floorMod(along - row, 4) == 0;
-                tone += cut ? -0.34 : 0.02;
-            } else if (q < lily) {
-                // A light rib in the middle and dark edges give the lily its shape.
-                boolean cut = q > lily - 1.1 && up < 12;
-                tone += q < 1 ? up > 8 && up < 10 ? 0.42 : 0.22 : cut ? -0.2 : 0;
-            } else {
-                tone += 0.05 * (up - 7);
-            }
-            return Voxels.grain(gold, tone, x, y, z, 0.09);
-        });
-        Voxels ball = Voxels.of(-2, -2, -2, 2, 2, 2, (x, y, z) -> x * x + y * y + z * z > 3.4 ? 0
-                : Pix.tone(pearl, 0.62 - 0.2 * y - 0.12 * x));
-        int[][] stones = {Pix.ramp(0xD8203A, 6), Pix.ramp(0x2F7BE8, 6)};
-        Voxels[] gems = new Voxels[2];
-        for (int i = 0; i < 2; i++) {
-            int[] ramp = stones[i];
-            double half = i == 0 ? 2 : 1;
-            gems[i] = Voxels.of(-3, -3, -2, 3, 3, 0, (x, y, z) -> {
-                double d = Math.abs(x) + Math.abs(y);
-                boolean stone = d < half + 1.1 + z * 0.55 && Math.max(Math.abs(x), Math.abs(y)) < half;
-                // A setting of gold under each stone.
-                boolean bed = z > -1 && d < half + 2.2 && Math.max(Math.abs(x), Math.abs(y)) < half + 1;
-                return stone ? Pix.tone(ramp, 0.5 - 0.17 * y - 0.14 * x - 0.1 * z)
-                        : bed ? Pix.tone(gold, 0.8 - 0.1 * y) : 0;
-            });
-        }
+    private static Piece crown(Dye dye, Paper paper) {
+        Sculpt crown = Sculpt.of("crown", dye, paper);
         return (pose, on) -> {
             double t = pose.time;
-            Voxels.Bend seat = p -> {
+            crown.draw(on.solid(), p -> {
                 double open = 1 + Math.max(0, -14 * U - p[1]) * 0.16;
                 p[0] *= LOOSE * open;
                 p[2] *= LOOSE * open;
                 p[1] -= 0.004;
-            };
-            metal.draw(on.solid(), seat, (argb, x, y, z) -> polish(argb, 0.5 + (x - z) * 0.55 + y * 0.35 + 0.2, t, 4.2));
+            });
+            crown.gleam(on.shine(), (argb, x, y, z) -> sun(0.7 + (x - z) * 0.55 + y * 0.35, t, 4.2));
             for (int i = 0; i < 12; i++) {
                 double side = Math.PI / 2 * (i / 3);
                 double q = (i % 3 - 1) * 6;
                 double glint = Math.pow(Math.max(0, Math.sin(t * 1.9 - i * Math.TAU / 12 * 5)), 10);
-                Place spot = new Place(Math.sin(side) * 10.9 * U * LOOSE + Math.cos(side) * q * U,
-                        -17 * U - 0.004, -Math.cos(side) * 10.9 * U * LOOSE + Math.sin(side) * q * U).yaw(side);
-                gems[i % 3 == 1 ? 0 : 1].draw(on.solid(), spot,
-                        (argb, x, y, z) -> z < -U ? Colors.mix(argb, Colors.WHITE,
-                        glint * (0.3 + 0.6 * grain(x / U, y / U, 0, 431))) : argb);
-                double[] at = {-0.02, -0.02, -0.07};
-                spot.at(at);
+                double[] at = {-0.02, -0.02, -0.05};
+                new Place(Math.sin(side) * 11.6 * U * LOOSE + Math.cos(side) * q * U,
+                        -17 * U - 0.004, -Math.cos(side) * 11.6 * U * LOOSE + Math.sin(side) * q * U).yaw(side).at(at);
                 on.soft().billboard(Sprite.SPARK, at[0], at[1], at[2], 0.16 * glint, 0.2, Colors.fade(Colors.WHITE, glint));
-            }
-            for (int i = 0; i < 4; i++) {
-                double a = Math.PI / 2 * i + Math.PI / 4;
-                double r = 0.44;
-                ball.draw(on.solid(), new Place(Math.sin(a) * r, -26 * U, -Math.cos(a) * r).yaw(a).size(0.8));
             }
         };
     }
@@ -413,148 +288,42 @@ final class Headgear {
     }
 
     private static Piece strawHat(Dye dye, Paper paper) {
-        int[] straw = Pix.ramp(0xDDB056, 8);
-        int[] ribbon = dye.main(0xC23A3F, 7);
-        Voxels brim = Voxels.of(-20, -15, -20, 20, -14, 20, (x, y, z) -> {
-            double r = Math.hypot(x, z);
-            double a = Math.atan2(z, x);
-            int ring = (int) r;
-            double edge = 16.6 + (Noise.at((int) Math.floor(a * 14), 440) > 0.82 ? 1.6 : 0)
-                    - (grain(x, 0, z, 441) > 0.8 ? 1 : 0);
-            return r > edge || round(x, z, 8) < 8 ? 0 : weave(straw, x, y, z, a, ring, r > 16 ? -0.16 : 0.02);
-        });
-        Voxels top = Voxels.of(-12, -26, -12, 12, -14, 12, (x, y, z) -> {
-            double up = -14 - y;
-            double r = round(x, z, up < 5 ? 7 : 7 - (up - 5) * 0.75);
-            double wide = up < 5 ? 10.3 : 10.4 - Math.pow((up - 5) / 6, 2) * 2.2;
-            if (r > wide + (up > 1 && up < 5 ? 0.9 : 0) || up > 11 || up > 10 && r < 5.5) {
-                return 0;
-            }
-            if (up > 1 && up < 5 && r > 9.8) {
-                double tone = 0.56 + (up > 4 ? 0.2 : up < 2 ? -0.2 : 0) + 0.14 * Math.sin(Math.atan2(z, x) * 7 + up * 0.9);
-                return Voxels.grain(ribbon, tone, x, y, z, 0.06);
-            }
-            double a = Math.atan2(z, x);
-            return weave(straw, x, y, z, a, up > 9 ? (int) r : (int) up + 20, up < 6 ? -0.12 : 0);
-        });
-        Sheet end = paper.sheet(ribbonEnd(ribbon), 2);
-        Voxels knot = Voxels.of(-5, -3, -2, 5, 3, 1, (x, y, z) -> {
-            double a = Math.abs(x);
-            boolean loop = a > 1 && Math.abs(y) < 0.8 + a * 0.45 && a < 4.9;
-            boolean middle = a < 1.5 && Math.abs(y) < 1.6;
-            return !loop && !middle ? 0 : Pix.tone(ribbon,
-                    0.62 - 0.1 * y - (loop && Math.abs(y) < 0.6 ? 0.3 : 0) - (a > 1 && a < 2 ? 0.2 : 0));
-        });
-        Voxels bloom = flower(2);
+        Sculpt brim = Sculpt.of("straw-brim", dye, paper);
+        Sculpt top = Sculpt.of("straw-top", dye, paper);
+        Sculpt[] ends = {Sculpt.of("ribbon-end", dye, paper), Sculpt.of("ribbon-end", dye, paper)};
+        double length = 17 * U;
         return (pose, on) -> {
             brim.draw(on.solid(), brim(pose, 0.03, 0.02));
-            Voxels.Bend seat = p -> {
+            top.draw(on.solid(), p -> {
                 p[0] *= LOOSE;
                 p[1] -= 0.004;
                 p[2] *= LOOSE;
-            };
-            top.draw(on.solid(), seat);
-            bloom.draw(on.solid(), new Place(-0.17, -18.4 * U, -0.375).yaw(-0.12).pitch(-0.12).roll(0.2));
-            Place back = new Place(0, -17 * U, 0.375).yaw(Math.PI);
-            knot.draw(on.solid(), back);
+            });
             for (int i = -1; i <= 1; i += 2) {
                 int hand = i;
                 double late = i > 0 ? 0 : 1.1;
-                end.draw(on.solid(), 0.02, Colors.WHITE, (x, y, depth, out) -> {
-                    double t = y / end.art.h;
-                    double w = (x - end.art.w / 2.0) * U;
+                ends[i > 0 ? 0 : 1].draw(on.solid(), p -> {
+                    double t = p[1] / length;
                     double wind = 0.35 * pose.speed + Math.abs(pose.swayZ) * 1.3 + pose.fall * 0.6;
                     double flutter = (0.012 + 0.03 * pose.speed + 0.02 * pose.air)
                             * Math.sin(pose.time * (3 + 7 * pose.speed) - t * 4.5 + late);
                     double angle = 0.42 + Math.min(1.2, wind) * (0.4 + 0.8 * t);
-                    double length = y * U;
-                    out[0] = hand * (0.05 + 0.09 * t) + w + pose.swayX * 1.1 * t + flutter * 0.6 * t;
-                    out[1] = -16.6 * U + length * Math.cos(angle) + pose.swayY * 0.5 * t + depth * Math.sin(angle);
-                    out[2] = 0.41 + length * Math.sin(angle) + flutter * t * 1.4 + depth * Math.cos(angle);
+                    double down = p[1];
+                    double depth = p[2];
+                    p[0] = hand * (0.05 + 0.09 * t) + p[0] + pose.swayX * 1.1 * t + flutter * 0.6 * t;
+                    p[1] = -16.6 * U + down * Math.cos(angle) + pose.swayY * 0.5 * t + depth * Math.sin(angle);
+                    p[2] = 0.41 + down * Math.sin(angle) + flutter * t * 1.4 + depth * Math.cos(angle);
                 });
             }
         };
     }
 
-    /** Straw woven in rings: over and under in turn. */
-    private static int weave(int[] straw, double x, double y, double z, double angle, int ring, double light) {
-        int step = (int) Math.floor((angle + Math.PI) * 9.55 + (ring % 2 == 0 ? 0.5 : 0));
-        double tone = 0.56 + light + (step % 2 == 0 ? 0.14 : -0.09) + (ring % 4 == 0 ? -0.07 : 0);
-        return Voxels.grain(straw, tone, x, y, z, 0.1);
-    }
-
-    private static Pix ribbonEnd(int[] ramp) {
-        Pix p = new Pix(7, 17);
-        for (int y = 0; y < p.h; y++) {
-            for (int x = 0; x < p.w; x++) {
-                if (y > p.h - 4 + Math.abs(x - 3)) {
-                    continue;
-                }
-                double tone = 0.6 + (x == 0 ? 0.14 : x == 6 ? -0.24 : 0) - (x == 2 || x == 4 ? 0.07 : 0)
-                        + (y % 6 < 2 ? -0.1 : 0) - (y < 3 ? 0.16 : 0);
-                p.set(x, y, Pix.tone(ramp, tone));
-            }
-        }
-        p.rim(0.3);
-        return p;
-    }
-
-    private static Piece witchHat(Dye dye) {
-        int[] cloth = dye.main(0x5A3A9A, 9);
-        int[] leather = Pix.ramp(0x3A2430, 6);
-        int[] brass = Pix.ramp(0xE8AA35, 7);
-        int[] patch = Pix.ramp(0x3E8F6B, 6);
-        int[] second = Pix.ramp(0xC05C86, 6);
+    private static Piece witchHat(Dye dye, Paper paper) {
         int thread = 0xFFF1DDB4;
         double high = 32;
-        Voxels brim = Voxels.of(-20, -15, -20, 20, -14, 20, (x, y, z) -> {
-            double r = Math.hypot(x, z);
-            double a = Math.atan2(z, x);
-            double edge = 16.8 + 0.9 * Math.sin(a * 3 + 1) + 0.5 * Math.sin(a * 5);
-            if (r > edge || round(x, z, 8) < 8) {
-                return 0;
-            }
-            // Folds in the cloth, a bright hem and stitches just inside it.
-            double tone = 0.5 + 0.1 * Math.sin(a * 9 + r * 0.4) - (r < 12 ? 0.16 : 0);
-            if (r > edge - 1.1) {
-                return Voxels.grain(brass, 0.55 + 0.2 * Math.sin(a * 5), x, y, z, 0.2);
-            }
-            if (r > edge - 3.2 && r < edge - 2.1 && (int) Math.floor((a + 4) * 11) % 2 == 0) {
-                return Colors.mix(thread, cloth[5], 0.35);
-            }
-            return Voxels.grain(cloth, tone, x, y, z, 0.14);
-        });
-        Voxels cone = Voxels.of(-12, (int) -high, -12, 12, 0, 12, (x, y, z) -> {
-            double up = -y;
-            double t = up / high;
-            double a = Math.atan2(z, x);
-            double r = round(x, z, up < 4 ? 7 : up < 8 ? 4 : 2.4);
-            double wide = up < 3.5 ? 10.2 : 0.8 + 9.4 * Math.pow(1 - (up - 3.5) / (high - 3.5), 1.65)
-                    + 0.6 * Math.sin(up * 1.15 + Math.sin(a) * 1.3) * (1 - t);
-            boolean band = up > 1 && up < 5;
-            if (r > wide + (band ? 0.95 : 0)) {
-                return 0;
-            }
-            if (band && z < -9 && Math.abs(x) < 3.6) {
-                boolean frame = Math.abs(x) > 2 || up < 2 || up > 4;
-                return Pix.tone(brass, (frame ? 0.72 : 0.12) + 0.05 * (up - 3) - 0.04 * x);
-            }
-            if (band) {
-                return Voxels.grain(leather, 0.5 + (up > 4 ? 0.2 : up < 2 ? -0.2 : 0), x, y, z, 0.12);
-            }
-            double seen = r - wide > -1.6 ? 1 : 0;
-            double across = (a + 2.35) * 6;
-            if (seen > 0 && up > 6 && up < 12 && Math.abs(across) < 3.1) {
-                return sewn(patch, thread, across, up - 9, 3.1, x, y, z);
-            }
-            double other = (a - 0.45) * 6;
-            if (seen > 0 && up > 9 && up < 14 && Math.abs(other) < 2.6) {
-                return sewn(second, thread, other, up - 11.5, 2.6, x, y, z);
-            }
-            double fold = Math.sin(up * 1.15 + Math.sin(a) * 1.3);
-            return Voxels.grain(cloth, 0.52 + 0.2 * fold - (up < 7 ? 0.1 : 0) + 0.06 * Math.sin(a * 6), x, y, z, 0.12);
-        });
-        Voxels star = star(brass);
+        Sculpt brim = Sculpt.of("witch-brim", dye, paper);
+        Sculpt cone = Sculpt.of("witch-cone", dye, paper);
+        Sculpt star = Sculpt.of("witch-star", dye, paper);
         // Straight up at first, then the tip folds over to the left and back.
         double[][] rest = {{0, 0, 0}, {0, 0.105, 0}, {0, 0.21, 0}, {-0.01, 0.315, 0.005}, {0, 0.415, 0.02},
                 {0.04, 0.505, 0.045},
@@ -596,25 +365,6 @@ final class Headgear {
         };
     }
 
-    /** A patch with stitches around it. */
-    private static int sewn(int[] ramp, int thread, double a, double b, double half, double x, double y, double z) {
-        boolean edge = Math.abs(a) > half - 1 || Math.abs(b) > half - 1;
-        if (edge && ((int) Math.floor(a + 20) + (int) Math.floor(b + 20)) % 2 == 0) {
-            return thread;
-        }
-        return Voxels.grain(ramp, edge ? 0.3 : 0.6 + ((int) Math.floor(a + 20) % 2 == 0 ? 0.1 : -0.06), x, y, z, 0.1);
-    }
-
-    private static Voxels star(int[] ramp) {
-        return Voxels.of(-5, -5, -1, 5, 5, 1, (x, y, z) -> {
-            double a = Math.atan2(x, -y);
-            double fold = Math.abs(a - Math.round(a / (Math.TAU / 5)) * Math.TAU / 5);
-            double edge = 5.1 - fold * 5.2;
-            return Math.hypot(x, y) > edge ? 0 : Pix.tone(ramp,
-                    0.62 - 0.07 * y - 0.06 * x + (Math.hypot(x, y) < 1.3 ? 0.25 : 0));
-        });
-    }
-
     /** A thin line of cloth between two points. */
     static void thread(Brush brush, double[] a, double[] b, int argb) {
         double w = 0.007;
@@ -628,57 +378,12 @@ final class Headgear {
         }
     }
 
-    private static Piece santaHat(Dye dye) {
-        int[] cloth = dye.main(0xC41E30, 8);
-        int[] fur = Pix.ramp(0xDCE4F2, 7);
-        int[] leaf = Pix.ramp(0x2E8B4A, 6);
-        int[] berry = Pix.ramp(0xE0283C, 5);
+    private static Piece santaHat(Dye dye, Paper paper) {
         double high = 36;
-        Voxels band = Voxels.of(-14, -20, -14, 14, -14, 14, (x, y, z) -> {
-            double up = -14 - y;
-            double r = round(x, z, 6);
-            double fluff = 10.9 + 0.9 * Math.sin(Math.PI * Math.clamp(up / 5, 0, 1))
-                    + (grain(x, y, z, 451) > 0.62 ? 0.9 : 0);
-            return r > fluff || r < 8.5 || up > 4.4 + grain(x, 0, z, 452) ? 0
-                    : Voxels.grain(fur, 0.42 + 0.09 * up + (r > 11.6 ? 0.1 : -0.1), x, y, z, 0.45);
-        });
-        Voxels cone = Voxels.of(-11, (int) -high, -11, 11, 0, 11, (x, y, z) -> {
-            double up = -y;
-            double t = up / high;
-            double a = Math.atan2(z, x);
-            double r = round(x, z, up < 5 ? 6 : up < 9 ? 3.4 : 2.2);
-            double wide = up < 4.5 ? 10.4 : 1.7 + 8.8 * Math.pow(1 - (up - 4.5) / (high - 4.5), 1.5)
-                    + 0.5 * Math.sin(up * 0.95 + Math.sin(a + 1) * 1.6) * (1 - t);
-            if (r > wide) {
-                return 0;
-            }
-            // A knitted row of white and gold above the fur.
-            int column = (int) Math.floor((a + Math.PI) * 6.37);
-            if (up > 7 && up < 10) {
-                int row = (int) up - 7;
-                if (Math.floorMod(column, 4) == (row == 1 ? 1 : 0) || row == 1 && Math.floorMod(column, 4) == 3) {
-                    return fur[5];
-                }
-            }
-            double fold = Math.sin(up * 0.95 + Math.sin(a + 1) * 1.6);
-            return Voxels.grain(cloth, 0.52 + 0.2 * fold + 0.07 * Math.sin(a * 5 + up * 0.3), x, y, z, 0.1);
-        });
-        Voxels pom = Voxels.of(-5, -5, -5, 5, 5, 5, (x, y, z) -> {
-            double r = Math.sqrt(x * x + y * y + z * z);
-            return r > 3.4 + 1.1 * grain(x, y, z, 455) ? 0
-                    : Voxels.grain(fur, 0.54 - 0.09 * y - 0.05 * x + (r > 3.6 ? 0.1 : 0), x, y, z, 0.4);
-        });
-        Voxels holly = Voxels.of(-8, -4, -2, 8, 4, 1, (x, y, z) -> {
-            double a = Math.abs(x);
-            double b = y + 0.18 * a;
-            boolean dot = Math.hypot(Math.abs(a - 1.2) - 0.1, y - (a < 0.6 ? -1.4 : 0.6)) < 1.25;
-            if (dot && z < 0) {
-                return Pix.tone(berry, 0.6 - 0.25 * (y - (a < 0.6 ? -1.4 : 0.6)) - 0.1 * x);
-            }
-            double wide = 2.7 * Math.sin(Math.PI * Math.clamp((a - 0.6) / 7.2, 0, 1)) + ((int) a % 2 == 0 ? 0.55 : -0.35);
-            return z < -1 || a < 0.8 || Math.abs(b) > wide ? 0
-                    : Pix.tone(leaf, Math.abs(b) < 0.55 ? 0.86 : 0.52 - 0.1 * b + (Math.abs(b) > wide - 0.9 ? -0.18 : 0));
-        });
+        Sculpt band = Sculpt.of("santa-band", dye, paper);
+        Sculpt cone = Sculpt.of("santa-cone", dye, paper);
+        Sculpt pom = Sculpt.of("santa-pom", dye, paper);
+        Sculpt holly = Sculpt.of("holly", dye, paper);
         // Up, over to the left and down beside the head.
         double[][] rest = {{0, 0, 0}, {0, 0.12, 0}, {0, 0.24, 0}, {0.015, 0.355, 0.01}, {0.075, 0.455, 0.025},
                 {0.175, 0.5, 0.04},
@@ -717,23 +422,11 @@ final class Headgear {
 
     // ------------------------------------------------------------------------------------------------ horns and ears
 
-    private static Piece horns(Dye dye) {
-        int[] bone = dye.main(0x4A3442, 9);
-        int[] metal = Pix.ramp(0xD99A2B, 7);
+    private static Piece horns(Dye dye, Paper paper) {
         int hot = dye.light(0xFFFF6A1E);
         int white = Colors.mix(hot, 0xFFFFF0B8, 0.65);
         double[] highs = {28, 14};
-        double[] wides = {3.3, 2.1};
-        Voxels[] body = new Voxels[2];
-        Voxels[] crack = new Voxels[2];
-        for (int i = 0; i < 2; i++) {
-            double high = highs[i];
-            double wide = wides[i];
-            body[i] = Voxels.of(-6, (int) -high, -6, 6, 1, 6,
-                    (x, y, z) -> horn(x, y, z, high, wide, bone, metal, hot, false));
-            crack[i] = Voxels.of(-6, (int) -high, -6, 6, 1, 6,
-                    (x, y, z) -> horn(x, y, z, high, wide, bone, metal, white, true));
-        }
+        Sculpt[] horns = {Sculpt.of("horn-big", dye, paper), Sculpt.of("horn-small", dye, paper)};
         double[][] big = {{0.2, -0.43, -0.09}, {0.3, -0.495, -0.09}, {0.39, -0.57, -0.07}, {0.45, -0.67, -0.035},
             {0.47, -0.785, 0.005}, {0.445, -0.895, 0.02}, {0.39, -0.985, -0.01}, {0.32, -1.045, -0.07}};
         double[][] small = {{0.14, -0.47, 0.13}, {0.2, -0.56, 0.17}, {0.25, -0.65, 0.23}, {0.27, -0.735, 0.31},
@@ -752,12 +445,12 @@ final class Headgear {
             for (int i = 0; i < 4; i++) {
                 int kind = i / 2;
                 Voxels.Bend bend = spines[i].wrap(0, highs[kind] * U);
-                body[kind].draw(on.solid(), bend);
+                horns[kind].draw(on.solid(), bend);
                 double late = i * 0.9;
                 // Heat climbs through the cracks from the head to the tip.
-                crack[kind].draw(on.shine(), bend, (argb, x, y, z) -> {
+                horns[kind].glow(on.shine(), (argb, x, y, z) -> {
                     double wave = 0.5 + 0.5 * Math.sin(t * 2.3 + y * 9 + late);
-                    return Colors.fade(argb, 0.25 + 0.75 * wave * wave);
+                    return Colors.fade(argb, 0.2 + 0.8 * wave * wave);
                 });
                 double[] at = new double[3];
                 for (int j = 0; j < 3 - kind; j++) {
@@ -773,84 +466,19 @@ final class Headgear {
                 double side = i % 2 == 0 ? 1 : -1;
                 double[] at = new double[3];
                 spines[i % 2].put(0.35 + 0.5 * Noise.at(i, 461), 0, 0, at);
-                double s = 0.016 * (1 - life * 0.6);
-                on.shine().billboard(Outfit.WHITE, at[0] + side * 0.04 + 0.05 * Math.sin(life * 5 + i), at[1] - life * 0.35,
-                        at[2] + pose.swayZ * life + 0.03, s, 0.4 * i,
-                        Colors.fade(Colors.mix(white, hot, life), Math.sin(Math.PI * life)));
+                double much = Math.sin(Math.PI * life);
+                double x = at[0] + side * 0.04 + 0.05 * Math.sin(life * 5 + i);
+                double y = at[1] - life * 0.35;
+                double z = at[2] + pose.swayZ * life + 0.03;
+                on.soft().billboard(Sprite.GLOW, x, y, z, 0.07 * much, 0, Colors.fade(hot, 0.7 * much));
+                on.soft().billboard(Sprite.GLOW, x, y, z, 0.026 * much, 0, Colors.fade(white, much));
             }
         };
     }
 
-    private static int horn(double x, double y, double z, double high, double wide, int[] bone, int[] metal, int hot,
-            boolean cracks) {
-        double up = -y;
-        double t = up / high;
-        double r = round(x, z, 2.6);
-        double a = Math.atan2(z, x);
-        boolean collar = t > 0.17 && up < high * 0.17 + 2.4;
-        double pitch = Math.max(1.6, 3.4 * (1 - t));
-        double ridge = t < 0.72 ? Math.abs(up % pitch / pitch - 0.4) : 0.3;
-        double limit = 0.55 + wide * Math.pow(1 - t, 0.72) + (t < 0.72 ? 0.55 * (0.5 - ridge) : 0) + (collar ? 0.95 : 0);
-        if (r > limit) {
-            return 0;
-        }
-        double run = Math.sin(a + up * 0.3 + 0.7 * Math.sin(up * 0.8));
-        double branch = Math.sin(a * 2 - up * 0.55 + 2);
-        boolean open = !collar && t > 0.05 && t < 0.9 && r > limit - 1.5
-                && (Math.abs(run) < 0.26 || Math.abs(branch) < 0.2 && run > 0.4);
-        if (cracks) {
-            return open ? hot : 0;
-        }
-        if (open) {
-            return Colors.mix(hot, 0xFF2A0A12, 0.35);
-        }
-        if (collar) {
-            return Voxels.grain(metal, (up < high * 0.17 + 1.2 ? 0.5 : 0.78) - ((int) Math.floor(a * 4) % 2 == 0 ? 0.2 : 0),
-                    x, y, z, 0.08);
-        }
-        return Voxels.grain(bone, 0.34 + 0.42 * t + (ridge < 0.17 ? 0.16 : ridge > 0.42 ? -0.2 : 0) - 0.03 * z, x, y, z,
-                0.12);
-    }
-
-    private static Piece foxEars(Dye dye) {
-        int[] fur = dye.main(0xDE7A2C, 9);
-        int[] dark = Pix.ramp(0x3B2530, 6);
-        int[] cream = Pix.ramp(0xF1DFC4, 7);
-        int[] skin = Pix.ramp(0xC97480, 6);
-        int[] brass = Pix.ramp(0xE8AA35, 7);
-        Voxels ear = Voxels.of(-7, -17, -4, 7, 2, 4, (x, y, z) -> {
-            double up = -y;
-            double t = Math.max(0, up / 16);
-            double wide = 5.5 * (1 - Math.pow(Math.min(1, t), 1.35)) + 0.55 - Math.max(0, 2 - up) * 0.8;
-            double a = Math.abs(x);
-            double deep = Math.max(0.9, 2.7 * (1 - t * 0.9));
-            if (a > wide || up > 16 || Math.abs(z) > deep) {
-                return 0;
-            }
-            boolean inner = a < wide - 1.6 && up > 1 && up < 12;
-            if (inner && z < -0.4) {
-                // Pale hairs grow over the inside of the ear, from its edges towards the middle.
-                double hair = 2.2 + 1.7 * a + 2.2 * Noise.at((int) Math.floor(x) + 9, 472);
-                if (up < hair && a > 0.9) {
-                    return z < -1.4 ? 0 : Voxels.grain(cream,
-                            0.8 - 0.05 * up + ((int) Math.floor(x + 20) % 2 == 0 ? 0 : -0.24), x, y, z, 0.1);
-                }
-                return z < -0.9 ? 0 : Voxels.grain(skin, 0.68 - 0.026 * up + (a < 1 ? -0.16 : 0), x, y, z, 0.1);
-            }
-            if (up > 11 + (int) Math.floor(x + 20) % 2 * 1.3) {
-                return Voxels.grain(dark, 0.4 + 0.05 * (up - 11), x, y, z, 0.18);
-            }
-            double strand = (int) Math.floor(x + z + 40) % 3 == 0 ? -0.1 : 0.04;
-            return Voxels.grain(fur, 0.42 + 0.022 * up + strand + (z < -1.4 ? 0.12 : 0) - (up < 1 ? 0.12 : 0), x, y, z,
-                    0.16);
-        });
-        Voxels ring = Voxels.of(-3, -3, -1, 3, 3, 1, (x, y, z) -> z > 0 || Math.abs(Math.hypot(x, y) - 2) > 0.75 ? 0
-                : Pix.tone(brass, 0.6 - 0.13 * y - 0.1 * x));
-        Voxels bell = Voxels.of(-3, -3, -3, 3, 3, 3, (x, y, z) -> {
-            double r = Math.sqrt(x * x + y * y + z * z);
-            return r > 2.7 ? 0 : y > 0.6 && Math.abs(x) < 0.8 || y > 1 && y < 1.9 && Math.abs(x) < 1.7 && z < 0 ? dark[1]
-                    : Pix.tone(brass, 0.6 - 0.13 * y - 0.08 * x);
-        });
+    private static Piece foxEars(Dye dye, Paper paper) {
+        Sculpt[] ears = {Sculpt.of("fox-ear", dye, paper), Sculpt.of("fox-ear", dye, paper)};
+        Sculpt bell = Sculpt.of("bell", dye, paper);
         return (pose, on) -> {
             for (int i = -1; i <= 1; i += 2) {
                 int s = i;
@@ -861,60 +489,33 @@ final class Headgear {
                 double back = Math.min(0.55, pose.speed * 0.2 + Math.max(0, pose.swayZ) * 1.1) + pose.air * 0.12;
                 Place place = new Place(i * 0.165, -0.49, 0.015).yaw(i * (0.2 + alert - 0.5 * twitch))
                         .roll(i * (0.16 + 0.18 * twitch + pose.fall * 0.08) + pose.swayX * 0.5).pitch(-back);
-                ear.draw(on.solid(), p -> {
+                ears[i > 0 ? 0 : 1].draw(on.solid(), p -> {
                     double high = Math.max(0, -p[1]) / 0.44;
                     p[2] += high * high * (pose.swayZ * 0.18 + 0.03);
                     p[0] = p[0] * s + high * high * (0.02 * s + pose.swayX * 0.2 + s * twitch * 0.05);
                     place.at(p);
                 });
                 if (i > 0) {
-                    double[] at = {4.3 * U, -6.5 * U, -0.03};
+                    double[] at = {3.9 * U, -6 * U, -0.02};
                     place.at(at);
                     double swing = 0.2 * Math.sin(t * 2.2) + pose.swayX * 2 + twitch * 0.5;
-                    ring.draw(on.solid(), new Place(at[0], at[1], at[2]).yaw(0.5).size(0.7));
-                    bell.draw(on.solid(), new Place(at[0] + swing * 0.05, at[1] + 0.085,
-                            at[2] + pose.swayZ * 0.1).yaw(0.4).roll(-swing).size(0.7));
+                    Place bells = new Place(at[0], at[1], at[2]).yaw(0.4).roll(-swing).pitch(pose.swayZ).size(0.75);
+                    // It hangs from its ring.
+                    bell.draw(on.solid(), p -> {
+                        p[1] += 3.9 * U;
+                        bells.at(p);
+                    });
+                    bell.gleam(on.shine(), (argb, x, y, z) -> sun(0.5 + x * 3 + y * 2, t, 3.7));
                 }
             }
         };
     }
 
-    private static Piece bunnyEars(Dye dye) {
-        int[] fur = dye.main(0xE9DDD8, 8);
-        int[] skin = Pix.ramp(0xE58FA3, 6);
-        int[] bow = Pix.ramp(0x5B7BE0, 6);
+    private static Piece bunnyEars(Dye dye, Paper paper) {
         double high = 21;
-        Voxels ear = Voxels.of(-6, (int) -high, -3, 6, 1, 3, (x, y, z) -> {
-            double up = -y;
-            double t = Math.clamp(up / high, 0, 1);
-            double a = Math.abs(x);
-            double wide = 1.9 + 2.1 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.85)), 0.8) - (t > 0.95 ? 1.1 : 0)
-                    + (up < 2 ? 1.5 : 0);
-            double fuzz = grain(x, y, z, 481) > 0.8 ? 0.7 : 0;
-            if (a > wide + fuzz || Math.abs(z) > (up < 2 ? 2.6 : 1.6) + (t > 0.9 ? -0.7 : 0)) {
-                return 0;
-            }
-            if (z < 0 && a < wide - 1.1 && t > 0.1 && t < 0.88) {
-                return z < -1 ? 0 : Voxels.grain(skin, 0.7 - 0.2 * t - (a > wide - 2.1 ? 0.2 : 0), x, y, z, 0.1);
-            }
-            // Tufts in rows give the fur a direction.
-            double tuft = ((int) Math.floor(x + 20) * 2 + (int) Math.floor(up)) % 5 == 0 ? -0.04 : 0.08;
-            return Voxels.grain(fur, 0.5 + (t > 0.84 ? -0.22 : 0) + (z < -1 ? 0.12 : 0) - (z > 1 && a < 0.6 ? 0.14 : 0)
-                    + tuft
-                    - (up < 2 ? 0.1 : 0), x, y, z, 0.13);
-        });
-        Voxels band = Voxels.of(-11, -20, -2, 11, -9, 2, (x, y, z) -> {
-            double r = round(x, y + 8, 6);
-            return Math.abs(z) > 1 || r < 9.1 || r > 10.2 ? 0
-                    : Pix.tone(bow, 0.5 + (z < 0 ? 0.1 : -0.1) + ((int) Math.floor(x + 40) % 3 == 0 ? 0.12 : 0));
-        });
-        Voxels tie = Voxels.of(-7, -4, -2, 7, 4, 2, (x, y, z) -> {
-            double a = Math.abs(x);
-            boolean knot = a < 1.5 && Math.abs(y) < 1.6 && z < 1;
-            boolean loop = a > 1 && a < 6.4 && Math.abs(y) < 0.7 + a * 0.48 - (a > 5.4 ? 1 : 0) && Math.abs(z) < 1.1;
-            return knot ? Pix.tone(bow, 0.82 - 0.1 * y) : !loop ? 0
-                    : Pix.tone(bow, 0.56 - 0.07 * y - (Math.abs(y) < 0.8 && a < 4 ? 0.28 : 0) + (a > 5.2 ? 0.15 : 0));
-        });
+        Sculpt ear = Sculpt.of("bunny-ear", dye, paper);
+        Sculpt band = Sculpt.of("bunny-band", dye, paper);
+        Sculpt tie = Sculpt.of("bunny-bow", dye, paper);
         Spine spine = new Spine(8);
         return (pose, on) -> {
             band.draw(on.solid(), p -> p[1] = (p[1] + 8 * U) * LOOSE - 8 * U - 0.006);
@@ -969,10 +570,10 @@ final class Headgear {
         });
     }
 
-    private static Piece shardCrown(Dye dye) {
-        int[] ice = dye.main(0x58B8EC, 9);
+    private static Piece shardCrown(Dye dye, Paper paper) {
         int light = dye.light(0xFF9FE4FF);
-        Voxels[] shards = {crystal(ice, 18, 2.5), crystal(ice, 12, 1.9), crystal(ice, 6, 1.1)};
+        Sculpt[] shards = {Sculpt.of("shard-big", dye, paper), Sculpt.of("shard-middle", dye, paper),
+            Sculpt.of("shard-small", dye, paper)};
         return (pose, on) -> {
             double t = pose.time;
             Place all = new Place(pose.swayX * 0.4, -0.68 + pose.swayY * 0.25, pose.swayZ * 0.4)
@@ -991,8 +592,12 @@ final class Headgear {
                 shards[kind].draw(on.solid(), p -> {
                     at.at(p);
                     all.at(p);
-                }, (argb, x, py, z) -> Math.abs(-py * 2.2 + x * 1.5 - pass) < 0.09 ? Colors.mix(argb, Colors.WHITE, 0.7)
-                        : argb);
+                });
+                shards[kind].glow(on.shine(), (argb, x, py, z) -> Colors.fade(argb, 0.55 + 0.35 * Math.sin(t * 1.4 + a)));
+                shards[kind].gleam(on.shine(), (argb, x, py, z) -> {
+                    double d = 1 - Math.abs(-py * 2.2 + x * 1.5 - pass) / 0.3;
+                    return d <= 0 ? 0 : Colors.fade(Colors.WHITE, d * 0.8);
+                });
                 if (kind < 2) {
                     double[] p = {0, -0.05, 0};
                     at.at(p);
@@ -1009,86 +614,37 @@ final class Headgear {
                 double life = (t * 0.28 + i * 0.618) % 1;
                 double a = i * 2.4 + life * 1.5;
                 double r = 0.36 + 0.06 * Math.sin(i * 3.1);
-                on.shine().billboard(Outfit.WHITE, Math.sin(a) * r + pose.swayX * life, -0.72 + life * 0.34,
+                on.soft().billboard(Sprite.GLOW, Math.sin(a) * r + pose.swayX * life, -0.72 + life * 0.34,
                         Math.cos(a) * r + pose.swayZ * life,
-                        0.009, life * 4 + i, Colors.fade(Colors.mix(light, Colors.WHITE, 0.4), Math.sin(Math.PI * life)));
+                        0.03, 0, Colors.fade(Colors.mix(light, Colors.WHITE, 0.4), Math.sin(Math.PI * life)));
             }
         };
     }
 
-    /** Flowers seen from the front. d dark, m middle and l light petals, a and b the heart. */
-    private static final String[][] FLOWERS = {
-        {"...l.l...", ".lllmlll.", ".llmdmll.", "llmaaamll", ".mdabadm.", "llmaaamll", ".llmdmll.", ".lllmlll.",
-                "...l.l..."},
-        {"...lll...", "..llmll..", "ll.lml.ll", "lllldllll", "lmmdadmml", ".lldadll.", ".lll.lll.", ".lml.lml.",
-        "..l...l.."},
-        {"...l.l...", ".l.lml.l.", "..lmdml..", "llmbabmll", ".mdabadm.", "llmbabmll", "..lmdml..", ".l.lml.l.",
-        "...l.l..."},
-        {".l.......", "lal...l..", ".m...lal.", "......m..", "...l.....", "..lal..l.", ".l.m..lal", "lal....m.",
-        ".m......."}};
-    private static final int[][] PETALS = {{0xF1ECF4, 0xF0B429}, {0xF2A3C4, 0xC2416C}, {0xF2B62F, 0x6B3F22},
-            {0x7C9BF5, 0xF4DC7A}};
-
-    /** A flower that looks to the front (-z): daisy, blossom, sunflower or small blue ones. */
-    private static Voxels flower(int kind) {
-        int[] petal = Pix.ramp(PETALS[kind][0], 7);
-        int[] heart = Pix.ramp(PETALS[kind][1], 5);
-        return Voxels.of(-4, -4, -2, 5, 5, 0, (x, y, z) -> {
-            char c = FLOWERS[kind][(int) y + (y < 0 ? 3 : 4)].charAt((int) Math.floor(x) + 4);
-            boolean raised = c == 'a' || c == 'b' || kind == 3 && y < 0;
-            if (c == '.' || !raised && z < -1) {
-                return 0;
-            }
-            return switch (c) {
-                case 'l' -> Pix.tone(petal, 0.72 - 0.035 * y);
-                case 'm' -> Pix.tone(petal, 0.46 - 0.02 * y);
-                case 'd' -> Pix.tone(petal, 0.24);
-                default -> Pix.tone(heart, (c == 'a' ? 0.75 : 0.4) - 0.04 * y);
-            };
-        });
-    }
-
-    /** A rose whose petals wind outwards from a dark middle. */
-    private static Voxels rose(int[] ramp) {
-        return Voxels.of(-5, -5, -3, 5, 5, 0, (x, y, z) -> {
-            double r = Math.hypot(x, y);
-            double turn = Math.atan2(y, x);
-            double limit = 4.3 + 0.4 * Math.sin(turn * 5) - Math.max(0, -z - 0.6) * 1.2;
-            return r > limit ? 0 : Pix.tone(ramp, 0.5 + 0.28 * Math.sin(r * 2.5 - turn + 0.6) - 0.05 * y
-                    - (r < 1 ? 0.2 : 0));
-        });
-    }
-
-    private static Piece flowerCrown(Dye dye) {
-        int[] wood = Pix.ramp(0x7A5233, 7);
-        int[] leaf = Pix.ramp(0x4F9A45, 7);
+    private static Piece flowerCrown(Dye dye, Paper paper) {
         int[] red = dye.main(0xD8405E, 7);
-        Voxels twigs = Voxels.of(-14, -19, -14, 14, -13, 14, (x, y, z) -> {
-            double r = round(x, z, 5);
-            double a = Math.atan2(z, x);
-            // Three twigs wound around each other.
-            for (int i = 0; i < 3; i++) {
-                double turn = a * 7 + i * Math.TAU / 3;
-                double dr = r - 10.6 - 0.95 * Math.cos(turn);
-                double dy = y + 15.6 - 1.0 * Math.sin(turn);
-                if (Math.hypot(dr, dy) < 0.85) {
-                    return Voxels.grain(wood, 0.36 + i * 0.15 - 0.14 * dy, x, y, z, 0.25);
-                }
-            }
-            boolean shoot = r > 11 && r < 12.8 && y < -16 && y > -18.6 && Noise.at((int) Math.floor(a * 9), 491) > 0.74;
-            return shoot ? Voxels.grain(leaf, 0.7, x, y, z, 0.3) : 0;
-        });
-        Voxels blade = Voxels.of(-3, -8, 0, 3, 0, 1, (x, y, z) -> {
-            double t = -y / 8;
-            double wide = 2.5 * Math.pow(Math.sin(Math.PI * Math.clamp(t * 0.92 + 0.05, 0, 1)), 0.8);
-            return Math.abs(x) > wide ? 0 : Pix.tone(leaf, x > -1 && x < 0 ? 0.78
-                    : 0.46 - 0.1 * x + ((int) Math.floor(y + Math.abs(x) + 40) % 2 == 0 ? 0.08 : -0.12));
-        });
-        Voxels[] kinds = {rose(red), flower(0), flower(1), flower(2), flower(3)};
+        Sculpt twigs = Sculpt.of("twigs", dye, paper);
+        Sculpt blade = Sculpt.of("leaf", dye, paper);
+        Sculpt[] kinds = {Sculpt.of("rose", dye, paper), Sculpt.of("daisy", dye, paper), Sculpt.of("blossom", dye, paper),
+            Sculpt.of("sunflower", dye, paper), Sculpt.of("bluebells", dye, paper)};
         // Which flower goes where, by steps around the head; the big roses sit off to one side of the forehead.
         int[] row = {4, 1, 0, 2, 4, 3, 2, 0, 4, 1, 2, 4, 0, 3};
         double[] big = {0.85, 0.95, 1.05, 0.9, 0.85, 0.85, 0.85, 0.95, 0.85, 0.9, 0.85, 0.8, 0.95, 0.85};
         int[] petal = {red[4], red[5], 0xFFF6B9D2, 0xFFF3EEF6};
+        Pix art = new Pix(24, 24);
+        for (int y = 0; y < art.h; y++) {
+            for (int x = 0; x < art.w; x++) {
+                double u = (x + 0.5) / 12 - 1;
+                double v = (y + 0.5) / 24;
+                double wide = 0.85 * Math.pow(Math.sin(Math.PI * Math.clamp(v * 0.86 + 0.08, 0, 1)), 0.8) * (1.15 - 0.55 * v);
+                double notch = v < 0.18 ? 0.2 * (1 - v / 0.18) : 0;
+                if (Math.abs(u) < wide && Math.abs(u) >= notch) {
+                    double vein = 0.06 * Math.cos(u * 22) * v;
+                    art.set(x, y, Colors.mix(0xFF000000, Colors.WHITE, 1 - 0.3 * v * v - 0.1 * Math.exp(-Math.abs(u) * 14) + vein - 0.06));
+                }
+            }
+        }
+        Sheet fallen = paper.sheet(art, 12);
         return (pose, on) -> {
             double t = pose.time;
             twigs.draw(on.solid(), p -> p[1] += 0.004 * Math.sin(p[0] * 9) - 1.2 * U);
@@ -1116,86 +672,52 @@ final class Headgear {
                 double a = 0.9 + (Math.TAU - 1.8) * Noise.at(round, 495);
                 double r = 0.42 + 0.1 * life;
                 double size = 0.028 * Math.min(1, Math.min(life * 8, (1 - life) * 5));
-                on.solid().card(Outfit.WHITE, Math.sin(a) * r + 0.06 * Math.sin(life * 9 + i) + pose.swayX * life,
-                        -0.47 + life * 0.5,
-                        -Math.cos(a) * r + 0.05 * Math.cos(life * 7 + i) + pose.swayZ * life * 1.5, size, life * 7 + i,
-                        0.8 + 0.7 * Math.sin(life * 11 + i), petal[Math.floorMod(round, 4)]);
+                double x = Math.sin(a) * r + 0.06 * Math.sin(life * 9 + i) + pose.swayX * life;
+                double z = -Math.cos(a) * r + 0.05 * Math.cos(life * 7 + i) + pose.swayZ * life * 1.5;
+                Place loose = new Place(x, -0.47 + life * 0.5, z).yaw(life * 7 + i).pitch(0.8 + 0.7 * Math.sin(life * 11 + i))
+                        .roll(i * 1.3).size(size);
+                fallen.draw(on.solid(), 0, petal[Math.floorMod(round, 4)], (px, py, depth, out) -> {
+                    double u = px / 12 - 1;
+                    double v = py / 12 - 1;
+                    out[0] = u;
+                    out[1] = v;
+                    // Curved like a little boat.
+                    out[2] = 0.35 * v * v + 0.3 * Math.abs(u) - 0.2 + depth;
+                    loose.at(out);
+                });
             }
         };
     }
 
     // ------------------------------------------------------------------------------------------------ headphones and mask
 
-    private static Piece headphones(Dye dye) {
-        int[] shell = dye.main(0x7C5CFF, 8);
-        int[] dark = Pix.ramp(0x2A2C3C, 7);
-        int[] steel = Pix.ramp(0xAEB6CC, 7);
+    private static Piece headphones(Dye dye, Paper paper) {
         int light = dye.light(0xFF4DF0E0);
         int hot = dye.own() ? 0xFFFF5CC8 : Colors.mix(light, Colors.WHITE, 0.6);
-        // The left cup, whose outside looks to +x. The other one is the same turned over.
-        Voxels cup = Voxels.of(9, -16, -8, 16, 1, 8, (x, y, z) -> {
-            double r = Math.hypot(y + 7.5, z);
-            if (x < 11) {
-                return r > 5.6 || r < 2.5 && x < 10 ? 0 : Voxels.grain(dark, 0.55 - 0.05 * (y + 7.5) - (x > 10 ? 0.2 : 0),
-                        x, y, z, 0.12);
-            }
-            if (x < 14 && r < 6.9 - Math.max(0, x - 12.9)) {
-                boolean slot = x < 12;
-                double a = Math.atan2(y + 7.5, z);
-                return slot ? Pix.tone(steel, 0.5 - 0.05 * (y + 7.5))
-                        : x < 13 ? Voxels.grain(shell, 0.55 - 0.05 * (y + 7.5)
-                        + ((int) Math.floor(a * 3.2 + 20) % 5 == 0 ? -0.25 : 0), x, y, z, 0.06)
-                        : r > 4.9 ? Voxels.grain(shell, 0.74 - 0.05 * (y + 7.5), x, y, z, 0.06) : dark[0];
-            }
-            return x < 15 && r > 4.9 && r < 5.9 ? Pix.tone(steel, 0.62 - 0.07 * (y + 7.5)) : 0;
-        });
-        Voxels lamps = Voxels.of(9, -16, -8, 16, 1, 8, (x, y, z) -> x > 13 && x < 14 && Math.hypot(y + 7.5, z) < 4.9 ? light
-                : 0);
-        Voxels band = Voxels.of(-15, -23, -3, 15, -12, 3, (x, y, z) -> {
-            double r = round(x, (y + 8) * 1.08, 4.6);
-            double a = Math.abs(x);
-            if (y > -14.5 && a > 11 && a < 13.4 && Math.abs(z) < 1.6) {
-                return Pix.tone(steel, 0.62 + ((int) Math.floor(y + 40) % 2 == 0 ? 0.14 : -0.12));
-            }
-            if (y > -13 || r < 10.4 || r > 13.2 || Math.abs(z) > (r > 11.6 ? 2.1 : 2.6)) {
-                return 0;
-            }
-            if (r < 11.6) {
-                return Voxels.grain(dark, 0.55 + ((int) Math.floor(x + 60) % 3 == 0 ? -0.25 : 0.05), x, y, z, 0.1);
-            }
-            return Math.abs(z) < 0.99 && a < 9 ? dark[1] : Voxels.grain(shell, 0.62 + (z < 0 ? 0.12 : -0.05), x, y, z, 0.06);
-        });
-        Voxels strip = Voxels.of(-9, -23, -1, 9, -18, 1, (x, y, z) -> {
-            double r = round(x, (y + 8) * 1.08, 4.6);
-            return r > 12.1 && r < 13.4 && (int) Math.floor(x + 60) % 3 != 0 ? light : 0;
-        });
-        Voxels note = Voxels.of(-3, -4, -1, 3, 4, 0, (x, y, z) -> {
-            boolean head = Math.hypot(x + 1, (y - 2.5) * 1.3) < 1.7;
-            boolean stem = x > 0 && x < 1 && y < 3 && y > -4;
-            boolean flag = x > 0 && x < 3 && y < -1 + x * 0.6 && y > -4 + x * 0.6;
-            return head || stem || flag ? hot : 0;
-        });
+        // The left cup looks to +x. The other one is the same turned over.
+        Sculpt cup = Sculpt.of("phones-cup", dye, paper);
+        Sculpt band = Sculpt.of("phones-band", dye, paper);
+        Sculpt note = Sculpt.of("note", dye, paper);
         return (pose, on) -> {
             double t = pose.time;
             double nod = 0.006 * Math.abs(Math.sin(t * Math.PI * 2));
             Voxels.Bend seat = p -> p[1] -= 0.004 + (p[1] < -0.5 ? nod : 0);
             band.draw(on.solid(), seat);
-            strip.draw(on.shine(), p -> p[1] -= 0.008 + nod, (argb, x, y, z) -> {
-                double run = 0.5 + 0.5 * Math.cos(Math.abs(x) * 26 - t * 7);
-                return Colors.fade(Colors.mix(light, hot, run), 0.35 + 0.65 * run);
-            });
+            band.gleam(on.shine(), (argb, x, y, z) -> sun(0.5 + x * 0.9 + z * 0.8, t, 4.6));
+            // A row of small lamps in the slot on top; light runs from the middle to both sides.
+            for (int i = -14; i <= 14; i++) {
+                double run = 0.5 + 0.5 * Math.cos(Math.abs(i) * 0.52 - t * 7);
+                int tint = Colors.fade(Colors.mix(light, hot, run), 0.3 + 0.7 * run);
+                for (int c = 0; c < 4; c++) {
+                    double x = (i + (c == 1 || c == 2 ? 0.36 : -0.36)) * 0.63;
+                    double far = Math.pow(Math.pow(13.34, 4.6) - Math.pow(Math.abs(x), 4.6), 1 / 4.6);
+                    on.shine().point(Outfit.WHITE, x * U, (-8 - far / 1.08) * U - 0.004 - nod, (c >= 2 ? 0.5 : -0.5) * U, 0.5, 0.5, tint);
+                }
+            }
             for (int i = -1; i <= 1; i += 2) {
                 Place side = new Place(i > 0 ? 0.006 : -0.006, 0, 0).yaw(i > 0 ? 0 : Math.PI);
                 cup.draw(on.solid(), side);
-                Place glass = new Place(i > 0 ? 0.016 : -0.016, 0, 0).yaw(i > 0 ? 0 : Math.PI);
-                lamps.draw(on.shine(), glass, (argb, x, y, z) -> {
-                    // Bars that grow up and down from the middle, green-blue inside and pink at their ends.
-                    int column = (int) Math.floor(z / U + 5.01);
-                    double level = 0.6 + 4.2 * loud(t, column);
-                    double out = Math.floor(Math.abs(y / U + 7.5));
-                    return out < level ? Colors.fade(Colors.mix(light, hot, out / 3.6), column % 2 == 0 ? 0.95 : 0.65)
-                            : Colors.fade(light, 0.07);
-                });
+                equalizer(on.shine(), new Place(i > 0 ? 0.01 : -0.01, 0, 0).yaw(i > 0 ? 0 : Math.PI), t, light, hot);
                 double beat = t * 2 % 1;
                 on.soft().card(Sprite.RING, i * 0.485, -7.5 * U, 0, 0.17 + 0.16 * beat, Math.PI / 2, 0,
                         Colors.fade(light, 0.5 * (1 - beat) * (1 - beat)));
@@ -1207,82 +729,50 @@ final class Headgear {
         };
     }
 
+    /** Rounded bars behind the glass of a cup, which grow up and down from the middle: light inside, hot at their ends. */
+    private static void equalizer(Brush shine, Place place, double t, int light, int hot) {
+        double[] p = new double[3];
+        for (int i = -5; i <= 5; i++) {
+            double z = i * 0.74;
+            double most = Math.sqrt(4.1 * 4.1 - z * z);
+            double level = 0.35 + (most - 0.35) * loud(t, i + 5);
+            for (int step = 0; step < 7; step++) {
+                // From step to step a little further out, with the ends rounded off.
+                double from = step / 7.0 * level;
+                double to = (step + 1) / 7.0 * level;
+                double a = 0.27;
+                double b = step == 6 ? 0.1 : 0.27;
+                for (int side = -1; side <= 1; side += 2) {
+                    for (int c = 0; c < 4; c++) {
+                        double out = c < 2 ? from : to;
+                        double wide = c < 2 ? a : b;
+                        p[0] = 13.27 * U;
+                        p[1] = (-7.5 + side * out) * U;
+                        p[2] = (z + (c == 1 || c == 2 ? wide : -wide)) * U;
+                        place.at(p);
+                        shine.point(Outfit.WHITE, p[0], p[1], p[2], 0.5, 0.5, Colors.mix(light, hot, out / 3.9));
+                    }
+                }
+            }
+        }
+    }
+
     /** How loud one column of the equaliser is, stepping like music would. */
     private static double loud(double time, int column) {
         double step = time * 7;
         int now = (int) Math.floor(step);
         double a = Noise.at(now * 13 + column, 501);
         double b = Noise.at((now + 1) * 13 + column, 501);
-        double shape = 1 - 0.09 * Math.abs(column - 4);
+        double shape = 1 - 0.06 * Math.abs(column - 5);
         double kick = Math.pow(1 - time * 2 % 1, 2);
         return shape * Math.clamp(0.7 * (a + (b - a) * (step - now)) + 0.35 * kick, 0, 1);
     }
 
-    /** Half of the mask from its middle outwards. w porcelain, r markings, g gold, k nose, o the eye, which lies deep. */
-    private static final String[] MASK = {
-        "......ww.",
-        ".....wrrw",
-        ".....wrrw",
-        "....wrrrw",
-        "gwwwwrrrw",
-        "gwwwwwrrw",
-        "rgwwwwwww",
-        "rrwwrrrww",
-        "rwwrrwwrr",
-        "wwwwoooow",
-        "wwwooorrw",
-        "wwwwrrwww",
-        "wwwwwwwww",
-        "wwwwwrrrr",
-        "wwwwwwww.",
-        "wwwwwrrr.",
-        "kkwwwww..",
-        "kwwrwww..",
-        "wrrwww...",
-        "wwwww....",
-        "www......"};
-
     private static Piece foxMask(Dye dye, Paper paper) {
-        int[] white = Pix.ramp(0xE9E3EA, 8);
-        int[] red = dye.main(0xC62A38, 7);
-        int[] gold = Pix.ramp(0xE0A233, 6);
-        Voxels mask = Voxels.of(-9, 0, -7, 9, 21, 4, (x, y, z) -> {
-            int column = (int) Math.floor(Math.abs(x));
-            char c = MASK[(int) y].charAt(Math.min(8, column));
-            if (c == '.') {
-                return 0;
-            }
-            // How far each spot stands out: a round face, a long snout, ears that lean back.
-            double snout = 4.4 * Math.exp(-Math.pow(x / 2.6, 2) - Math.pow((y - 17) / 3.6, 2));
-            double face = 1.6 - 0.042 * x * x - (y < 5 ? (5 - y) * 0.25 : 0) + (c == 'r' ? 0 : 0.01);
-            double front = Math.round(face + snout);
-            if (-z > front - (c == 'o' ? 1.4 : 0) || -z < front - 2.4) {
-                return 0;
-            }
-            double slope = face + snout - (1.6 - 0.042 * (Math.abs(x) + 1) * (Math.abs(x) + 1) + snout * 0.72);
-            double tone = 0.7 - 0.012 * (y - 8) - 0.1 * slope - (column >= 7 ? 0.1 : 0) + (y > 17 ? -0.08 : 0);
-            return switch (c) {
-                case 'r' -> Pix.tone(red, 0.56 + 0.012 * (10 - y));
-                case 'g' -> Pix.tone(gold, 0.75);
-                case 'k', 'o' -> 0xFF24161F;
-                default -> Voxels.grain(white, tone, x, y, z, 0.05);
-            };
-        });
-        Voxels cord = Voxels.of(-12, -20, -12, 12, -6, 12, (x, y, z) -> {
-            double r = round(x, z, 8);
-            double line = -14.6 + (z + 9) * 0.22;
-            return r < 9 || r > 10.1 || Math.abs(y - line) > 0.75 || x < -8.5 && z < 1 || x < -5 && z < -8.5 ? 0
-                    : Pix.tone(red, ((int) Math.floor(x + z + y + 60) % 3 == 0 ? 0.35 : 0.68));
-        });
-        Sheet tassel = paper.sheet(tassel(red, gold), 2);
-        Voxels bow = Voxels.of(-8, -5, -2, 8, 6, 1, (x, y, z) -> {
-            // Two loops and a round knot, tied from the same cord.
-            double a = Math.abs(x);
-            double loop = Math.hypot((a - 4) * 0.62, y + 0.2 * a - 0.6);
-            boolean knot = a < 1.6 && Math.abs(y) < 1.6;
-            return knot ? Pix.tone(gold, 0.72 - 0.16 * y) : loop > 1.4 && loop < 2.5 && Math.abs(z + 0.5) < 1
-                    ? Pix.tone(red, ((int) Math.floor(a + y + 40) % 3 == 0 ? 0.32 : 0.64) - 0.03 * y) : 0;
-        });
+        Sculpt mask = Sculpt.of("mask", dye, paper);
+        Sculpt cord = Sculpt.of("cord", dye, paper);
+        Sculpt bow = Sculpt.of("knot", dye, paper);
+        Sculpt tassel = Sculpt.of("tassel", dye, paper);
         return (pose, on) -> {
             cord.draw(on.solid(), p -> {
                 p[0] *= LOOSE;
@@ -1295,7 +785,8 @@ final class Headgear {
                 p[1] -= 10.5 * U;
                 place.at(p);
             });
-            double[] beside = {6.5 * U, -1.5 * U, 0.5 * U};
+            mask.gleam(on.shine(), (argb, x, y, z) -> Colors.fade(sun(0.2 + x + y * 0.7, pose.time, 5.2), 0.5));
+            double[] beside = {7.5 * U, 1.5 * U, 0.5 * U};
             place.at(beside);
             hang(on, tassel, pose, beside[0] - 0.02, beside[1], beside[2] + 0.02, 0.8, 0);
             // From behind you see where the cord is tied.
@@ -1308,35 +799,17 @@ final class Headgear {
     }
 
     /** A tassel that hangs from a point and swings. */
-    private static void hang(Piece.Layers on, Sheet tassel, Motion.Pose pose, double x0, double y0, double z0, double size,
+    private static void hang(Piece.Layers on, Sculpt tassel, Motion.Pose pose, double x0, double y0, double z0, double size,
             double late) {
-        tassel.draw(on.solid(), 0.03, Colors.WHITE, (x, y, depth, out) -> {
-            double t = y / tassel.art.h;
+        // Beside the head it stays outside, behind the head it stays behind.
+        boolean behind = z0 > 0.2;
+        tassel.draw(on.solid(), p -> {
+            double t = p[1] / (20 * U);
             double side = 0.05 * Math.sin(pose.time * 1.6 - t * 1.5 + late) + pose.swayX * 1.5;
             double back = 0.02 + 0.04 * Math.sin(pose.time * 1.3 - t * 1.5 + late) + Math.max(-0.02, pose.swayZ) * 1.4;
-            double w = (x - tassel.art.w / 2.0) * U * size;
-            // Beside the head it is seen from the side, behind the head from the back.
-            boolean behind = z0 > 0.2;
-            out[0] = x0 + (behind ? w + side * t * 0.6 : Math.min(0, side * t * 0.4) - depth);
-            out[1] = y0 + y * U * size * Math.cos(Math.min(1.1, Math.abs(back) * t)) + pose.swayY * 0.45 * t;
-            out[2] = z0 + back * t * 0.8 + (behind ? depth : w);
+            p[0] = x0 + p[0] * size + (behind ? side * t * 0.6 : Math.min(0, side * t * 0.4));
+            p[1] = y0 + p[1] * size * Math.cos(Math.min(1.1, Math.abs(back) * t)) + pose.swayY * 0.45 * t;
+            p[2] = z0 + p[2] * size + back * t * 0.8;
         });
-    }
-
-    private static Pix tassel(int[] red, int[] gold) {
-        Pix p = new Pix(7, 20);
-        for (int y = 0; y < 9; y++) {
-            p.set(3, y, Pix.tone(red, y % 2 == 0 ? 0.75 : 0.45));
-        }
-        p.stamp(1, 8, "abc", new int[] {gold[5], gold[3], gold[1]}, ".aab.", "abbbc", ".bcc.");
-        for (int y = 11; y < 20; y++) {
-            for (int x = 0; x < 7; x++) {
-                if (x > 0 && x < 6 || y > 13 && (x + y) % 5 != 0) {
-                    p.set(x, y, Pix.tone(red, 0.62 - (x % 2 == 0 ? 0.26 : 0) - (y < 13 ? 0.12 : 0) + (x == 1 ? 0.14 : 0)
-                            - 0.02 * (y - 11)));
-                }
-            }
-        }
-        return p;
     }
 }

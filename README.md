@@ -12,12 +12,13 @@ For Minecraft 26.3 with Fabric. Press **Right Shift** in the game to open the me
 | --- | --- |
 | ![Butterfly knife](pictures/01-butterfly-knife.jpg) | ![Lyrics on the floor](pictures/02-lyrics-on-the-floor.jpg) |
 | ![Dragon wings](pictures/03-cinder-dragon-wings.jpg) | ![The menu](pictures/05-menu-themes.jpg) |
+| ![Drop-down menu](pictures/13-menu-drop-down.jpg) | ![Window menu](pictures/14-menu-window.jpg) |
 | ![Butterfly wings](pictures/07-blossom-butterfly-wings.jpg) | ![A kill effect](pictures/09-kill-effect-frost.jpg) |
 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.3.
-2. Download `halation-0.5.4.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Download `halation-0.6.0.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    `vista-client-0.1.0.jar` if you had it; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4.
@@ -27,6 +28,7 @@ For Minecraft 26.3 with Fabric. Press **Right Shift** in the game to open the me
 | Key | What it does |
 | --- | --- |
 | Right Shift | Open the menu |
+| Z (hold) | Quick wheel: move to a favourite and let go |
 | V | Inspect your weapon (hold to keep looking) |
 | Left Alt (hold) | Free look |
 | B | Fullbright on or off |
@@ -38,6 +40,9 @@ Change them under Options, Controls.
 
 ## Features
 
+- **Menus:** four to choose from under Themes, Menu: the showcase with your player on a stage, drop-down panels you can drag
+  around, a window with cards, and a side drawer that leaves the world in view. The last three have a search. The quick wheel
+  works next to all of them, with the favourites you pick.
 - **Looks:** five for the client itself: Halation, Emberfox, Moonmoth, Glowtide and Duskwing.
 - **Presets:** nine for the whole client (Halation, Cozy, Inferno, Frost, Show-off, Clean PvP, Max FPS, Cinematic and Plain),
   five slots for your own, and an undo, under Themes, Presets. Slots are files in `config/vista-presets`, which you can copy.
@@ -47,7 +52,7 @@ Change them under Options, Controls.
   daggers, each with its own way of being drawn, inspected and used. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
-- **Cosmetics:** 12 for the head, 7 pairs of wings and katanas, 34 capes, tails, suits, companions and auras. They move with you. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape.
+- **Cosmetics:** 12 for the head, 7 pairs of wings and katanas, 34 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape.
 - **Effects:** 18 for hits, 33 for kills, and jump marks, trails and things in the air.
 - **PvP styles:** sword, crystal, mace, cart, axe and shield, spear, pot, and UHC and bow. One click sets the view, the
   particles and the HUD for that fight, such as smash damage while you fall with a mace, seconds above a lit TNT cart, or

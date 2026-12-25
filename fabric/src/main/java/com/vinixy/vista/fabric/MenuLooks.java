@@ -3,7 +3,6 @@ package com.vinixy.vista.fabric;
 import com.vinixy.vista.core.Brand;
 import com.vinixy.vista.core.Colors;
 import java.util.List;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
 /** One tile for each of the client's own names, side by side. */
@@ -19,8 +18,17 @@ final class MenuLooks extends Setting {
         super("Look");
     }
 
+    /** All in one row, unless they would get too narrow for that. */
+    private static int columns(int width) {
+        return width < 146 ? 3 : ALL.length;
+    }
+
     private static double step(int width) {
-        return (width - PAD * 2 + GAP) / (double) ALL.length;
+        return (width - PAD * 2 + GAP) / (double) columns(width);
+    }
+
+    private static int tall(int width) {
+        return room(width) + FOOT + 8;
     }
 
     /** Wide tiles would only make the row high, so they stop growing at some point. */
@@ -30,7 +38,7 @@ final class MenuLooks extends Setting {
 
     @Override
     int height(int width) {
-        return room(width) + FOOT + 12;
+        return (ALL.length + columns(width) - 1) / columns(width) * tall(width) + 4;
     }
 
     @Override
@@ -39,9 +47,10 @@ final class MenuLooks extends Setting {
         for (int i = 0; i < ALL.length; i++) {
             over[i] = ease(over[i], i == mouse ? 1 : 0, seconds);
             chosen[i] = ease(chosen[i], ALL[i] == VistaClient.settings().brand ? 1 : 0, seconds * 1.2);
-            int left = x + PAD + (int) Math.round(i * step(width));
-            int right = x + PAD + (int) Math.round((i + 1) * step(width)) - GAP;
-            tile(canvas, i, left, y + 4 - (int) Math.round(over[i] * 1.4), right - left, room(width) + FOOT + 2);
+            int column = i % columns(width);
+            int left = x + PAD + (int) Math.round(column * step(width));
+            int right = x + PAD + (int) Math.round((column + 1) * step(width)) - GAP;
+            tile(canvas, i, left, y + 4 + i / columns(width) * tall(width) - (int) Math.round(over[i] * 1.4), right - left, room(width) + FOOT + 2);
         }
     }
 
@@ -51,7 +60,7 @@ final class MenuLooks extends Setting {
         int rim = Colors.mix(Colors.mix(0x26FFFFFF, 0x70FFFFFF, over[i]), b.accent, chosen[i]);
         canvas.panel(x - 1, y - 1, w + 2, h + 2, 7, rim);
         canvas.panel(x, y, w, h, 6, b.surface);
-        int scale = Minecraft.getInstance().getWindow().getGuiScale();
+        int scale = canvas.pixels;
         Identifier back = Pictures.get(List.of("look", b, w, h, scale), w * scale, h * scale, true,
                 () -> MenuArt.look(b, w * scale, h * scale, 6 * scale));
         if (back != null) {
@@ -68,8 +77,9 @@ final class MenuLooks extends Setting {
     }
 
     private static int at(double x, double y, int width) {
-        int index = (int) Math.floor((x - PAD) / step(width));
-        return x < PAD || y < 3 || y >= room(width) + FOOT + 7 || index >= ALL.length ? -1 : index;
+        int column = (int) Math.floor((x - PAD) / step(width));
+        int index = (int) Math.floor((y - 3) / tall(width)) * columns(width) + column;
+        return x < PAD || y < 3 || column >= columns(width) || index >= ALL.length ? -1 : index;
     }
 
     @Override

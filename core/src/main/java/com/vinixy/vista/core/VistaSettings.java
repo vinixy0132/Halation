@@ -44,9 +44,25 @@ public final class VistaSettings {
             .filter(HudElements.Verse.class::isInstance).findFirst().orElseThrow();
     public boolean hudVisible = true;
     public double zoomStrength = 4;
+    /** Which menu the settings open in. */
+    public MenuStyle menu = MenuStyle.STAGE;
+    /** Whether the quick wheel opens at all, and what lies on it. */
+    public boolean wheel = true;
+    private Set<Quick> quick = Quick.usual();
+    /** Where the drop-down panels have been dragged to and which are folded, as the menu wrote it down. */
+    public String panels = "";
     /** The preset chosen last, or null, and what everything it decides looked like right after that. */
     private Preset preset;
     private int presetSum;
+
+    /** What lies on the quick wheel, clockwise from the top. */
+    public List<Quick> quick() {
+        return List.copyOf(quick);
+    }
+
+    public void quick(Quick what, boolean there) {
+        Quick.put(quick, what, there);
+    }
 
     /** Whether time, signal and a battery stand beside the compass. */
     public boolean phoneBar() {
@@ -274,6 +290,13 @@ public final class VistaSettings {
             }
         }));
         whole(all, "client.presetSum", Integer.MIN_VALUE, Integer.MAX_VALUE, () -> presetSum, i -> presetSum = i);
+        choice(all, "menu.style", MenuStyle.class, () -> menu, e -> menu = e);
+        flag(all, "menu.wheel", () -> wheel, b -> wheel = b);
+        all.add(new Entry("menu.quick", () -> Quick.write(quick), text -> {
+            Set<Quick> read = Quick.read(text);
+            quick = read == null ? quick : read;
+        }));
+        all.add(new Entry("menu.panels", () -> panels, text -> panels = text));
         flag(all, "hud.compass.phone", () -> compass.phone, b -> compass.phone = b);
         flag(all, "hud.visible", () -> hudVisible, b -> hudVisible = b);
         for (LyricStage.Place place : LyricStage.Place.values()) {
@@ -430,7 +453,7 @@ public final class VistaSettings {
         Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** Takes over a saved setup. Kills are counted, not set up, so they stay. Returns whether there was one. */
+    /** Takes over a saved setup. Kills are counted, not set up, so they stay, and so does the menu. Returns whether there was one. */
     public boolean restore(Path file) throws IOException {
         Properties p = new Properties();
         if (!Files.exists(file)) {
@@ -446,7 +469,7 @@ public final class VistaSettings {
         }
         for (Entry e : entries()) {
             String text = p.getProperty(e.key);
-            if (text != null && !e.key.startsWith("weapons.kills.")) {
+            if (text != null && !e.key.startsWith("weapons.kills.") && !e.key.startsWith("menu.")) {
                 e.read.accept(text.strip());
             }
         }

@@ -28,14 +28,21 @@ public final class GuiCanvas implements Canvas {
     final GuiGraphicsExtractor graphics;
     private final Font font = Minecraft.getInstance().font;
     private final List<ItemStack> gear;
+    /** How many real pixels one unit has. It differs from the game's scale in menus that are drawn at a size of their own. */
+    final int pixels;
 
     public GuiCanvas(GuiGraphicsExtractor graphics) {
         this(graphics, List.of());
     }
 
     GuiCanvas(GuiGraphicsExtractor graphics, List<ItemStack> gear) {
+        this(graphics, gear, Minecraft.getInstance().getWindow().getGuiScale());
+    }
+
+    GuiCanvas(GuiGraphicsExtractor graphics, List<ItemStack> gear, int pixels) {
         this.graphics = graphics;
         this.gear = gear;
+        this.pixels = pixels;
     }
 
     @Override
@@ -78,19 +85,45 @@ public final class GuiCanvas implements Canvas {
         fill(x + r, y + height - r, width - r * 2, r, argb);
     }
 
+    /** A rounded bar that goes from one colour on the left to another on the right. foot says whether it is round below too. */
+    void bar(int x, int y, int width, int height, int r, int left, int right, boolean foot) {
+        for (int i = 0; i < (foot ? 4 : 2); i++) {
+            corner(Sprite.DISC, i, x, y, width, height, r, i % 2 == 0 ? left : right);
+        }
+        int low = foot ? height - r * 2 : height - r;
+        fill(x, y + r, r, low, left);
+        fill(x + width - r, y + r, r, low, right);
+        fade(x + r, y, width - r * 2, height, left, right);
+    }
+
+    /** A rounded panel that goes from one colour at the top to another at the bottom. */
+    void sheet(int x, int y, int width, int height, int r, int top, int bottom) {
+        for (int i = 0; i < 4; i++) {
+            corner(Sprite.DISC, i, x, y, width, height, r, i < 2 ? top : bottom);
+        }
+        fill(x + r, y, width - r * 2, r, top);
+        fill(x + r, y + height - r, width - r * 2, r, bottom);
+        fall(x, y + r, width, height - r * 2, top, bottom);
+    }
+
     /** Rounds something already drawn, by painting its corners in the colour around it. */
     public void roundOff(int x, int y, int width, int height, int radius, int around) {
         corners(Sprite.NOTCH, x, y, width, height, radius, around);
     }
 
     private void corners(Sprite s, int x, int y, int width, int height, int r, int argb) {
-        int half = s.width / 2;
         for (int i = 0; i < 4; i++) {
-            int right = i % 2;
-            int bottom = i / 2;
-            graphics.blit(RenderPipelines.GUI_TEXTURED, VistaTexture.ID, x + right * (width - r), y + bottom * (height - r),
-                    s.x + right * half, s.y + bottom * half, r, r, half, half, Atlas.SIZE, Atlas.SIZE, argb);
+            corner(s, i, x, y, width, height, r, argb);
         }
+    }
+
+    /** 0 and 1 are the upper corners, 2 and 3 the lower ones. */
+    private void corner(Sprite s, int i, int x, int y, int width, int height, int r, int argb) {
+        int half = s.width / 2;
+        int right = i % 2;
+        int bottom = i / 2;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, VistaTexture.ID, x + right * (width - r), y + bottom * (height - r),
+                s.x + right * half, s.y + bottom * half, r, r, half, half, Atlas.SIZE, Atlas.SIZE, argb);
     }
 
     public void sprite(Sprite s, int x, int y, int width, int height, int argb) {
@@ -104,8 +137,8 @@ public final class GuiCanvas implements Canvas {
     }
 
     void icon(MenuIcon icon, int x, int y, int size, int argb) {
-        int pixels = size * Minecraft.getInstance().getWindow().getGuiScale();
-        Identifier id = Pictures.get(List.of(icon, pixels), pixels, pixels, true, () -> icon.paint(pixels));
+        int wide = size * pixels;
+        Identifier id = Pictures.get(List.of(icon, wide), wide, wide, true, () -> icon.paint(wide));
         if (id != null) {
             picture(id, x, y, size, size, argb);
         }
@@ -113,12 +146,11 @@ public final class GuiCanvas implements Canvas {
 
     /** A mascot around a point, as large as fits into room while all its pixels stay equally large. */
     void mascot(Brand brand, int x, int y, int room, int argb) {
-        int scale = Minecraft.getInstance().getWindow().getGuiScale();
-        int pixels = Math.max(1, room * scale / Brand.MASCOT) * Brand.MASCOT;
-        while (pixels % scale != 0) {
-            pixels -= Brand.MASCOT;
+        int wide = Math.max(1, room * pixels / Brand.MASCOT) * Brand.MASCOT;
+        while (wide % pixels != 0) {
+            wide -= Brand.MASCOT;
         }
-        int size = Math.max(Brand.MASCOT / 2, pixels / scale);
+        int size = Math.max(Brand.MASCOT / 2, wide / pixels);
         Identifier id = Pictures.get(List.of("mascot", brand), Brand.MASCOT, Brand.MASCOT, false, brand::mascot);
         if (id != null) {
             picture(id, x - size / 2, y - size / 2, size, size, argb);
@@ -135,7 +167,7 @@ public final class GuiCanvas implements Canvas {
 
     @Override
     public void textFitted(String text, int x, int y, int width, int height, double size, int argb, boolean bold) {
-        if (Minecraft.getInstance().getWindow().getGuiScale() == 1) {
+        if (pixels == 1) {
             // Smaller letters would lose whole lines here, so what does not fit is left out.
             textCentered(textWidth(text, bold) <= width ? text : text.split(" ")[0], x, y, width, height, argb, bold);
             return;
@@ -143,6 +175,20 @@ public final class GuiCanvas implements Canvas {
         double wide = textWidth(text, bold);
         double fit = Math.min(size, width / wide);
         scaled(text, x + (width - wide * fit) / 2, y + (height + capHeight() * fit) / 2, fit, argb, bold);
+    }
+
+    /** Text on the middle of a row that gets a little smaller when there is little room, and is cut after that. */
+    void line(String text, double x, int y, int height, int room, int argb, boolean bold) {
+        double size = Math.min(1, (double) room / Math.max(1, textWidth(text, bold)));
+        String shown = text;
+        if (size < 0.8) {
+            size = 0.8;
+            while (textWidth(shown + "…", bold) * size > room && shown.length() > 1) {
+                shown = shown.substring(0, shown.length() - 1);
+            }
+            shown = shown.strip() + "…";
+        }
+        scaled(shown, x, y + (height + capHeight() * size) / 2, size, argb, bold);
     }
 
     /** Text at another size, standing on the line y. */

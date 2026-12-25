@@ -98,6 +98,12 @@ final class MenuWeapons extends MenuPreview {
         return last.picture;
     }
 
+    /** The skin of the weapon whose skins are on show. */
+    static String skin() {
+        Weapons w = VistaClient.settings().weapons;
+        return w.finish(kind) == Finish.NONE ? "None" : w.finish(kind).title;
+    }
+
     /** The name of the weapon on show. */
     static String title() {
         Weapons w = VistaClient.settings().weapons;

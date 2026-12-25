@@ -126,12 +126,133 @@ enum MenuIcon {
             double arcs = min(r - 0.42, Math.abs(r - 0.81) - 0.16, Math.abs(r - 1.33) - 0.16);
             return Math.max(arcs, (Math.abs(x) - (0.8 - y)) * 0.707);
         }
-    };
+    },
+    SEARCH((x, y) -> Math.min(ring(x, y, -0.16, -0.16, 0.56), line(x, y, 0.26, 0.26, 0.76, 0.76))),
+    DOWN((x, y) -> path(x, y, -0.56, -0.28, 0, 0.28, 0.56, -0.28)),
+    BACK((x, y) -> path(x, y, 0.28, -0.6, -0.32, 0, 0.28, 0.6)),
+    CLOSE((x, y) -> Math.min(line(x, y, -0.6, -0.6, 0.6, 0.6), line(x, y, -0.6, 0.6, 0.6, -0.6))),
+    SLIDERS((x, y) -> min(line(x, y, -0.84, -0.42, 0.02, -0.42), ring(x, y, 0.32, -0.42, 0.24), line(x, y, 0.62, -0.42, 0.84, -0.42),
+            line(x, y, -0.84, 0.42, -0.62, 0.42), ring(x, y, -0.32, 0.42, 0.24), line(x, y, -0.02, 0.42, 0.84, 0.42))),
+    MENU((x, y) -> min(frame(x, y, 0, 0, 0.88, 0.76, 0.22), line(x, y, -0.3, -0.7, -0.3, 0.7), line(x, y, 0.06, -0.24, 0.5, -0.24),
+            line(x, y, 0.06, 0.2, 0.5, 0.2))),
+    WHEEL((x, y) -> {
+        double angle = Math.atan2(y, x);
+        double turned = (angle + Math.PI / 6 + Math.TAU) % (Math.PI / 3) - Math.PI / 6;
+        double r = Math.hypot(x, y);
+        return min(ring(x, y, 0, 0, 0.8), ring(x, y, 0, 0, 0.28), line(r * Math.cos(turned), r * Math.sin(turned), 0.32, 0, 0.76, 0));
+    }),
+    PRESETS((x, y) -> frame(Math.abs(x), Math.abs(y), 0.46, 0.46, 0.34, 0.34, 0.12)),
+    SUN((x, y) -> {
+        double turned = (Math.atan2(y, x) + Math.PI / 8 + Math.TAU) % (Math.PI / 4) - Math.PI / 8;
+        double r = Math.hypot(x, y);
+        return Math.min(ring(x, y, 0, 0, 0.36), line(r * Math.cos(turned), r * Math.sin(turned), 0.66, 0, 0.84, 0));
+    }),
+    CUBE((x, y) -> Math.min(outline(x, y, 0, -0.88, 0.76, -0.46, 0.76, 0.42, 0, 0.88, -0.76, 0.42, -0.76, -0.46),
+            min(path(x, y, -0.76, -0.46, 0, -0.04, 0.76, -0.46), line(x, y, 0, -0.04, 0, 0.88)))),
+    CROWN((x, y) -> Math.min(outline(x, y, -0.84, -0.5, -0.42, -0.02, 0, -0.74, 0.42, -0.02, 0.84, -0.5, 0.66, 0.62, -0.66, 0.62),
+            line(x, y, -0.4, 0.3, 0.4, 0.3))),
+    WINGS((x, y) -> min(outline(Math.abs(x), y, 0.12, -0.24, 0.5, -0.74, 0.92, -0.62, 0.84, 0.08, 0.58, 0.24, 0.46, 0.62, 0.14, 0.34),
+            line(Math.abs(x), y, 0.44, -0.2, 0.56, -0.2))),
+    CAPE((x, y) -> min(outline(x, y, -0.42, -0.78, 0.42, -0.78, 0.76, 0.72, 0.36, 0.56, 0, 0.8, -0.36, 0.56, -0.76, 0.72),
+            line(x, y, -0.12, -0.3, -0.2, 0.3), line(x, y, 0.12, -0.3, 0.2, 0.3))),
+    TAIL((x, y) -> path(x, y, -0.8, 0.7, -0.2, 0.76, 0.34, 0.56, 0.6, 0.14, 0.5, -0.3, 0.14, -0.5, -0.2, -0.36, -0.24, -0.02, 0.02, 0.1)),
+    GHOST((x, y) -> min(outline(x, y, -0.64, 0.8, -0.64, -0.22, -0.44, -0.68, 0, -0.88, 0.44, -0.68, 0.64, -0.22, 0.64, 0.8, 0.32, 0.54,
+            0, 0.8, -0.32, 0.54), disc(x, y, -0.24, -0.18, 0.12), disc(x, y, 0.24, -0.18, 0.12))),
+    AURA((x, y) -> min((Math.abs(Math.hypot(x, (y - 0.5) * 2.4) - 0.84) - 0.12) * 0.7, spark(x, y, 0, -0.3, 0.6),
+            spark(x, y, 0.62, -0.56, 0.26), spark(x, y, -0.62, -0.3, 0.26))),
+    COLOUR((x, y) -> min(ring(x, y, 0, 0, 0.82), disc(x, y, -0.36, -0.24, 0.16), disc(x, y, 0.16, -0.42, 0.16),
+            disc(x, y, 0.44, 0.06, 0.16))),
+    HIT((x, y) -> min(spark(x, y, 0, 0, 0.62), line(Math.abs(x), Math.abs(y), 0.5, 0.5, 0.74, 0.74))),
+    KILL((x, y) -> min(Math.max(ring(x, y, 0, -0.16, 0.66), y - 0.36), path(x, y, -0.36, 0.38, -0.36, 0.78, 0.36, 0.78, 0.36, 0.38),
+            disc(x, y, -0.26, -0.1, 0.16), disc(x, y, 0.26, -0.1, 0.16), line(x, y, 0, 0.56, 0, 0.74))),
+    JUMP((x, y) -> Math.min(path(x, y, -0.6, -0.06, 0, -0.62, 0.6, -0.06), path(x, y, -0.6, 0.62, 0, 0.06, 0.6, 0.62))),
+    TRAIL((x, y) -> min(line(x, y, -0.8, -0.5, 0.3, -0.5), line(x, y, -0.4, 0, 0.8, 0), line(x, y, -0.8, 0.5, 0.1, 0.5))),
+    SNOW((x, y) -> {
+        double turned = (Math.atan2(y, x) + Math.PI / 6 + Math.TAU) % (Math.PI / 3) - Math.PI / 6;
+        double r = Math.hypot(x, y);
+        double a = r * Math.cos(turned);
+        double b = Math.abs(r * Math.sin(turned));
+        return Math.min(line(a, b, 0, 0, 0.84, 0), line(a, b, 0.42, 0, 0.66, 0.24));
+    }),
+    SOUND((x, y) -> min(outline(x, y, -0.8, -0.26, -0.46, -0.26, -0.06, -0.64, -0.06, 0.64, -0.46, 0.26, -0.8, 0.26),
+            Math.max(ring(x, y, -0.06, 0, 0.44), 0.16 - x), Math.max(ring(x, y, -0.06, 0, 0.82), 0.36 - x))),
+    FIRE((x, y) -> Math.min(outline(x, y, 0.06, -0.9, 0.36, -0.46, 0.64, 0.06, 0.62, 0.48, 0.32, 0.82, -0.32, 0.82, -0.62, 0.48,
+            -0.6, 0.06, -0.34, -0.26, -0.14, -0.06), line(x, y, -0.02, 0.36, 0.02, 0.5))),
+    SHIELD((x, y) -> outline(x, y, -0.7, -0.6, 0, -0.86, 0.7, -0.6, 0.64, 0.22, 0.36, 0.62, 0, 0.88, -0.36, 0.62, -0.64, 0.22)),
+    TOTEM((x, y) -> min(outline(x, y, -0.32, -0.86, 0.32, -0.86, 0.32, -0.34, 0.8, -0.34, 0.8, 0.06, 0.32, 0.06, 0.32, 0.86, -0.32, 0.86,
+            -0.32, 0.06, -0.8, 0.06, -0.8, -0.34, -0.32, -0.34), line(x, y, -0.02, 0.3, 0.02, 0.3))),
+    HEART((x, y) -> outline(x, y, 0, 0.78, -0.76, 0.06, -0.84, -0.32, -0.6, -0.66, -0.24, -0.66, 0, -0.38, 0.24, -0.66, 0.6, -0.66,
+            0.84, -0.32, 0.76, 0.06)),
+    CRYSTAL((x, y) -> min(outline(x, y, 0, -0.9, 0.62, -0.14, 0, 0.9, -0.62, -0.14), path(x, y, -0.62, -0.14, 0, 0.12, 0.62, -0.14))),
+    BOOM((x, y) -> {
+        double turned = Math.abs((Math.atan2(y, x) + Math.PI / 8 + Math.TAU) % (Math.PI / 4) - Math.PI / 8);
+        double r = Math.hypot(x, y);
+        return line(r * Math.cos(turned), r * Math.sin(turned), 0.88, 0, 0.52 * Math.cos(Math.PI / 8), 0.52 * Math.sin(Math.PI / 8));
+    }),
+    SHAKE((x, y) -> min(path(x, y, -0.86, 0.1, -0.5, -0.4, -0.2, 0.5, 0.16, -0.5, 0.46, 0.4, 0.8, -0.1))),
+    DROP((x, y) -> outline(x, y, 0, -0.88, 0.32, -0.36, 0.56, 0.1, 0.54, 0.46, 0.3, 0.76, 0, 0.86, -0.3, 0.76, -0.54, 0.46, -0.56, 0.1,
+            -0.32, -0.36)),
+    HAND((x, y) -> min(line(x, y, -0.42, -0.44, -0.42, 0.2), line(x, y, -0.13, -0.78, -0.13, 0.06), line(x, y, 0.16, -0.74, 0.16, 0.06),
+            line(x, y, 0.45, -0.46, 0.45, 0.3), path(x, y, -0.8, 0.02, -0.42, 0.46, -0.2, 0.8, 0.22, 0.8, 0.45, 0.3))),
+    RUN((x, y) -> min(disc(x, y, 0.3, -0.7, 0.2), path(x, y, -0.4, -0.34, 0.1, -0.36, 0.36, -0.06, 0.7, -0.16),
+            path(x, y, 0.06, -0.3, -0.06, 0.16, 0.3, 0.4, 0.16, 0.86), path(x, y, -0.08, 0.2, -0.34, 0.5, -0.74, 0.5))),
+    CLOCK((x, y) -> Math.min(ring(x, y, 0, 0, 0.8), path(x, y, 0, -0.42, 0, 0.04, 0.32, 0.22))),
+    WARN((x, y) -> min(outline(x, y, 0, -0.78, 0.86, 0.7, -0.86, 0.7), line(x, y, 0, -0.24, 0, 0.16), disc(x, y, 0, 0.44, 0.11))),
+    KEYS((x, y) -> min(frame(x, y, 0, -0.42, 0.28, 0.28, 0.1), frame(Math.abs(x), y, 0.62, 0.34, 0.25, 0.28, 0.1),
+            frame(x, y, 0, 0.34, 0.26, 0.28, 0.1))),
+    COMPASS((x, y) -> Math.min(ring(x, y, 0, 0, 0.82), polygon(x, y, new double[] {0.4, -0.42, 0.14, 0.14, -0.4, 0.42, -0.14, -0.14}))),
+    MUSIC((x, y) -> min(disc(x, y, -0.48, 0.58, 0.26), disc(x, y, 0.46, 0.42, 0.26), path(x, y, -0.3, 0.56, -0.3, -0.58, 0.64, -0.78, 0.64, 0.4))),
+    WORDS((x, y) -> min(line(x, y, -0.8, -0.5, 0.8, -0.5), line(x, y, -0.8, 0, 0.3, 0), line(x, y, -0.8, 0.5, 0.56, 0.5))),
+    POTION((x, y) -> min(ring(x, y, 0, 0.28, 0.54), Math.max(line(Math.abs(x), y, 0.2, -0.3, 0.2, -0.7), y - 0),
+            line(x, y, -0.3, -0.78, 0.3, -0.78), line(x, y, -0.28, 0.34, 0.28, 0.34))),
+    BOW((x, y) -> min(path(x, y, -0.4, -0.86, 0.3, -0.56, 0.5, 0, 0.3, 0.56, -0.4, 0.86), line(x, y, -0.4, -0.86, -0.4, 0.86),
+            line(x, y, -0.8, 0, 0.8, 0))),
+    MACE((x, y) -> min(frame(x, y, 0.34, -0.34, 0.42, 0.42, 0.16), line(x, y, -0.02, 0.02, -0.8, 0.8))),
+    LIST((x, y) -> min(frame(x, y, 0, 0, 0.66, 0.86, 0.18), line(x, y, -0.28, -0.4, 0.28, -0.4), line(x, y, -0.28, 0, 0.28, 0),
+            line(x, y, -0.28, 0.4, 0.1, 0.4))),
+    BAR((x, y) -> min(frame(x, y, 0, 0, 0.88, 0.34, 0.2), line(x, y, -0.54, 0, 0.16, 0))),
+    NAME((x, y) -> min(disc(x, y, 0, 0.12, 0.26), Math.max(ring(x, y, 0, 0.98, 0.54), y - 0.8), frame(x, y, 0, -0.62, 0.62, 0.2, 0.12))),
+    PUMPKIN((x, y) -> min(ring(x, y * 1.2, 0, 0.16, 0.74), line(x, y, 0, -0.54, 0.14, -0.82),
+            polygon(Math.abs(x), y, new double[] {0.14, 0.04, 0.28, -0.2, 0.42, 0.04}), path(x, y, -0.36, 0.3, 0, 0.44, 0.36, 0.3))),
+    PACK((x, y) -> min(outline(x, y, -0.76, -0.5, -0.12, -0.5, 0.08, -0.28, 0.76, -0.28, 0.76, 0.64, -0.76, 0.64), line(x, y, -0.4, 0.2, 0.4, 0.2)));
 
     private static final double LINE = 0.095;
 
+    private interface Shape {
+        double at(double x, double y);
+    }
+
+    private final Shape drawing;
+
+    MenuIcon() {
+        this(null);
+    }
+
+    MenuIcon(Shape drawing) {
+        this.drawing = drawing;
+    }
+
     /** Signed distance to the drawing, negative inside. Both axes go from -1 to 1. */
-    abstract double shape(double x, double y);
+    double shape(double x, double y) {
+        return drawing.at(x, y);
+    }
+
+    private static double ring(double x, double y, double cx, double cy, double r) {
+        return Math.abs(disc(x, y, cx, cy, r)) - LINE;
+    }
+
+    private static double outline(double x, double y, double... corners) {
+        return Math.abs(polygon(x, y, corners)) - LINE;
+    }
+
+    /** Lines from point to point. */
+    private static double path(double x, double y, double... points) {
+        double least = 9;
+        for (int i = 2; i < points.length; i += 2) {
+            least = Math.min(least, line(x, y, points[i - 2], points[i - 1], points[i], points[i + 1]));
+        }
+        return least;
+    }
 
     /** White pixels with soft edges. */
     int[] paint(int size) {

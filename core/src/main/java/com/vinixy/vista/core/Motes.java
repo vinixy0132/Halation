@@ -56,32 +56,35 @@ public final class Motes {
                 }
                 case FIREFLIES -> {
                     brush.billboard(Sprite.GLOW, x, y, z, 0.24, 0, Colors.fade(color, 0.6 * fade * blink));
-                    brush.billboard(brush.plain, x, y, z, 0.02 * Math.sqrt(fade * blink), 0, hot);
+                    brush.billboard(Sprite.GLOW, x, y, z, 0.05 * Math.sqrt(fade * blink), 0, Colors.fade(Colors.WHITE, fade));
                 }
                 case EMBERS -> {
                     double flicker = 0.7 + 0.3 * Math.sin(t * 9 + phase * 5);
                     brush.billboard(Sprite.GLOW, x, y, z, 0.13 + 0.05 * r3, 0, Colors.fade(color, fade * 0.6 * flicker));
-                    // A square crumb with a smaller, hotter one inside.
+                    // A crumb with a hotter heart that leaves a short streak.
                     double size = (0.018 + 0.02 * r2) * near;
-                    brush.billboard(brush.plain, x, y, z, size, 0, Colors.fade(color, flicker));
-                    brush.billboard(brush.plain, x, y, z, size * 0.5, 0, Colors.fade(hot, flicker));
+                    brush.streak(Sprite.GLOW, x, y - size, z, size * 1.6, size * 3.2, Colors.fade(color, fade * flicker));
+                    brush.billboard(Sprite.GLOW, x, y, z, size * 1.5, 0, Colors.fade(Colors.mix(hot, Colors.WHITE, 0.5), fade * flicker));
                 }
                 case STARDUST -> {
                     double shine = fade * (0.25 + 0.75 * blink);
                     brush.billboard(Sprite.SPARK, x, y, z, 0.12 + 0.12 * r2, 0, Colors.fade(hot, shine * 0.7));
-                    brush.billboard(brush.plain, x, y, z, (0.014 + 0.01 * r2) * Math.sqrt(shine), 0, Colors.WHITE);
+                    brush.billboard(Sprite.GLOW, x, y, z, (0.03 + 0.02 * r2) * Math.sqrt(shine), 0, Colors.WHITE);
                 }
-                case PETALS -> SMALL_PETAL.draw(brush, x, y, z, (0.04 + 0.02 * r2) * near, t * (0.5 + r2) + phase,
-                        t * (0.9 + r3) + phase * 3, phase, i % 3 == 0 ? pale : petal);
-                case LEAVES -> LEAF.draw(brush, x, y, z, (0.034 + 0.018 * r2) * near, t * (0.6 + r2) + phase,
-                        t * (0.8 + r3) + phase * 3, phase, leaves[i % leaves.length]);
+                case PETALS -> leaf(brush, Sprite.PETAL, x, y, z, (0.075 + 0.035 * r2) * near, t * (0.5 + r2) + phase,
+                        t * (0.9 + r3) + phase * 3, phase, 0.8 + 0.3 * Math.sin(t + phase), i % 3 == 0 ? pale[3] : petal[3],
+                        i % 3 == 0 ? pale[4] : petal[4]);
+                case LEAVES -> {
+                    int[] leaf = leaves[i % leaves.length];
+                    leaf(brush, Sprite.LEAF, x, y, z, (0.09 + 0.04 * r2) * near, t * (0.6 + r2) + phase, t * (0.8 + r3) + phase * 3,
+                            phase, 0.5 + 0.4 * Math.sin(t * 1.3 + phase), leaf[2], leaf[3]);
+                }
                 case SNOW -> {
-                    if (i % 4 == 0) {
-                        FLAKE.draw(brush, x, y, z, (0.018 + 0.011 * r2) * near, phase + t * (r3 - 0.5),
-                                0.3 * Math.sin(t + phase), t * (r3 - 0.5) * 2 + phase, ICE);
+                    if (i % 3 == 0) {
+                        brush.card(Sprite.SNOW, x, y, z, (0.075 + 0.045 * r2) * near, phase + t * (r3 - 0.5),
+                                0.5 * Math.sin(t + phase), 0xFFF2FAFF);
                     } else {
-                        brush.billboard(brush.plain, x, y, z, (0.018 + 0.026 * r2) * near, 0,
-                                i % 3 == 0 ? FROST[2] : FROST[4]);
+                        brush.billboard(Sprite.DISC, x, y, z, (0.018 + 0.024 * r2) * near, 0, i % 3 == 1 ? FROST[2] : FROST[3]);
                     }
                 }
             }
@@ -105,51 +108,58 @@ public final class Motes {
             case NONE -> {
             }
             case ORBIT -> {
+                double[][] way = new double[34][4];
                 for (int comet = 0; comet < 3; comet++) {
-                    for (int tail = 29; tail >= 0; tail--) {
-                        double at = t * 2.4 - tail * 0.045 + comet * Math.TAU / 3;
-                        double height = 1 + 0.6 * Math.sin(at * 0.7 + comet * 2);
-                        double left = 1 - tail / 30.0;
-                        double cx = x + Math.cos(at) * 0.78;
-                        double cz = z + Math.sin(at) * 0.78;
-                        brush.billboard(Sprite.GLOW, cx, y + height, cz, 0.04 + 0.13 * left, 0,
-                                Colors.fade(color, 0.4 * left * left));
-                        // The tail is made of squares that break away from its line towards the end.
-                        double loose = 0.07 * (1 - left);
-                        brush.billboard(brush.plain, cx + loose * Math.sin(tail * 2.4),
-                                y + height + loose * Math.cos(tail * 4.1), cz, 0.008 + 0.032 * left, 0,
-                                Colors.fade(tail < 4 ? hot : color, 0.25 + 0.75 * left));
+                    double[] head = {0, 0, 0};
+                    for (int i = 0; i < way.length; i++) {
+                        double at = t * 2.4 - i * 0.05 + comet * Math.TAU / 3;
+                        way[i][0] = x + Math.cos(at) * 0.78;
+                        way[i][1] = y + 1 + 0.6 * Math.sin(at * 0.7 + comet * 2);
+                        way[i][2] = z + Math.sin(at) * 0.78;
+                        way[i][3] = 1 - (double) i / (way.length - 1);
                     }
-                    double at = t * 2.4 + comet * Math.TAU / 3;
-                    double height = 1 + 0.6 * Math.sin(at * 0.7 + comet * 2);
-                    GLINT.draw(brush, x + Math.cos(at) * 0.78, y + height, z + Math.sin(at) * 0.78, 0.04, t * 3, 0, 0,
-                            Colors.WHITE, hot, color);
+                    System.arraycopy(way[0], 0, head, 0, 3);
+                    ribbon(brush, way, 0.16, x, z, Colors.fade(color, 0.5));
+                    ribbon(brush, way, 0.05, x, z, Colors.fade(hot, 0.9));
+                    // Dust that breaks away from the tail and glitters.
+                    for (int i = 0; i < 14; i++) {
+                        double life = (t * 0.9 + Noise.at(i + comet * 20, 4)) % 1;
+                        double[] from = way[2 + (int) (life * 26)];
+                        double loose = 0.03 + 0.16 * life;
+                        double wink = 0.5 + 0.5 * Math.sin(t * 11 + i * 2.1);
+                        brush.billboard(i % 3 == 0 ? Sprite.SPARK : Sprite.GLOW, from[0] + loose * Math.sin(i * 2.4 + comet),
+                                from[1] + loose * Math.cos(i * 4.1) - 0.1 * life, from[2] + loose * Math.sin(i * 5.3),
+                                (i % 3 == 0 ? 0.07 : 0.03) * (1 - life * 0.6), i, Colors.fade(hot, (1 - life) * (0.4 + 0.6 * wink)));
+                    }
+                    brush.billboard(Sprite.GLOW, head[0], head[1], head[2], 0.3, 0, Colors.fade(color, 0.7));
+                    brush.billboard(Sprite.GLOW, head[0], head[1], head[2], 0.11, 0, Colors.WHITE);
+                    brush.billboard(Sprite.SPARK, head[0], head[1], head[2], 0.24, t * 1.5 + comet, hot);
                 }
             }
             case RISING -> {
                 brush.ground(Sprite.GLOW, x, y + 0.03, z, 1.2, 0, Colors.fade(color, 0.5));
-                for (int i = 0; i < 38; i++) {
+                for (int k = 0; k < 2; k++) {
+                    double life = (t * 0.5 + k * 0.5) % 1;
+                    brush.ground(Sprite.RING, x, y + 0.035, z, 1.15 * (1 - 0.6 * life), 0,
+                            Colors.fade(color, 0.7 * Math.sin(Math.PI * life)));
+                }
+                for (int i = 0; i < 46; i++) {
                     double life = (t * (0.3 + Noise.at(i, 4) * 0.3) + Noise.at(i, 5)) % 1;
                     double angle = Noise.at(i, 6) * Math.TAU + life * 1.8;
                     double radius = 0.45 + Noise.at(i, 7) * 0.4;
                     double shine = Math.sin(life * Math.PI);
                     double cx = x + Math.cos(angle) * radius;
                     double cz = z + Math.sin(angle) * radius;
+                    double cy = y + life * 2.2;
+                    double size = (0.02 + 0.02 * Noise.at(i, 8)) * (1 - life * 0.4);
+                    // Each one pulls a line of light behind it.
+                    brush.streak(Sprite.GLOW, cx, cy - size * 5, cz, size * 1.1, size * 7, Colors.fade(color, 0.8 * shine));
+                    brush.billboard(Sprite.GLOW, cx, cy, cz, size * 4, 0, Colors.fade(color, 0.6 * shine));
+                    brush.billboard(Sprite.GLOW, cx, cy, cz, size * 1.5, 0, Colors.fade(Colors.WHITE, shine));
                     if (i % 4 == 0) {
-                        double size = 0.03 * (1 - life * 0.4);
-                        GLINT.draw(brush, cx, y + life * 2.2, cz, size, angle, 0, 0, Colors.fade(Colors.WHITE, shine),
-                                Colors.fade(hot, shine), Colors.fade(color, shine));
-                    } else {
-                        // Each square pulls a thin line of light behind it.
-                        double size = (0.014 + 0.016 * Noise.at(i, 8)) * (1 - life * 0.5);
-                        brush.billboard(brush.plain, cx, y + life * 2.2, cz, size, 0, Colors.fade(hot, shine));
-                        for (int k = 1; k <= 3; k++) {
-                            brush.billboard(brush.plain, cx, y + life * 2.2 - k * size * 2.6, cz, size * (1 - k * 0.24), 0,
-                                    Colors.fade(color, shine * (0.7 - k * 0.18)));
-                        }
+                        double wink = 0.6 + 0.4 * Math.sin(t * 8 + i);
+                        brush.billboard(Sprite.SPARK, cx, cy, cz, size * 5 * wink, angle, Colors.fade(hot, shine * wink));
                     }
-                    brush.billboard(Sprite.GLOW, cx, y + life * 2.2, cz, 0.09 * (1 - life * 0.5), 0,
-                            Colors.fade(color, 0.6 * shine));
                 }
             }
             case SIGIL -> {
@@ -158,18 +168,23 @@ public final class Motes {
                 double pulse = t * 0.5 % 1;
                 brush.ground(Sprite.RING, x, y + 0.035, z, 0.4 + 1.3 * pulse, 0, Colors.fade(hot, 0.6 * (1 - pulse)));
                 veil(brush, x, y + 0.03, z, 1.25, 0.75, t, color);
-                for (int i = 0; i < 20; i++) {
+                // A smaller ring floats above it and turns the other way.
+                double lift = 0.2 + 0.05 * Math.sin(t * 1.4);
+                brush.ground(Sprite.DOUBLE_RING, x, y + lift, z, 0.95, -t * 0.6, Colors.fade(hot, 0.45));
+                for (int i = 0; i < 28; i++) {
                     double life = (t * 0.45 + Noise.at(i, 10)) % 1;
                     double angle = i * 2.399963 + t * 0.35;
-                    brush.billboard(brush.plain, x + Math.cos(angle) * 1.25, y + 0.05 + life * 1.1,
-                            z + Math.sin(angle) * 1.25, 0.022 * (1 - life), 0,
-                            Colors.fade(i % 3 == 0 ? hot : color, Math.min(1, life * 6)));
+                    double cx = x + Math.cos(angle) * 1.25;
+                    double cz = z + Math.sin(angle) * 1.25;
+                    double shine = Math.min(1, life * 6) * (1 - life);
+                    brush.streak(Sprite.GLOW, cx, y + life * 1.1, cz, 0.03, 0.12, Colors.fade(color, shine));
+                    brush.billboard(i % 4 == 0 ? Sprite.SPARK : Sprite.GLOW, cx, y + 0.08 + life * 1.1, cz, i % 4 == 0 ? 0.1 : 0.045, i,
+                            Colors.fade(hot, shine));
                 }
             }
             case PETALS -> {
                 int[] petal = painted(color);
                 int[] pale = painted(Colors.mix(color, Colors.WHITE, 0.5));
-                int[] blossom = {petal[1], petal[2], petal[3], petal[4], Colors.WHITE, 0xFFFFD35E};
                 for (int i = 0; i < 46; i++) {
                     double life = (t * 0.16 + Noise.at(i, 11)) % 1;
                     double angle = i * 2.4 + life * 9;
@@ -179,40 +194,174 @@ public final class Motes {
                     double cz = z + Math.sin(angle) * radius;
                     double cy = y + 0.05 + life * 2.3;
                     if (i % 6 == 0) {
-                        FLOWER.draw(brush, cx, cy, cz, 0.018 * size, Math.PI / 2 - angle, 0.5 * Math.sin(t * 2 + i), t + i,
-                                blossom);
+                        blossom(brush, cx, cy, cz, 0.095 * size, Math.PI / 2 - angle, 0.5 * Math.sin(t * 2 + i), t + i, petal);
                     } else {
-                        SMALL_PETAL.draw(brush, cx, cy, cz, (0.026 + 0.012 * Noise.at(i, 13)) * size, angle * 2, t * 2 + i,
-                                i, i % 3 == 0 ? pale : petal);
+                        leaf(brush, Sprite.PETAL, cx, cy, cz, (0.06 + 0.025 * Noise.at(i, 13)) * size, angle * 2, t * 2 + i, i,
+                                0.8 + 0.3 * Math.sin(t * 1.7 + i), i % 3 == 0 ? pale[3] : petal[3], i % 3 == 0 ? pale[4] : petal[4]);
                     }
                 }
             }
             case FLAMES -> {
                 brush.ground(Sprite.GLOW, x, y + 0.03, z, 1.5, 0, Colors.fade(color, 0.6));
-                // Light adds up, so the outer tones are faint and only the heart of a flame gets close to white.
-                int[] fire = {Colors.fade(color, 0.22), Colors.fade(color, 0.4), Colors.fade(color, 0.62),
-                        Colors.fade(color, 0.85), Colors.mix(color, hot, 0.5), hot};
-                for (int i = 0; i < 14; i++) {
-                    double angle = Math.TAU * (i + 0.6 * Noise.at(i, 14)) / 14;
-                    double radius = 0.58 + 0.3 * Noise.at(i, 15);
-                    double life = (t * (0.7 + 0.4 * Noise.at(i, 16)) + Noise.at(i, 17)) % 1;
-                    double tall = (0.6 + 0.6 * Noise.at(i, 18)) * Math.pow(Math.sin(life * Math.PI), 0.6);
-                    Speck frame = FLAMES[Math.floorMod((int) (t * 12) + i, 3)];
-                    double size = 0.068 * tall;
-                    // Turned along the circle, so the flames stand around the player like a crown.
-                    frame.draw(brush, x + Math.cos(angle) * radius, y + 0.02 + frame.height * size / 2 + 0.12 * life,
-                            z + Math.sin(angle) * radius, size, Math.PI / 2 - angle, 0, 0, fire);
+                brush.ground(Sprite.RING, x, y + 0.035, z, 1.0 + 0.03 * Math.sin(t * 3), 0, Colors.fade(color, 0.5));
+                for (int i = 0; i < 20; i++) {
+                    double angle = Math.TAU * (i + 0.6 * Noise.at(i, 14)) / 20;
+                    double radius = 0.56 + 0.34 * Noise.at(i, 15);
+                    double life = (t * (0.6 + 0.4 * Noise.at(i, 16)) + Noise.at(i, 17)) % 1;
+                    double tall = (0.65 + 0.6 * Noise.at(i, 18)) * Math.pow(Math.sin(life * Math.PI), 0.6);
+                    double shine = Math.min(1, Math.sin(life * Math.PI) * 1.6);
+                    double cx = x + Math.cos(angle) * radius;
+                    double cz = z + Math.sin(angle) * radius;
+                    // Turned along the circle, so the flames stand around the player like a crown. Light adds up, so the
+                    // outer flame is faint and only the heart gets close to white.
+                    flame(brush, cx, y + 0.02 + 0.12 * life, cz, 0.24 * tall, 0.82 * tall, angle + Math.PI / 2, t * 7 + i * 1.7,
+                            Colors.fade(color, 0.5 * shine));
+                    flame(brush, cx, y + 0.02 + 0.12 * life, cz, 0.13 * tall, 0.55 * tall, angle + Math.PI / 2, t * 7 + i * 1.7 + 0.4,
+                            Colors.fade(hot, 0.7 * shine));
                 }
-                for (int i = 0; i < 22; i++) {
+                for (int i = 0; i < 26; i++) {
                     double life = (t * 0.55 + Noise.at(i, 19)) % 1;
                     double angle = Noise.at(i, 20) * Math.TAU + life * 2;
-                    double cx = x + Math.cos(angle) * 0.78;
-                    double cz = z + Math.sin(angle) * 0.78;
-                    brush.billboard(brush.plain, cx, y + 0.2 + life * 1.9, cz, 0.024 * (1 - life), 0,
-                            i % 2 == 0 ? hot : color);
-                    brush.billboard(Sprite.GLOW, cx, y + 0.2 + life * 1.9, cz, 0.09 * (1 - life), 0,
-                            Colors.fade(color, 0.5));
+                    double r = 0.78 + 0.05 * Math.sin(life * 9 + i);
+                    double cx = x + Math.cos(angle) * r;
+                    double cz = z + Math.sin(angle) * r;
+                    double cy = y + 0.2 + life * 1.9;
+                    brush.streak(Sprite.GLOW, cx, cy, cz, 0.05 * (1 - life), 0.1 * (1 - life), Colors.fade(color, 1 - life));
+                    brush.billboard(Sprite.GLOW, cx, cy, cz, 0.034 * (1 - life), 0, Colors.fade(Colors.WHITE, 1 - life));
                 }
+            }
+        }
+    }
+
+    /** A soft band along points that hold a place and how wide it is there, seen from every side. */
+    private static void ribbon(Brush brush, double[][] way, double wide, double x, double z, int color) {
+        for (int i = 0; i + 1 < way.length; i++) {
+            double[] a = way[i];
+            double[] b = way[i + 1];
+            int ca = Colors.fade(color, a[3] * a[3]);
+            int cb = Colors.fade(color, b[3] * b[3]);
+            double wa = wide * (0.25 + 0.75 * a[3]);
+            double wb = wide * (0.25 + 0.75 * b[3]);
+            brush.point(Sprite.GLOW, a[0], a[1] - wa, a[2], 0.5, 0, ca);
+            brush.point(Sprite.GLOW, a[0], a[1] + wa, a[2], 0.5, 1, ca);
+            brush.point(Sprite.GLOW, b[0], b[1] + wb, b[2], 0.5, 1, cb);
+            brush.point(Sprite.GLOW, b[0], b[1] - wb, b[2], 0.5, 0, cb);
+            // The second one lies flat and points away from the middle.
+            double ka = wa / Math.max(0.01, Math.hypot(a[0] - x, a[2] - z));
+            double kb = wb / Math.max(0.01, Math.hypot(b[0] - x, b[2] - z));
+            brush.point(Sprite.GLOW, a[0] - (a[0] - x) * ka, a[1], a[2] - (a[2] - z) * ka, 0.5, 0, ca);
+            brush.point(Sprite.GLOW, a[0] + (a[0] - x) * ka, a[1], a[2] + (a[2] - z) * ka, 0.5, 1, ca);
+            brush.point(Sprite.GLOW, b[0] + (b[0] - x) * kb, b[1], b[2] + (b[2] - z) * kb, 0.5, 1, cb);
+            brush.point(Sprite.GLOW, b[0] - (b[0] - x) * kb, b[1], b[2] - (b[2] - z) * kb, 0.5, 0, cb);
+        }
+    }
+
+    /** A flame whose tip whips about. */
+    private static void flame(Brush brush, double x, double y, double z, double wide, double high, double yaw, double beat,
+            int argb) {
+        if (argb >>> 24 < 3 || high < 0.01) {
+            return;
+        }
+        int rows = 6;
+        double dx = Math.cos(yaw);
+        double dz = Math.sin(yaw);
+        double[] at = new double[rows + 1];
+        for (int i = 0; i <= rows; i++) {
+            double h = (double) i / rows;
+            at[i] = wide * (0.55 * h * Math.sin(beat - h * 4.5) + 0.2 * h * Math.sin(beat * 1.7 - h * 8));
+        }
+        for (int i = 0; i < rows; i++) {
+            double a = (double) i / rows;
+            double b = (double) (i + 1) / rows;
+            brush.point(Sprite.FLAME, x + dx * (at[i] - wide), y + a * high, z + dz * (at[i] - wide), 0, 1 - a, argb);
+            brush.point(Sprite.FLAME, x + dx * (at[i] + wide), y + a * high, z + dz * (at[i] + wide), 1, 1 - a, argb);
+            brush.point(Sprite.FLAME, x + dx * (at[i + 1] + wide), y + b * high, z + dz * (at[i + 1] + wide), 1, 1 - b, argb);
+            brush.point(Sprite.FLAME, x + dx * (at[i + 1] - wide), y + b * high, z + dz * (at[i + 1] - wide), 0, 1 - b, argb);
+        }
+    }
+
+    /**
+     * A petal or a leaf that is bent along its length and folded along its middle. Turned by roll in its own plane, then
+     * pitch, then yaw.
+     */
+    private static void leaf(Brush brush, Sprite s, double x, double y, double z, double size, double yaw,
+            double pitch, double roll, double curl, int stem, int tip) {
+        if (size < 0.004) {
+            return;
+        }
+        double cy = Math.cos(yaw);
+        double sy = Math.sin(yaw);
+        double cp = Math.cos(pitch);
+        double sp = Math.sin(pitch);
+        double cr = Math.cos(roll) * size;
+        double sr = Math.sin(roll) * size;
+        double[][] p = new double[12][3];
+        int rows = 3;
+        for (int j = 0; j <= rows; j++) {
+            for (int i = 0; i < 3; i++) {
+                double u = i - 1;
+                double v = 2.0 * j / rows - 1;
+                double deep = curl * (0.45 * v * v - 0.2) + 0.32 * Math.abs(u);
+                double ax = u * cr - v * sr;
+                double ay = -(u * sr + v * cr);
+                double az = deep * size;
+                double by = ay * cp - az * sp;
+                double bz = ay * sp + az * cp;
+                double[] o = p[j * 3 + i];
+                o[0] = x + ax * cy + bz * sy;
+                o[1] = y + by;
+                o[2] = z - ax * sy + bz * cy;
+            }
+        }
+        for (int j = 0; j < rows; j++) {
+            int low = Colors.mix(tip, stem, (double) (j + 1) / rows);
+            int high = Colors.mix(tip, stem, (double) j / rows);
+            for (int i = 0; i < 2; i++) {
+                corner(brush, s, p[j * 3 + i], i / 2.0, (double) j / rows, high);
+                corner(brush, s, p[j * 3 + 3 + i], i / 2.0, (j + 1.0) / rows, low);
+                corner(brush, s, p[j * 3 + 4 + i], (i + 1) / 2.0, (j + 1.0) / rows, low);
+                corner(brush, s, p[j * 3 + 1 + i], (i + 1) / 2.0, (double) j / rows, high);
+            }
+        }
+    }
+
+    private static void corner(Brush brush, Sprite s, double[] p, double u, double v, int argb) {
+        brush.point(s, p[0], p[1], p[2], u, v, argb);
+    }
+
+    /** Five petals around a yellow heart, like a cup. */
+    private static void blossom(Brush brush, double x, double y, double z, double size, double yaw, double pitch, double roll,
+            int[] petal) {
+        if (size < 0.006) {
+            return;
+        }
+        double cy = Math.cos(yaw);
+        double sy = Math.sin(yaw);
+        double cp = Math.cos(pitch);
+        double sp = Math.sin(pitch);
+        double[][] p = new double[4][3];
+        for (int i = 0; i < 6; i++) {
+            boolean heart = i == 5;
+            double a = roll + i * Math.TAU / 5;
+            for (int k = 0; k < 4; k++) {
+                double u = k == 0 || k == 1 ? -1 : 1;
+                double v = k == 0 || k == 3 ? 1 : 0;
+                double wide = (heart ? 0.24 : 0.52 * (0.4 + 0.6 * v)) * u;
+                double out = heart ? 0.48 * v - 0.24 : 0.06 + 0.94 * v;
+                double ax = (Math.sin(a) * out + Math.cos(a) * wide) * size;
+                double ay = (Math.cos(a) * out - Math.sin(a) * wide) * size;
+                // Both sides of the heart are out in the open.
+                double az = (heart ? 0.05 : 0.34 * v * v) * size;
+                double by = ay * cp - az * sp;
+                double bz = ay * sp + az * cp;
+                p[k][0] = x + ax * cy + bz * sy;
+                p[k][1] = y + by;
+                p[k][2] = z - ax * sy + bz * cy;
+            }
+            for (int k = 0; k < 4; k++) {
+                double u = k == 0 || k == 1 ? 0 : 1;
+                double v = k == 0 || k == 3 ? 0 : 1;
+                corner(brush, heart ? Sprite.DISC : Sprite.PETAL, p[k], u, v, heart ? 0xFFFFD35E : v > 0 ? petal[2] : petal[4]);
             }
         }
     }
@@ -223,13 +372,19 @@ public final class Motes {
         for (int i = 0; i < sides; i++) {
             double a = Math.TAU * i / sides;
             double b = Math.TAU * (i + 1) / sides;
-            int ca = Colors.fade(color, 0.1 + 0.3 * Noise.smooth(i / 3.0 + t * 1.5, 16, 9));
-            int cb = Colors.fade(color, 0.1 + 0.3 * Noise.smooth((i + 1) / 3.0 + t * 1.5, 16, 9));
+            int ca = Colors.fade(color, sheer(brush, a) * (0.1 + 0.3 * Noise.smooth(i / 3.0 + t * 1.5, 16, 9)));
+            int cb = Colors.fade(color, sheer(brush, b) * (0.1 + 0.3 * Noise.smooth((i + 1) / 3.0 + t * 1.5, 16, 9)));
             brush.point(Sprite.SOLID, x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0.5, 0.5, ca);
             brush.point(Sprite.SOLID, x + Math.cos(b) * r, y, z + Math.sin(b) * r, 0.5, 0.5, cb);
             brush.point(Sprite.SOLID, x + Math.cos(b) * r, y + height, z + Math.sin(b) * r, 0.5, 0.5, cb & 0xFFFFFF);
             brush.point(Sprite.SOLID, x + Math.cos(a) * r, y + height, z + Math.sin(a) * r, 0.5, 0.5, ca & 0xFFFFFF);
         }
+    }
+
+    /** Light has no edge, so the veil is gone where it would be seen from the side. */
+    private static double sheer(Brush brush, double angle) {
+        double beside = brush.beside(Math.cos(angle), Math.sin(angle));
+        return Math.pow(1 - beside * beside, 0.75);
     }
 
     private static double wrap(double value) {

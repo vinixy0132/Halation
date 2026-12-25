@@ -47,6 +47,8 @@ public final class WeaponLook {
 
     private static final InspectMotion MOTION = new InspectMotion();
     private static KeyMapping inspect;
+    /** Whether an inspect was asked for on the quick wheel. */
+    private static boolean soon;
     private static InspectPose pose = InspectPose.REST;
     /** The second push dagger. */
     private static InspectPose otherPose = InspectPose.REST;
@@ -136,7 +138,8 @@ public final class WeaponLook {
             }
             slot = at;
         }
-        boolean clicked = false;
+        boolean clicked = soon && minecraft.gui.screen() == null;
+        soon &= !clicked;
         while (inspect.consumeClick()) {
             clicked = true;
         }
@@ -229,6 +232,11 @@ public final class WeaponLook {
      */
     public static Identifier tile(Kind kind, Finish finish) {
         return WeaponSkins.tile(kind, finish, weapons().seed, weapons().wear);
+    }
+
+    /** Starts an inspect as soon as no menu is open. */
+    static void inspectSoon() {
+        soon = true;
     }
 
     /** For tests: whether an inspect is running, and how far the weapon is from its resting place. */

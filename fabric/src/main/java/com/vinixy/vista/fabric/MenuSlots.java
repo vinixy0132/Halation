@@ -14,9 +14,10 @@ final class MenuSlots extends Setting {
     static final int SLOTS = 5;
     private static final Path FOLDER = FabricLoader.getInstance().getConfigDir().resolve("vista-presets");
     private static final Path BEFORE = FOLDER.resolve("before.properties");
-    private static final int ROW = 22;
     private static final int WIDE = 44;
     private static final int GAP = 4;
+    /** Below this width the buttons stand under the name. */
+    private static final int NARROW = 170;
     /** How long a second click still means yes. */
     private static final long SURE = 3000;
     /** How often a setup was put aside for a preset. */
@@ -79,9 +80,13 @@ final class MenuSlots extends Setting {
         }
     }
 
+    private static int row(int width) {
+        return width < NARROW ? 36 : 22;
+    }
+
     @Override
     int height(int width) {
-        return (SLOTS + 1) * ROW + 4;
+        return (SLOTS + 1) * row(width) + 4;
     }
 
     /** The left edge of a button: 0 saves, 1 loads. Saving and "Undo" are always at the end of the row. */
@@ -94,7 +99,10 @@ final class MenuSlots extends Setting {
     }
 
     private int at(double x, double y, int width) {
-        int row = (int) Math.floor((y - 2) / ROW);
+        int row = (int) Math.floor((y - 2) / row(width));
+        if (width < NARROW && (y - 2) % row(width) < 14) {
+            return -1;
+        }
         for (int button = 0; button < 2 && row >= 0 && row <= SLOTS; button++) {
             int left = left(row, button, width);
             if (x >= left && x < left + WIDE && there(row, button)) {
@@ -114,13 +122,15 @@ final class MenuSlots extends Setting {
         int mouse = at(mouseX, mouseY, width);
         long now = System.currentTimeMillis();
         for (int row = 0; row <= SLOTS; row++) {
-            int top = y + 2 + row * ROW;
-            canvas.panel(x + PAD, top, width - PAD * 2, ROW - 3, 6, Colors.mix(theme.surface(), Colors.WHITE, 0.05));
+            int top = y + 2 + row * row(width);
+            canvas.panel(x + PAD, top, width - PAD * 2, row(width) - 3, 6, Colors.mix(theme.surface(), Colors.WHITE, 0.05));
             String title = row == SLOTS ? about[row] == null ? "Nothing to undo yet" : "Before the last change" : about[row] == null ? "Slot " + (row + 1)
                     : row + 1 + "  " + about[row];
-            int room = left(row, there(row, 1) ? 1 : 0, width) - PAD - 12;
+            boolean narrow = width < NARROW;
+            int room = (narrow ? width - PAD : left(row, there(row, 1) ? 1 : 0, width)) - PAD - 12;
+            int foot = top + (narrow ? 14 : 0);
             double size = Math.min(1, (double) room / canvas.textWidth(title, false));
-            canvas.scaled(title, x + PAD + 7, top + (ROW - 3) / 2 + 3, size, about[row] == null ? theme.muted() : theme.text(),
+            canvas.scaled(title, x + PAD + 7, (narrow ? top + 10 : top + 12), size, about[row] == null ? theme.muted() : theme.text(),
                     false);
             for (int button = 0; button < 2; button++) {
                 boolean hit = mouse == row * 2 + button;
@@ -134,8 +144,8 @@ final class MenuSlots extends Setting {
                         ? "Undo" : "Load";
                 double lit = fresh || sure ? 1 : over[row][button];
                 int left = x + left(row, button, width);
-                canvas.panel(left, top + 2, WIDE, ROW - 7, 5, Colors.mix(0x24FFFFFF, theme.accent(), lit));
-                canvas.textCentered(word, left, top + 2, WIDE, ROW - 7, Colors.mix(theme.text(), theme.ink(), lit), false);
+                canvas.panel(left, foot + 2, WIDE, 15, 5, Colors.mix(0x24FFFFFF, theme.accent(), lit));
+                canvas.textCentered(word, left, foot + 2, WIDE, 15, Colors.mix(theme.text(), theme.ink(), lit), false);
             }
         }
     }

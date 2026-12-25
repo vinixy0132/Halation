@@ -56,6 +56,13 @@ public final class MenuScreen extends Screen {
         super(Component.literal(VistaClient.settings().brand.title));
     }
 
+    /** Opens at the page where the menu is chosen. */
+    static MenuScreen choosing() {
+        openPage = 0;
+        openTab = 2;
+        return new MenuScreen();
+    }
+
     private Page page() {
         return pages.get(openPage);
     }
@@ -269,6 +276,9 @@ public final class MenuScreen extends Screen {
     /** The name of what is on show. */
     private String title(Visuals v) {
         Tab t = tab();
+        if (t.name().equals("Menu")) {
+            return "Your way in";
+        }
         if (t.name().equals("Presets")) {
             Preset preset = VistaClient.settings().preset();
             return preset == null ? "My own setup" : preset.title;
@@ -333,14 +343,7 @@ public final class MenuScreen extends Screen {
             minecraft.gui.setScreen(new HudEditorScreen(this));
             return;
         }
-        Visuals v = VistaClient.settings().visuals;
-        v.head = Visuals.HeadCosmetic.NONE;
-        v.back = Visuals.BackCosmetic.NONE;
-        v.cape = Visuals.Cape.NONE;
-        v.tail = Visuals.Tail.NONE;
-        v.suit = Visuals.Suit.NONE;
-        v.companion = Visuals.Companion.NONE;
-        v.aura = Visuals.Aura.NONE;
+        MenuPages.undress();
     }
 
     private void rail(GuiCanvas canvas, int mouseX, int mouseY, double seconds, double in) {

@@ -1,5 +1,6 @@
 package com.vinixy.vista.fabric;
 
+import com.mojang.blaze3d.platform.Window;
 import com.vinixy.vista.core.Atlas.Sprite;
 import com.vinixy.vista.core.Backdrop;
 import com.vinixy.vista.core.BlockOutline;
@@ -12,6 +13,7 @@ import com.vinixy.vista.core.LyricStage;
 import com.vinixy.vista.core.Pvp;
 import com.vinixy.vista.core.PvpStyle;
 import com.vinixy.vista.core.VistaSettings;
+import java.math.BigInteger;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -34,14 +36,27 @@ abstract class MenuPreview {
      */
     abstract void draw(GuiCanvas canvas, MenuColors theme, String hint, double seconds, int x, int y, int width, int height);
 
+    /** How high the frame gets at a width. */
+    static int height(int width) {
+        Window window = Minecraft.getInstance().getWindow();
+        double ratio = (double) window.getGuiScaledHeight() / window.getGuiScaledWidth();
+        return (int) Math.round(width * Math.clamp(ratio, 0.5, 0.75));
+    }
+
     /** Draws the frame around the middle of the free space with the landscape in it. */
-    final void show(GuiCanvas canvas, MenuColors theme, String hint, double step, int centre, int middle, int width,
+    final void show(GuiCanvas canvas, MenuColors theme, String hint, double step, int centre, int middle, int wide,
             double opened) {
         Minecraft minecraft = Minecraft.getInstance();
-        double ratio = (double) minecraft.getWindow().getGuiScaledHeight() / minecraft.getWindow().getGuiScaledWidth();
-        int height = (int) Math.round(width * Math.clamp(ratio, 0.5, 0.75) * opened);
+        // The game only clips at whole units of its own, so on a smaller canvas every edge has to lie on one.
+        int gui = minecraft.getWindow().getGuiScale();
+        int unit = gui / BigInteger.valueOf(gui).gcd(BigInteger.valueOf(canvas.pixels)).intValue();
+        int width = wide - wide % unit;
+        int height = (int) Math.round(height(wide) * opened);
+        height -= height % unit;
         int x = centre - width / 2;
         int y = middle - height / 2;
+        x -= Math.floorMod(x, unit);
+        y -= Math.floorMod(y, unit);
         // Rows without an effect of their own keep what was shown last.
         if (!hint.isEmpty() && !hint.equals(topic)) {
             topic = hint;
@@ -60,7 +75,7 @@ abstract class MenuPreview {
     /** The chosen sky. zoom and stretch move closer around the middle. */
     static void land(GuiCanvas canvas, int x, int y, int width, int height, double zoomX, double zoomY) {
         Look look = VistaClient.settings().visuals.look();
-        int scale = Math.min(3, Minecraft.getInstance().getWindow().getGuiScale());
+        int scale = Math.min(3, canvas.pixels);
         int w = width * scale;
         int h = height * scale;
         Identifier id = Pictures.get(List.of("card", look, "plain", w, h), w, h, true,

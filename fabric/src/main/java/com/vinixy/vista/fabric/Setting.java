@@ -79,7 +79,7 @@ abstract class Setting {
         @Override
         void draw(GuiCanvas canvas, MenuColors theme, int x, int y, int width, double mouseX, double mouseY,
                 double seconds) {
-            canvas.textMiddle(name, x + PAD, y + 5, 14, theme.accent(), true);
+            canvas.line(name, x + PAD, y + 5, 14, width - PAD * 2, theme.accent(), true);
             int from = x + PAD + canvas.textWidth(name, true) + 7;
             canvas.fill(from, y + 12, Math.max(0, x + width - PAD - from), 1, 0x1EFFFFFF);
         }
@@ -149,8 +149,8 @@ abstract class Setting {
     }
 
     static final class Toggle extends Setting {
-        private final BooleanSupplier get;
-        private final Consumer<Boolean> set;
+        final BooleanSupplier get;
+        final Consumer<Boolean> set;
         private double on = -1;
 
         Toggle(String name, BooleanSupplier get, Consumer<Boolean> set) {
@@ -170,10 +170,10 @@ abstract class Setting {
             double target = get.getAsBoolean() ? 1 : 0;
             on = on < 0 ? target : ease(on, target, seconds);
             canvas.panel(x + 3, y + 1, width - 6, 19, 6, Colors.fade(0x16FFFFFF, hover));
-            canvas.textMiddle(name, x + PAD, y, 21, Colors.mix(theme.muted(), theme.text(), Math.max(on, hover)), false);
             int left = x + width - PAD - 22;
+            canvas.line(name, x + PAD, y, 21, left - x - PAD - 5, Colors.mix(theme.muted(), theme.text(), Math.max(on, hover)), false);
             canvas.panel(left, y + 5, 22, 11, 5, Colors.mix(0x30FFFFFF, theme.accent(), on));
-            canvas.panel(left + 2 + (int) Math.round(on * 11), y + 7, 7, 7, 3, Colors.mix(0xFFD8DCD6, theme.ink(), on));
+            canvas.panel(left + 2 + (int) Math.round(on * 11), y + 7, 7, 7, 3, Colors.mix(0xFFD8DCD6, theme.knob(), on));
         }
 
         @Override
@@ -186,9 +186,9 @@ abstract class Setting {
         private final double min;
         private final double max;
         private final double step;
-        private final DoubleSupplier get;
-        private final DoubleConsumer set;
-        private final DoubleFunction<String> format;
+        final DoubleSupplier get;
+        final DoubleConsumer set;
+        final DoubleFunction<String> format;
         private double shown = -1;
 
         Slider(String name, double min, double max, double step, DoubleSupplier get, DoubleConsumer set,
@@ -213,8 +213,9 @@ abstract class Setting {
             double part = Math.clamp((get.getAsDouble() - min) / (max - min), 0, 1);
             shown = shown < 0 ? part : ease(shown, part, seconds * 1.6);
             String value = format.apply(get.getAsDouble());
-            canvas.textMiddle(name, x + PAD, y + 2, 15, Colors.mix(theme.muted(), theme.text(), hover), false);
-            canvas.textMiddle(value, x + width - PAD - canvas.textWidth(value, true), y + 2, 15, theme.text(), true);
+            int wide = canvas.textWidth(value, true);
+            canvas.line(name, x + PAD, y + 2, 15, width - PAD * 2 - wide - 5, Colors.mix(theme.muted(), theme.text(), hover), false);
+            canvas.textMiddle(value, x + width - PAD - wide, y + 2, 15, theme.text(), true);
             int track = width - PAD * 2;
             int at = (int) Math.round(shown * track);
             canvas.panel(x + PAD, y + 20, track, 3, 1, 0x30FFFFFF);
@@ -431,7 +432,7 @@ abstract class Setting {
         void draw(GuiCanvas canvas, MenuColors theme, int x, int y, int width, double mouseX, double mouseY,
                 double seconds) {
             if (!name.isEmpty()) {
-                canvas.textMiddle(name, x + PAD, y + 1, 14, theme.muted(), false);
+                canvas.line(name, x + PAD, y + 1, 14, width - PAD * 2, theme.muted(), false);
             }
             List<Place> places = places(width);
             int mouse = at(mouseX, mouseY, places);

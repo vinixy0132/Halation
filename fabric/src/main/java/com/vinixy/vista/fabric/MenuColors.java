@@ -5,6 +5,7 @@ import com.vinixy.vista.core.Colors;
 
 /** The colours of the chosen client look. They flow over when another look is chosen. */
 final class MenuColors {
+    boolean white;
     private static final double SECONDS = 0.3;
 
     private Brand brand;
@@ -71,6 +72,18 @@ final class MenuColors {
 
     int ground() {
         return now[5];
+    }
+
+    /** For headlines on large areas of the accent: white, unless the accent is too bright for that. */
+    int title() {
+        int c = now[0];
+        double light = (0.2126 * (c >> 16 & 255) + 0.7152 * (c >> 8 & 255) + 0.0722 * (c & 255)) / 255;
+        return light < 0.56 ? Colors.WHITE : ink();
+    }
+
+    /** The knob of a switch that is on. The menus over the world have white ones. */
+    int knob() {
+        return white ? Colors.WHITE : ink();
     }
 
     /** For writing on top of the accent. */

@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** Every worn thing in every kind of movement. */
 @Execution(ExecutionMode.CONCURRENT)
 class WornTest {
-    private static final int QUADS = 6500;
+    private static final int QUADS = 12_000;
 
     /** Counts corners and keeps the outermost ones. */
     private static final class Probe implements Brush.Sink {
@@ -209,12 +209,30 @@ class WornTest {
         assertNotEquals(a, b, item + " ignores the picked colour");
     }
 
+    /** The largest pieces of every kind are worn together too. */
+    @Test
+    void everythingFitsOnOneTexture() {
+        for (Visuals.HeadCosmetic head : Visuals.HeadCosmetic.values()) {
+            for (Visuals.BackCosmetic back : Visuals.BackCosmetic.values()) {
+                for (Visuals.Tail tail : Visuals.Tail.values()) {
+                    Visuals v = new Visuals();
+                    v.head = head;
+                    v.back = back;
+                    v.tail = tail;
+                    v.companion = Visuals.Companion.CRYSTAL;
+                    v.cape = Visuals.Cape.PINES;
+                    assertTrue(new Outfit(v).used() < Outfit.HEIGHT, head + " " + back + " " + tail);
+                }
+            }
+        }
+    }
+
     /** Every corner's colour, multiplied with the texture it points at. */
     private static List<Integer> colours(Outfit o, Motion.Pose pose) {
         o.repaint(pose.time);
         List<Integer> out = new ArrayList<>();
         Brush.Sink sink = (x, y, z, u, v, argb) -> {
-            int at = Math.min(Outfit.SIZE - 1, (int) (v * Outfit.SIZE)) * Outfit.SIZE + Math.min(Outfit.SIZE - 1, (int) (u * Outfit.SIZE));
+            int at = Math.min(Outfit.HEIGHT - 1, (int) (v * Outfit.HEIGHT)) * Outfit.SIZE + Math.min(Outfit.SIZE - 1, (int) (u * Outfit.SIZE));
             out.add(argb * 31 + o.pixels()[at]);
         };
         Brush b = new Brush(sink, Outfit.WHITE);

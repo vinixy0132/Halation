@@ -72,7 +72,8 @@ final class HudLayer implements HudElement {
         LocalPlayer player = minecraft.player;
         long now = Util.getMillis();
         if (player == null || minecraft.gui.hud.isHidden() || minecraft.gui.hud.getDebugOverlay().showDebugScreen()
-                || minecraft.gui.screen() instanceof HudEditorScreen || minecraft.gui.screen() instanceof MenuScreen) {
+                || minecraft.gui.screen() instanceof HudEditorScreen || minecraft.gui.screen() instanceof MenuScreen
+                || minecraft.gui.screen() instanceof MenuBase menu && !menu.live()) {
             return;
         }
         List<ItemStack> armor = ARMOR.stream().map(player::getItemBySlot).filter(i -> !i.isEmpty()).toList();

@@ -1,6 +1,8 @@
 {
   "key.category.vista.main": "Halation",
   "key.vista.menu": "Open settings",
+  "key.vista.wheel": "Quick wheel (hold)",
+  "message.vista.quick": "%s: %s",
   "key.vista.zoom": "Zoom (hold)",
   "key.vista.hud": "Show or hide HUD",
   "key.vista.fullbright": "Fullbright on or off",

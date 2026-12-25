@@ -1,6 +1,7 @@
 package com.vinixy.vista.gametest;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.vinixy.vista.core.MenuStyle;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.fabric.MenuScreen;
 import com.vinixy.vista.fabric.VistaClient;
@@ -130,6 +131,70 @@ abstract class MenuTestMouse implements FabricClientGameTest {
             }
         }
         return (int[]) row[1];
+    }
+
+    // The menus that lie over the world
+
+    /** Closes what is open and opens another menu. */
+    void reopen(VistaSettings s, MenuStyle style, String name) {
+        if (screen() != null) {
+            context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+            context.waitTicks(12);
+        }
+        check(screen() == null, "the menu did not close but shows " + screen());
+        context.runOnClient(minecraft -> s.menu = style);
+        context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+        context.waitTicks(20);
+        check(screen().getClass().getSimpleName().equals("Menu" + name), "opened " + screen());
+        List<?> missing = (List<?>) call(call(screen(), "features"), "missing");
+        check(missing.isEmpty(), "not in the new menus: " + missing);
+    }
+
+    /** Clicks the place whose key reads like this. */
+    void press(String key) {
+        double[] at = spot(key);
+        point(at[0], at[1]);
+        context.waitTicks(2);
+        context.getInput().pressMouse(LEFT);
+        context.waitTicks(12);
+    }
+
+    /** The middle and the width of a place, which has to be in view. */
+    double[] spot(String key) {
+        Object screen = screen();
+        for (Object place : ((List<?>) call(screen, "places")).reversed()) {
+            Object k = call(place, "key");
+            String name = k.getClass().isRecord() || k.getClass().getPackageName().startsWith("com.vinixy") ? name(k) : k.toString();
+            if (name.equals(key)) {
+                int top = (int) call(place, "top");
+                int bottom = (int) call(place, "bottom");
+                if (bottom - top > 3) {
+                    int left = (int) call(place, "left");
+                    int right = (int) call(place, "right");
+                    return new double[] {(left + right) / 2.0, (top + bottom) / 2.0, right - left};
+                }
+            }
+        }
+        throw new AssertionError("no " + key + " in " + screen);
+    }
+
+    private static String name(Object key) {
+        try {
+            String type = key.getClass().getSimpleName();
+            return type + ":" + ask(type.equals("Panel") ? ask(key, "group") : key, "name");
+        } catch (AssertionError other) {
+            return key.toString();
+        }
+    }
+
+    void point(double x, double y) {
+        double factor = (double) call(screen(), "factor");
+        cursor(x * factor, y * factor);
+    }
+
+    void type(String text) {
+        context.getInput().typeChars(text);
+        context.waitTicks(8);
     }
 
     // Using the mouse
