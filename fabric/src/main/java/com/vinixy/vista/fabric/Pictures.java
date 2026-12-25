@@ -79,7 +79,11 @@ final class Pictures {
 
     /** Puts pixels on the graphics card under a name, replacing what was there. Only on the render thread. */
     static DynamicTexture upload(Identifier id, int[] pixels, int width, int height, boolean smooth) {
-        DynamicTexture texture = new Sampled(id.toString(), image(pixels, width, height), smooth);
+        return upload(id, image(pixels, width, height), smooth);
+    }
+
+    static DynamicTexture upload(Identifier id, NativeImage image, boolean smooth) {
+        DynamicTexture texture = new Sampled(id.toString(), image, smooth);
         Minecraft.getInstance().getTextureManager().register(id, texture);
         return texture;
     }

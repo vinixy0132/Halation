@@ -18,6 +18,8 @@ public final class Motion {
         double swayY;
         double[][] cape;
         double[][] tail;
+        /** How far below the shoulders a rider sits, in blocks. Capes lie on the saddle from there. Endless on foot. */
+        double seat = Double.MAX_VALUE;
         /** Whether a cape hangs over the tail. */
         boolean caped;
         /** Where the tail is, for the cape on top of it: points of x, y, z and how thick it is there. Null without one. */
@@ -25,6 +27,11 @@ public final class Motion {
         double[][] flop;
         /** How far wings are spread, from the shoulder to the tip: 0 at rest, 1 open. It overshoots a little. */
         final double[] open = new double[OPEN];
+
+        /** saddle is how far below the shoulders a rider sits, in blocks. */
+        public void sit(boolean riding, double saddle) {
+            seat = riding ? saddle : Double.MAX_VALUE;
+        }
     }
 
     /** Places along a wing that open one after the other. */

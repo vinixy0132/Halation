@@ -245,6 +245,45 @@ class WornTest {
         assertTrue(most > 0.04, "bends by " + most);
     }
 
+    @Test
+    void aCapeLiesOnTheSaddle() {
+        Motion motion = new Motion();
+        for (int tick = 0; tick < 120; tick++) {
+            motion.tick(0.2 * Math.sin(tick * 0.4), 0, tick * 0.1 * (tick / 40), tick * 9 % 90, true, false);
+            double[][] free = motion.pose(1, 0).cape;
+            double[][] seated = Outfit.seated(free, 0.7);
+            for (int i = 1; i < seated.length; i++) {
+                assertEquals(length(free[i - 1], free[i]), length(seated[i - 1], seated[i]), 1e-6, "keeps its length");
+                assertTrue(seated[i][1] < 0.7, "tick " + tick + " goes through the saddle: " + seated[i][1]);
+                assertTrue(seated[i][2] >= seated[i - 1][2] - 0.1 && seated[i][2] > 0.14, "goes into the back");
+            }
+        }
+    }
+
+    @Test
+    void everyCapeShowsOnElytra() {
+        // Wings that fill the right half of the game's picture, with a line across them.
+        int[] wing = new int[64 * 32];
+        for (int i = 0; i < wing.length; i++) {
+            wing[i] = i % 64 < 34 ? 0 : i / 64 == 10 ? 0xFF303030 : 0xFF808080;
+        }
+        for (Visuals.Cape cape : Visuals.Cape.values()) {
+            Visuals v = new Visuals();
+            v.cape = cape;
+            int[] out = new Outfit(v).elytra(wing, 64);
+            if (cape == Visuals.Cape.NONE) {
+                assertNull(out);
+                continue;
+            }
+            assertEquals(ElytraArt.W * ElytraArt.H, out.length);
+            assertEquals(0, out[0], "stays empty where the game's is");
+            for (int y = 40; y < 340; y += 20) {
+                assertEquals(255, out[y * ElytraArt.W + 650] >>> 24, cape + " has a hole");
+                assertEquals(255, out[(y + ElytraArt.H / 2) * ElytraArt.W + 650] >>> 24, cape + " has a hole on the right");
+            }
+        }
+    }
+
     /** How far the corners of the picture stand off the plane through its first, last and one more corner. */
     private static double bend(Outfit o, Motion.Pose pose) {
         List<double[]> all = new ArrayList<>();

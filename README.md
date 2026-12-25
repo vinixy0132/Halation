@@ -17,7 +17,7 @@ For Minecraft 26.3 with Fabric. Press **Right Shift** in the game to open the me
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.3.
-2. Download `halation-0.5.2.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Download `halation-0.5.3.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    `vista-client-0.1.0.jar` if you had it; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4.
@@ -47,7 +47,7 @@ Change them under Options, Controls.
   daggers, each with its own way of being drawn, inspected and used. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
-- **Cosmetics:** 12 for the head, 7 pairs of wings and katanas, 34 capes, tails, suits, companions and auras. They move with you. 17 of the capes are flat with a sharp picture on them, some of it moving. "Wavy" lets capes bend and wave; without it they stay straight like the game's own.
+- **Cosmetics:** 12 for the head, 7 pairs of wings and katanas, 34 capes, tails, suits, companions and auras. They move with you. 17 of the capes are flat with a sharp picture on them, some of it moving. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape.
 - **Effects:** 18 for hits, 33 for kills, and jump marks, trails and things in the air.
 - **PvP styles:** sword, crystal, mace, cart, axe and shield, spear, pot, and UHC and bow. One click sets the view, the
   particles and the HUD for that fight, such as smash damage while you fall with a mace, seconds above a lit TNT cart, or

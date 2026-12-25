@@ -1,28 +1,41 @@
 package com.vinixy.vista.fabric;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.vinixy.vista.core.Atlas;
 import com.vinixy.vista.core.Brush;
+import com.vinixy.vista.core.ElytraArt;
 import com.vinixy.vista.core.Motion;
 import com.vinixy.vista.core.Outfit;
 import com.vinixy.vista.core.Visuals;
+import com.vinixy.vista.fabric.mixin.EquipmentAccessor;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.resources.model.EquipmentClientInfo;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.slf4j.LoggerFactory;
@@ -30,6 +43,8 @@ import org.slf4j.LoggerFactory;
 /** What the local player wears: built in the background, moved with the player and kept painted. */
 public final class OutfitWear {
     private static final Identifier ID = VistaClient.id("outfit");
+    private static final Identifier WINGS = VistaClient.id("elytra");
+    private static final Identifier ELYTRA = Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
     private static final int SIZE = Outfit.SIZE;
     private static final double DEGREES = Math.PI / 180;
     /** Where a chestplate has the game push capes, and how much bigger a helmet is than the head. */
@@ -49,6 +64,11 @@ public final class OutfitWear {
 
     private static final Motion MOTION = new Motion();
     private static Ready worn;
+    /** The outfit whose cape is on the elytra, since when, and whether there is a picture. */
+    private static Ready wings;
+    private static long wingsAt;
+    private static boolean winged;
+    private static CompletableFuture<NativeImage> wingsComing;
     private static CompletableFuture<Ready> coming;
     private static long retryAt;
     private static DynamicTexture texture;
@@ -88,6 +108,7 @@ public final class OutfitWear {
         lastTick = now;
         follow(player);
         change(v, now);
+        wings(player, v, now);
         if (worn != null && now - lastSeen < IDLE_MILLIS) {
             // The very first picture came with the outfit, so this is null until something moves in it.
             if (worn.outfit.repaint(seconds(now)) != null) {
@@ -257,6 +278,7 @@ public final class OutfitWear {
             }
             mesh.place(pose.last());
             mesh.seat(state.isPassenger ? SADDLE : Double.MAX_VALUE);
+            moved.sit(state.isPassenger, SADDLE);
             w.outfit.drawBody(moved, elytra, solid, shine, towardsViewer(soft, pose));
             mesh.seat(Double.MAX_VALUE);
             pose.popPose();
@@ -273,6 +295,65 @@ public final class OutfitWear {
         mesh.submit(pose, collector, mesh.sheer, RenderTypes.entityTranslucent(ID));
         mesh.submit(pose, collector, mesh.shine, VistaTexture.light(ID));
         mesh.submit(pose, collector, mesh.soft, VistaTexture.light(VistaTexture.ID));
+    }
+
+    /** The game's elytra with the picture of the cape on them, or null when they should stay as they are. */
+    public static Identifier elytra(HumanoidRenderState state) {
+        boolean ready = winged && worn != null && VistaClient.settings().visuals.cape != Visuals.Cape.NONE;
+        return ready && state instanceof AvatarRenderState avatar && CosmeticsLayer.isMe(avatar)
+                && plain(state.chestEquipment) ? WINGS : null;
+    }
+
+    /** Whether these are the game's elytra. Servers and resource packs can have wings with other pictures. */
+    private static boolean plain(ItemStack chest) {
+        Equippable equippable = chest.get(DataComponents.EQUIPPABLE);
+        if (equippable == null || !equippable.assetId().equals(Optional.of(EquipmentAssets.ELYTRA))) {
+            return false;
+        }
+        return ((EquipmentAccessor) Minecraft.getInstance().getEntityRenderDispatcher()).vista$equipment()
+                .get(EquipmentAssets.ELYTRA).getLayers(EquipmentClientInfo.LayerType.WINGS).stream()
+                .allMatch(EquipmentClientInfo.Layer::usePlayerTexture);
+    }
+
+    /** Paints the elytra in the background once they are worn with another cape. */
+    private static void wings(LocalPlayer player, Visuals v, long now) {
+        if (wingsComing != null) {
+            if (!wingsComing.isDone()) {
+                return;
+            }
+            NativeImage image = wingsComing.join();
+            wingsComing = null;
+            winged = image != null;
+            if (winged) {
+                Pictures.upload(WINGS, image, false);
+            }
+        }
+        // The rainbow brings a new outfit several times a second. Such a large picture need not follow every time.
+        if (worn == null || worn == wings || !player.getItemBySlot(EquipmentSlot.CHEST).has(DataComponents.GLIDER)
+                || wings != null && v.rainbow && now - wingsAt < IDLE_MILLIS) {
+            return;
+        }
+        wings = worn;
+        wingsAt = now;
+        Outfit outfit = worn.outfit;
+        wingsComing = CompletableFuture.supplyAsync(() -> paintWings(outfit), Util.backgroundExecutor()).exceptionally(e -> {
+            LoggerFactory.getLogger("Vista").error("Could not paint the elytra", e);
+            return null;
+        });
+    }
+
+    private static NativeImage paintWings(Outfit outfit) {
+        try (InputStream in = Minecraft.getInstance().getResourceManager().open(ELYTRA);
+             NativeImage image = NativeImage.read(in)) {
+            int[] plain = new int[image.getWidth() * image.getHeight()];
+            for (int i = 0; i < plain.length; i++) {
+                plain[i] = image.getPixel(i % image.getWidth(), i / image.getWidth());
+            }
+            int[] pixels = outfit.elytra(plain, image.getWidth());
+            return pixels == null ? null : Pictures.image(pixels, ElytraArt.W, ElytraArt.H);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Turns flat glows to the viewer, seen from the space they are drawn in. */

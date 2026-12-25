@@ -243,6 +243,11 @@ final class Posters implements Piece {
         }
     }
 
+    @Override
+    public Pix picture() {
+        return art;
+    }
+
     // The slab
 
     @Override
@@ -266,9 +271,9 @@ final class Posters implements Piece {
     private void hang(Motion.Pose pose) {
         int last = pose.cape.length - 1;
         // Straight only works with nothing in the way.
-        boolean bends = wavy || pose.bulk != null;
+        boolean bends = wavy || pose.bulk != null || pose.seat < 2;
         double run = pose.time * (2.4 + 3 * pose.speed);
-        double swell = bends ? wind * (0.022 + 0.03 * pose.speed + 0.03 * pose.air) : 0;
+        double swell = pose.seat < 2 ? 0 : bends ? wind * (0.022 + 0.03 * pose.speed + 0.03 * pose.air) : 0;
         double[] top = pose.cape[0];
         double[] end = pose.cape[last - 2];
         double far = Math.max(1e-6, Math.sqrt(square(end[0] - top[0]) + square(end[1] - top[1]) + square(end[2] - top[2])));
@@ -300,7 +305,7 @@ final class Posters implements Piece {
             double[] f = frame[row];
             double s = (double) row / ROWS;
             // At the shoulders it is held level, further down it leans along.
-            double free = Math.min(1, s * 1.6);
+            double free = pose.seat < 2 ? 0 : Math.min(1, s * 1.6);
             double tx = (b[0] - a[0]) * 0.75 * free * free * (3 - 2 * free);
             double ty = b[1] - a[1];
             double tz = b[2] - a[2];

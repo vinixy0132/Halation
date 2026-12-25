@@ -11,6 +11,11 @@ interface Piece {
 
     void draw(Motion.Pose pose, Layers on);
 
+    /** The flat picture of a cape, for elytra. Null for everything else. */
+    default Pix picture() {
+        return null;
+    }
+
     /** Repaints moving pictures for this moment on the paper they came from. */
     default void repaint(double time, Paper paper) {
     }

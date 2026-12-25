@@ -114,6 +114,11 @@ final class Capes {
             collar = new Collar(design.neck, paper);
         }
 
+        @Override
+        public Pix picture() {
+            return outside.art;
+        }
+
         /** How far every pixel is from the sides and the hem, counted up to 4. */
         private int[] edges() {
             int[] out = new int[W * H];

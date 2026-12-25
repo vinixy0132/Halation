@@ -98,6 +98,11 @@ public final class Outfit {
         draw(head, pose, solid, shine, soft);
     }
 
+    /** The game's elytra picture with the cape on it, see ElytraArt. Null without a cape. */
+    public int[] elytra(int[] wing, int wingWidth) {
+        return cape == null ? null : ElytraArt.paint(cape.picture().c, cape.picture().w, wing, wingWidth);
+    }
+
     /** Pieces on the body: model space at the top of the body, whose back is at z = 0.125. Elytra hide wings and cape. */
     public void drawBody(Motion.Pose pose, boolean elytra, Brush solid, Brush shine, Brush soft) {
         // The tail goes first, because the cape lies on top of it.
@@ -112,10 +117,34 @@ public final class Outfit {
             if (pose.bulk != null) {
                 pose.cape = over(pose.cape, pose.bulk);
             }
+            if (pose.seat < 2) {
+                pose.cape = seated(pose.cape, pose.seat);
+            }
             draw(cape, pose, solid, shine, soft);
             pose.cape = free;
             draw(back, pose, solid, shine, soft);
         }
+    }
+
+    /** Lets a cape run out backwards in a soft bend instead of hanging through the saddle. Its parts keep their length. */
+    static double[][] seated(double[][] cape, double seat) {
+        double[][] out = new double[cape.length][];
+        out[0] = cape[0];
+        for (int i = 1; i < cape.length; i++) {
+            double[] from = out[i - 1];
+            double dx = cape[i][0] - cape[i - 1][0];
+            double dy = cape[i][1] - cape[i - 1][1];
+            double dz = cape[i][2] - cape[i - 1][2];
+            double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            // Close to the saddle it may only go down as far as there is room. Sitting, it hardly swings to the side.
+            double room = Math.clamp((seat - 0.03 - from[1]) / 0.3, 0, 1);
+            dx *= 0.35 * room;
+            dy = Math.min(dy, length * room * 0.98);
+            dz = Math.max(dz, Math.sqrt(Math.max(0, length * length - dx * dx - dy * dy)));
+            double scale = length / Math.max(1e-9, Math.sqrt(dx * dx + dy * dy + dz * dz));
+            out[i] = new double[] {from[0] + dx * scale, from[1] + dy * scale, from[2] + dz * scale};
+        }
+        return out;
     }
 
     /**

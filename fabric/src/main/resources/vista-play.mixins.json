@@ -4,6 +4,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "CombatPacketMixin",
+    "ElytraCapeMixin",
+    "EquipmentAccessor",
     "OutfitPreviewMixin",
     "PvpBlastMixin",
     "PvpCrystalMixin",
