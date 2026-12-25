@@ -18,7 +18,7 @@ For Minecraft 26.3 with Fabric. Press **Right Shift** in the game to open the me
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.3.
-2. Download `halation-0.6.0.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Download `halation-0.6.1.jar` from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    `vista-client-0.1.0.jar` if you had it; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4.

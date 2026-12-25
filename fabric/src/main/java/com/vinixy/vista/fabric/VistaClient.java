@@ -69,6 +69,7 @@ public final class VistaClient implements ClientModInitializer {
             }
         }
         QuickWheel.tick(minecraft);
+        zoomed &= minecraft.player != null;
     }
 
     public static VistaSettings settings() {

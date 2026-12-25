@@ -2,8 +2,8 @@ package com.vinixy.vista.core;
 
 /** Pictures of cosmetics and effects for the menu, made from the very shapes that are drawn in the game. */
 public final class Wardrobe {
-    private static final int[] FIGURE = {0xFF46545C};
-    private static final int[] GROUND = {0xFF39454B};
+    private static final int[] FIGURE = {0xFF4B4957};
+    private static final int[] GROUND = {0xFF3C3A47};
     private final int[] atlas;
 
     public Wardrobe(int[] atlasPixels) {

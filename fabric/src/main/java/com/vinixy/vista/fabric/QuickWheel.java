@@ -65,11 +65,6 @@ final class QuickWheel extends MenuBase {
         key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.vista.wheel", InputConstants.KEY_Z, category));
     }
 
-    /** The name of the key that opens the wheel. */
-    static String key() {
-        return key.getTranslatedKeyMessage().getString();
-    }
-
     static void tick(Minecraft minecraft) {
         while (key.consumeClick()) {
             if (minecraft.gui.screen() == null && VistaClient.settings().wheel) {

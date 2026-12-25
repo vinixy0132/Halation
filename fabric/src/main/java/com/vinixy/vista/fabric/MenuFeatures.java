@@ -66,6 +66,13 @@ final class MenuFeatures {
     record Group(MenuIcon icon, String name, List<Feature> features) {
     }
 
+    /** Where the lyrics were. */
+    private record Words(boolean bar, Set<LyricStage.Place> places) {
+    }
+
+    /** What a switched-off feature was set to, by its name, so that switching it on again brings that back. */
+    private static final Map<String, Object> LAST = new HashMap<>();
+
     private final Map<String, Tab> tabs = new HashMap<>();
     private final Set<Setting> used = Collections.newSetFromMap(new IdentityHashMap<>());
     final List<Group> groups;
@@ -119,10 +126,11 @@ final class MenuFeatures {
         return all;
     }
 
-    /** Everything on a page, without headings that would only repeat the name. */
+    /** Everything on a page, without notes that say where to look in the first menu. */
     private List<Setting> whole(String tab) {
         List<Setting> all = both(tabs.get(tab));
         used.addAll(all);
+        all.removeIf(s -> s instanceof Note && s.name.contains(", see "));
         return all;
     }
 
@@ -148,12 +156,11 @@ final class MenuFeatures {
     private Feature slider(MenuIcon icon, String name, String tab, String slider, double off, double usual, String... more) {
         List<Setting> settings = join(take(tab, slider), take(tab, more));
         Slider s = (Slider) settings.getFirst();
-        double[] last = {usual};
         return new Feature(icon, name, () -> s.get.getAsDouble() != off, on -> {
             if (!on) {
-                last[0] = s.get.getAsDouble();
+                LAST.put(name, s.get.getAsDouble());
             }
-            s.set.accept(on ? last[0] : off);
+            s.set.accept(on ? (double) LAST.getOrDefault(name, usual) : off);
         }, null, settings, null, tabs.get(tab).preview(), null);
     }
 
@@ -166,12 +173,11 @@ final class MenuFeatures {
     private <E extends Enum<E>> Feature item(MenuIcon icon, String name, Class<E> type, Supplier<E> get, Consumer<E> set,
                                              Show show, List<Setting> settings) {
         E[] all = type.getEnumConstants();
-        List<E> last = new ArrayList<>(List.of(all[1]));
         return new Feature(icon, name, () -> get.get() != all[0], on -> {
             if (!on) {
-                last.set(0, get.get());
+                LAST.put(name, get.get());
             }
-            set.accept(on ? last.getFirst() : all[0]);
+            set.accept(on ? type.cast(LAST.getOrDefault(name, all[1])) : all[0]);
         }, () -> Setting.label(get.get()), settings, show, null, null);
     }
 
@@ -194,7 +200,8 @@ final class MenuFeatures {
                 }, whole("Themes/Presets"), Show.FRONT, null),
                 value(MenuIcon.COLOUR, "Client look", () -> s.brand.title, take("Themes/Themes", "Look"), null, null),
                 same(MenuIcon.SUN, "Tools/Sight", "Fullbright", "Brightness"),
-                same(MenuIcon.VIEW, "Tools/Sight", "Free look", "Left Alt", "Hold Left Alt", "It switches itself off"),
+                same(MenuIcon.VIEW, "Tools/Sight", "Free look", "How the key works",
+                        "Look around while", "It switches itself off"),
                 value(MenuIcon.SEARCH, "Zoom", () -> number(s.zoomStrength) + "x", take("View", "Zoom", "Stretch"), null,
                         tabs.get("View").preview()),
                 toggle(MenuIcon.CUBE, "Block outline", "View", "Own outline", "Outline width", "Outline colour"),
@@ -261,8 +268,12 @@ final class MenuFeatures {
         List<Setting> totem = take("PvP/View", "Totem in hand", "Totem pop size", "Totem pop sparks", "Sparks in my colour",
                 "Light ring on a pop");
         Feature small = new Feature(MenuIcon.TOTEM, "Small totem", () -> p.popSize < 1 || p.heldTotem < 1, on -> {
-            p.popSize = on ? 0.4 : 1;
-            p.heldTotem = on ? 0.6 : 1;
+            if (!on) {
+                LAST.put("Small totem", new double[] {p.popSize, p.heldTotem});
+            }
+            double[] sizes = on ? (double[]) LAST.getOrDefault("Small totem", new double[] {0.4, 0.6}) : new double[] {1, 1};
+            p.popSize = sizes[0];
+            p.heldTotem = sizes[1];
         }, null, totem, null, tabs.get("PvP/View").preview(), null);
         return List.of(
                 value(MenuIcon.PVP, "PvP style", () -> p.style().title, whole("PvP/Styles"), null, tabs.get("PvP/Styles").preview()),
@@ -302,12 +313,14 @@ final class MenuFeatures {
         for (HudElement e : s.elements) {
             if (e.id.equals("lyrics")) {
                 List<Setting> where = join(whole("HUD/Lyrics").stream().filter(Toggle.class::isInstance).toList(), words);
-                all.add(new Feature(MenuIcon.WORDS, "Lyrics", s::lyrics, on -> {
-                    s.lyricBar(on);
+                all.add(new Feature(MenuIcon.WORDS, "Lyrics", () -> s.lyricBar() || !s.lyricPlaces().isEmpty(), on -> {
                     if (!on) {
-                        for (LyricStage.Place place : LyricStage.Place.values()) {
-                            s.lyrics(place, false);
-                        }
+                        LAST.put("Lyrics", new Words(s.lyricBar(), Set.copyOf(s.lyricPlaces())));
+                    }
+                    Words last = (Words) LAST.getOrDefault("Lyrics", new Words(true, Set.of()));
+                    s.lyricBar(on && last.bar);
+                    for (LyricStage.Place place : LyricStage.Place.values()) {
+                        s.lyrics(place, on && last.places.contains(place));
                     }
                 }, null, where, null, tabs.get("HUD/Lyrics").preview(), null));
             } else {

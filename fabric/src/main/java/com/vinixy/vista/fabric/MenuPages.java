@@ -113,7 +113,7 @@ final class MenuPages {
                 new Heading("How the menu opens"), new MenuChoice(),
                 new Heading("Quick wheel"),
                 new Toggle("Quick wheel", () -> s.wheel, b -> s.wheel = b),
-                new Note("Hold " + QuickWheel.key() + ", move to a favourite and let go. It works next to every menu. The key "
+                new Note("Hold " + ToolKit.key("wheel") + ", move to a favourite and let go. It works next to every menu. The key "
                         + "can be changed in the game's controls."),
                 new Chips("On the wheel, up to " + Quick.MOST, chips)), List.of());
     }
@@ -381,10 +381,10 @@ final class MenuPages {
                 }, MenuPages::percent),
                 new Heading("Look around"),
                 new Toggle("Free look", () -> t.freeLook, b -> t.freeLook = b),
-                new Chips("Left Alt", List.of(
+                new Chips("How the key works", List.of(
                         new Chip("Hold", () -> !t.freeLookToggle, () -> t.freeLookToggle = false),
                         new Chip("Press once", () -> t.freeLookToggle, () -> t.freeLookToggle = true))),
-                new Note("Hold Left Alt and look around while you keep facing the same way."),
+                new Note("Look around while you keep facing the same way, with " + ToolKit.key("freelook") + "."),
                 new Note("It switches itself off on servers whose rules forbid it: Hypixel, The Hive and MCC Island."));
         List<Setting> particles = new ArrayList<>();
         particles.add(new Toggle("Crits in my colour", () -> t.tintCrits, b -> t.tintCrits = b));

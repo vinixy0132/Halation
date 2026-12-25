@@ -47,10 +47,10 @@ final class MenuWeapons extends MenuPreview {
         MenuTiles<Knife> shapes = new MenuTiles<>("Shape", MenuTiles.Kind.SHELF, List.of(Knife.values()), () -> w.knife,
                 k -> w.knife = k, k -> k.title, k -> null,
                 (k, width, height, moving) -> k == Knife.NONE ? WeaponLook.tile(Kind.SWORD, w.sword)
-                        : knife(k, w.sword, width, height));
+                        : knife(k, w.sword, width, height)).framed(k -> k == Knife.NONE);
         MenuTiles<Finish> skins = new MenuTiles<>("Skin", MenuTiles.Kind.SHELF, List.of(Finish.values()), () -> w.finish(kind),
                 f -> w.finish(kind, f), f -> f == Finish.NONE && knife(w) ? "Bare Steel" : f.title, f -> f == Finish.NONE && !knife(w) ? MenuIcon.NONE : null,
-                (f, width, height, moving) -> knife(w) ? knife(w.knife, f, width, height) : WeaponLook.tile(kind, f));
+                (f, width, height, moving) -> knife(w) ? knife(w.knife, f, width, height) : WeaponLook.tile(kind, f)).framed(f -> !knife(w));
         Chips kinds = new Chips("Weapon", Arrays.stream(Kind.values())
                 .map(k -> new Chip(k.title, () -> kind == k, () -> kind = k)).toList());
         List<Setting> look = List.of(
@@ -59,7 +59,7 @@ final class MenuWeapons extends MenuPreview {
                 new Toggle("Flourish when drawn", () -> w.draw, b -> w.draw = b),
                 new Toggle("Sounds", () -> w.inspectSounds, b -> w.inspectSounds = b),
                 new Toggle("Name on the screen", () -> w.caption, b -> w.caption = b),
-                new Note("Press V to inspect. Hold it to keep looking. Attacking always comes first."));
+                new Note("Press " + ToolKit.key("inspect") + " to inspect. Hold it to keep looking. Attacking always comes first."));
         List<Setting> details = List.of(
                 new Toggle("Weapon skins", () -> w.enabled, b -> w.enabled = b),
                 new Slider("Wear", 0, 1, 0.01, () -> w.wear, d -> w.wear = d, Weapons::wearTitle),

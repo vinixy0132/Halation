@@ -2,9 +2,10 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Clutter;
 import com.vinixy.vista.core.Colors;
-import com.vinixy.vista.core.Tools.Kind;
 import com.vinixy.vista.core.Tools;
+import com.vinixy.vista.core.Tools.Kind;
 import java.util.Locale;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -43,7 +44,7 @@ final class MenuTools extends MenuPreview {
         String topic = hint.isEmpty() ? first : hint;
         switch (topic) {
             case REMOVED, "Preset" -> clutter(canvas, t, seconds, x, y, width, height);
-            case "Free look", "Left Alt" -> freeLook(canvas, theme, t, seconds, x, y, width, height);
+            case "Free look", "How the key works" -> freeLook(canvas, theme, t, seconds, x, y, width, height);
             case "Show around", "Box colour", "Aimed at", "Line width" -> boxes(canvas, t, seconds, x, y, width, height);
             case "Sprint", "Sneak stays on" -> keys(canvas, theme, t, topic, seconds, x, y, width, height);
             case "Sound", "Volume" -> sound(canvas, theme, t, seconds, x, y, width, height);
@@ -87,7 +88,7 @@ final class MenuTools extends MenuPreview {
         line(canvas, cx, cy + r * 0.5, cx, cy - r * 0.6, r * 0.16, Colors.WHITE);
         line(canvas, cx, cy - r * 0.62, cx - r * 0.32, cy - r * 0.2, r * 0.16, Colors.WHITE);
         line(canvas, cx, cy - r * 0.62, cx + r * 0.32, cy - r * 0.2, r * 0.16, Colors.WHITE);
-        key(canvas, theme, "Left Alt", x + width / 2, y + height - 19, t.freeLook);
+        key(canvas, theme, KeyMapping.get("key.vista.freelook").getTranslatedKeyMessage().getString(), x + width / 2, y + height - 19, t.freeLook);
     }
 
     private static void key(GuiCanvas canvas, MenuColors theme, String name, int centre, int y, boolean down) {

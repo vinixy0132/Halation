@@ -81,9 +81,9 @@ final class MenuColors {
         return light < 0.56 ? Colors.WHITE : ink();
     }
 
-    /** The knob of a switch that is on. The menus over the world have white ones. */
+    /** The knob of a switch that is on. The menus over the world have white ones wherever those can be seen. */
     int knob() {
-        return white ? Colors.WHITE : ink();
+        return white ? title() : ink();
     }
 
     /** For writing on top of the accent. */

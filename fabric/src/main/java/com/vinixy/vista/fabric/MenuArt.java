@@ -379,7 +379,7 @@ final class MenuArt {
 
     static int[] aura(Visuals.Aura aura, double seconds, int color, int width, int height) {
         Thumbnail t = new Thumbnail(width, height).view(24, PITCH, 2.6, 0, 0.5);
-        t.solid(new int[] {0xFF46545C}, 1, MenuArt::body);
+        t.solid(new int[] {0xFF4B4957}, 1, MenuArt::body);
         Brush[] out = new Brush[1];
         t.glow(atlas(), Atlas.SIZE, b -> out[0] = upright(b, 24, PITCH));
         Motes.aura(aura, (long) (seconds * 1000), 0, 0, 0, color, out[0].moved(0, -1.5, 0));

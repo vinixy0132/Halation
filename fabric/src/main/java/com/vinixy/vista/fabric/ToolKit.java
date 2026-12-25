@@ -30,6 +30,12 @@ public final class ToolKit {
     private ToolKit() {
     }
 
+    /** What a key of this mod is called on the player's keyboard, after they may have changed it. */
+    static String key(String name) {
+        KeyMapping key = KeyMapping.get("key.vista." + name);
+        return key.isUnbound() ? "a key you pick in the controls" : key.getTranslatedKeyMessage().getString();
+    }
+
     static void register(KeyMapping.Category category) {
         bright = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.vista.fullbright", InputConstants.KEY_B, category));

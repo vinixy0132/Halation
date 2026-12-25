@@ -5,6 +5,7 @@ import com.vinixy.vista.core.Colors;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.resources.Identifier;
 
@@ -24,6 +25,8 @@ final class MenuTiles<E> extends Setting {
         Identifier get(E item, int width, int height, double moving);
     }
 
+    /** Items whose picture is square and reaches its own edges, so it needs room around it. */
+    private Predicate<E> framed = item -> false;
     private final Kind kind;
     private final List<E> items;
     private final Supplier<E> get;
@@ -70,6 +73,11 @@ final class MenuTiles<E> extends Setting {
     int height(int width) {
         int rows = (items.size() + columns(width) - 1) / columns(width);
         return rows * (tileHeight(width) + GAP) + 4;
+    }
+
+    MenuTiles<E> framed(Predicate<E> which) {
+        framed = which;
+        return this;
     }
 
     @Override
@@ -127,7 +135,13 @@ final class MenuTiles<E> extends Setting {
                 double pulse = 0.05 + 0.04 * Math.sin(System.currentTimeMillis() / 260.0 - i * 0.6);
                 canvas.panel(x + w / 2 - 9, y + room / 2 - 2, 18, 3, 1, Colors.fade(Colors.WHITE, pulse * 2));
             } else {
-                canvas.picture(id, x + inside, y + inside, pw, ph, Colors.fade(Colors.WHITE, seen[i]));
+                int color = Colors.fade(Colors.WHITE, seen[i]);
+                if (framed.test(item)) {
+                    int size = Math.min(pw, ph) - 6;
+                    canvas.picture(id, x + (w - size) / 2, y + 1 + (room - size) / 2, size, size, color);
+                } else {
+                    canvas.picture(id, x + inside, y + inside, pw, ph, color);
+                }
             }
         }
         int bright = kind == Kind.CARD ? theme.text() : theme.accent();

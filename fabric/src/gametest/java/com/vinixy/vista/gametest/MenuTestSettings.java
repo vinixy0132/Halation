@@ -64,7 +64,7 @@ public final class MenuTestSettings extends MenuTestMouse {
         check(t.fullbright, "no fullbright");
         slide("Brightness", 0.5);
         check(t.brightness == 0.55, "the brightness is " + t.brightness);
-        chip("Left Alt", "Press once");
+        chip("How the key works", "Press once");
         check(t.freeLookToggle, "free look still wants to be held");
         picture("tools-sight");
         tab(1);
