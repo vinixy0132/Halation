@@ -1,15 +1,19 @@
 # Builds both jars and publishes them when a tag such as v0.7.0 is pushed. The mod looks for new versions there.
+# A change to release-notes.md alone only changes the text of the version that is out.
 name: Release
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    branches: [main]
+    paths: [release-notes.md]
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -30,3 +34,19 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --draft --title "Halation $version" --notes-file release-notes.md \
             old/build/libs/halation-mc*-"$version".jar fabric/build/libs/halation-mc*-"$version".jar
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+  text:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Change the text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(sed -n 's/^version=//p' gradle.properties)"
+          # The notes for the next version can be there before its tag is.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" --notes-file release-notes.md
+          fi
