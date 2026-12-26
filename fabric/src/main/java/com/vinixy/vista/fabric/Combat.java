@@ -46,6 +46,8 @@ public final class Combat {
     private static final long CREDIT = 5000;
     /** The game lets nothing be hurt again sooner than this, so faster clicks are not hits. */
     private static final long PAUSE = 450;
+    /** A totem this soon after your blow was used because of it. */
+    private static final long FRESH = 1500;
     /** How far away others may fall and still get an effect. */
     private static final double NEARBY = 64;
     private static final int MOST_SOUNDS = 48;
@@ -104,6 +106,7 @@ public final class Combat {
         if (living == null || living.isDeadOrDying()) {
             return;
         }
+        Moments.strike(player, living);
         long now = Util.getMillis();
         Foe foe = foe(living, now);
         if (now - foe.shown < PAUSE) {
@@ -175,6 +178,8 @@ public final class Combat {
     }
 
     public static void saved(Entity e) {
+        Foe foe = FOES.get(e.getId());
+        Moments.saved(e, foe != null && foe.entity == e && Util.getMillis() - foe.struck < FRESH);
         if (VistaClient.settings().pvp.popRing) {
             EffectsLayer.EFFECTS.pop(e.getX(), e.getY(), e.getZ(), Util.getMillis());
         }

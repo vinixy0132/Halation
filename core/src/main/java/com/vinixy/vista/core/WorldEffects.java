@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class WorldEffects {
     private static final int LIMIT = 48;
     private static final double POP = 1.1;
+    private static final double WAVE = 0.85;
 
     /** One running effect. what is a jump style, a hit effect, a kill effect or null for a totem ring. */
     private record Run(Object what, double x, double y, double z, double width, double height, long born, Room room) {
@@ -18,6 +19,7 @@ public final class WorldEffects {
                 case HitEffect h -> h.seconds;
                 case KillEffect k -> k.seconds;
                 case Visuals.JumpStyle j -> JumpEffects.SECONDS;
+                case Wave w -> WAVE;
                 case null, default -> POP;
             };
         }
@@ -82,6 +84,14 @@ public final class WorldEffects {
     /** A totem saved someone standing here. */
     public void pop(double x, double y, double z, long now) {
         add(new Run(null, x, y, z, 0.3, 1.8, now, new Room(ground, x, y, z, 3, true, false)));
+    }
+
+    private record Wave(double power) {
+    }
+
+    /** A mace came down here with this much power, from 0 to 1. */
+    public void wave(double x, double y, double z, double power, long now) {
+        add(new Run(new Wave(power), x, y, z, 0.3, 1.8, now, new Room(ground, x, y, z, 2 + 3 * power, true, false)));
     }
 
     /** Any but the first two, which are "none" and "random". */
@@ -152,6 +162,7 @@ public final class WorldEffects {
             case HitEffect h -> HitEffects.draw(h, s, t);
             case KillEffect k -> KillEffects.draw(k, s, t);
             case Visuals.JumpStyle j -> JumpEffects.draw(j, s, t);
+            case Wave w -> wave(s, t / WAVE, w.power);
             case null, default -> pop(s, t / POP);
         }
     }
@@ -165,6 +176,26 @@ public final class WorldEffects {
 
     private static double distance(Step s, double x, double y, double z) {
         return Math.sqrt((s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) + (s.z - z) * (s.z - z));
+    }
+
+    /** One sharp ring races outwards and throws up sparks that fall back. */
+    private static void wave(Scene s, double t, double power) {
+        double far = 1.6 + 2.6 * power;
+        int hot = Colors.mix(s.color, Colors.WHITE, 0.55);
+        double out = 1 - Math.pow(1 - t, 3);
+        double left = 1 - t;
+        s.glow.ground(Atlas.Sprite.RING, 0, 0.03, 0, far * out, 0, Colors.fade(hot, left * left));
+        s.glow.ground(Atlas.Sprite.DOUBLE_RING, 0, 0.04, 0, far * 0.72 * out, out * 0.8, Colors.fade(s.color, 0.8 * left * left));
+        s.glow.ground(Atlas.Sprite.GLOW, 0, 0.03, 0, far * 0.8, 0, Colors.fade(s.color, 0.75 * left * left * left));
+        int sparks = (int) (18 + 26 * power);
+        for (int i = 0; i < sparks; i++) {
+            double own = Math.clamp(t * (1.1 + 0.5 * s.rnd(i, 41)), 0, 1);
+            double angle = i * 2.399963 + s.rnd(i, 42);
+            double r = far * (0.25 + 0.75 * s.rnd(i, 43)) * (1 - Math.pow(1 - own, 2));
+            double high = (0.5 + 1.1 * s.rnd(i, 44)) * power * 4 * own * (1 - own);
+            s.light(Atlas.Sprite.SPARK, Math.cos(angle) * r, 0.06 + high, Math.sin(angle) * r, 0.05 + 0.09 * (1 - own), angle,
+                    Colors.fade(i % 4 == 0 ? Colors.WHITE : hot, 1 - own * own));
+        }
     }
 
     /** Two rings run outwards on the ground while sparks spiral up. */

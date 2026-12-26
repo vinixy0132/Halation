@@ -50,7 +50,8 @@ public final class MenuTest extends MenuTestMouse {
         String[] tabs = {"Head", "Wings", "Cape", "Tail", "Suit", "Companion", "Aura"};
         for (int i = 0; i < tabs.length; i++) {
             tab(i);
-            tile(tabs[i], i == 1 ? Visuals.BackCosmetic.VOID_WINGS.ordinal() : 2);
+            // The own picture comes second on the shelf of capes, but not in the list.
+            tile(tabs[i], i == 1 ? Visuals.BackCosmetic.VOID_WINGS.ordinal() : i == 2 ? 3 : 2);
             picture("wear-" + tabs[i].toLowerCase(Locale.ROOT));
         }
         check(v.head.ordinal() == 2 && v.back == Visuals.BackCosmetic.VOID_WINGS && v.cape.ordinal() == 2

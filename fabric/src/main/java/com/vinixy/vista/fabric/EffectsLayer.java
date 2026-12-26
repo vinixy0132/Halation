@@ -40,8 +40,10 @@ final class EffectsLayer {
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(this::draw);
         // The game's own cape would stick out of the one that is worn over it.
-        LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state ->
-                VistaClient.settings().visuals.cape == Visuals.Cape.NONE || !CosmeticsLayer.isMe(state));
+        LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER.register(state -> {
+            OutfitWear wear = OutfitWear.of(state);
+            return wear == null || !wear.caped();
+        });
     }
 
     /** Plays every kill effect to nobody, which builds its models. Otherwise the first kill would stop the game shortly. */
@@ -59,7 +61,8 @@ final class EffectsLayer {
     }
 
     private void tick(Minecraft minecraft) {
-        OutfitWear.tick(minecraft);
+        OutfitWear.ME.tick(minecraft.player, VistaClient.settings().visuals);
+        Guests.tick(minecraft);
         ground.nextTick();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.level != level) {

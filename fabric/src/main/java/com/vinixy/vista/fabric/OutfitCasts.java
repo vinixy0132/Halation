@@ -361,6 +361,11 @@ final class OutfitCasts {
         }
     }
 
+    /** See {@link OutfitMesh#move}. */
+    void move(Matrix4f way) {
+        OutfitMesh.move(way, corners, size * CORNER, CORNER, 3);
+    }
+
     /** Draws the models themselves. */
     void solid(PoseStack.Pose ignored, VertexConsumer out) {
         for (int n = 0; n < count; n++) {

@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "FeelChatMixin",
+    "FeelDropsMixin",
+    "FeelHandMixin",
+    "FeelHotbarMixin",
+    "FeelItemMixin",
+    "FeelItemStateMixin",
+    "FeelRainMixin",
+    "FeelSkyAirMixin",
+    "FeelSkyMixin",
+    "FeelSkyTimeMixin",
+    "FeelTiltMixin",
+    "FeelViewMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

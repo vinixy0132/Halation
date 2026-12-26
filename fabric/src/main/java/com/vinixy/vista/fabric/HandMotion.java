@@ -3,6 +3,8 @@ package com.vinixy.vista.fabric;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.vinixy.vista.core.ArmSwing;
+import com.vinixy.vista.core.Knife;
+import com.vinixy.vista.core.SwingStyle;
 import com.vinixy.vista.core.Tools;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -80,6 +82,22 @@ public final class HandMotion {
     /** With a sword in hand the sword does the blocking, so the shield is not drawn. */
     public static boolean hidesShield(FirstPersonHandsAndItemsRenderState hands) {
         return ToolKit.tools().swordBlock && hands.offHandItem.is(Items.SHIELD) && hands.mainHandItem.is(ItemTags.SWORDS);
+    }
+
+    /** Draws a hit in the chosen way. False when the game should draw its own. at runs from 0 to 1. */
+    public static boolean swing(PoseStack pose, int side, float at) {
+        SwingStyle style = VistaClient.settings().feel.swing;
+        // Knives have moves of their own.
+        if (style == SwingStyle.NORMAL || WeaponLook.knife() != Knife.NONE) {
+            return false;
+        }
+        SwingStyle.Pose p = style.pose(at);
+        pose.translate(side * p.x(), p.y(), p.z());
+        pose.rotateDegrees(Axis.YP, side * (float) (45 + p.yaw()));
+        pose.rotateDegrees(Axis.ZP, side * (float) p.roll());
+        pose.rotateDegrees(Axis.XP, (float) p.pitch());
+        pose.rotateDegrees(Axis.YP, side * -45F);
+        return true;
     }
 
     /** The pose the game still has for a blocking item that is not a shield. */

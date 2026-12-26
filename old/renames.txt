@@ -43,7 +43,7 @@ graphics\.item\( => graphics.renderItem(
 import net\.fabricmc.*PictureInPictureRendererRegistry => import net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry
 PictureInPictureRendererRegistry\.register\(context -> new MenuScene\.Renderer\(\)\) => SpecialGuiElementRegistry.register(context -> new MenuScene.Renderer(context.vertexConsumers()))
 s\.scoreText = null; => if (s instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) a.scoreText = null;
-[BodyFacts]
+[BodyFacts AirLook]
 getOverworldClockTime => getDayTime
 [Clicks]
 options\.(\w+)\.matches\(key\) => net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(options.$1).equals(key)
@@ -87,11 +87,11 @@ foil && glint \? RenderTypes\.entitySolidGlint\(picture\)$ => RenderTypes.entity
 ^ +: RenderTypes\.entitySolid\(picture\), (\(last.*light\)\);)$ =>                 $1 if (foil && glint) collector.submitCustomGeometry(pose, RenderTypes.entityGlint(), $1
 
 # The places in the game that the mod changes.
-[HandsRendererMixin ToolsHandHeightMixin]
+[HandsRendererMixin ToolsHandHeightMixin FeelHandMixin]
 client\.renderer\.FirstPersonHandsAndItemsRenderer|client\.player\.FirstPersonHandsAndItems => client.renderer.ItemInHandRenderer
 FirstPersonHandsAndItemsRenderer|FirstPersonHandsAndItems => ItemInHandRenderer
 submitArmWithItem => renderArmWithItem
-[HudMixin ToolsPumpkinMixin]
+[HudMixin ToolsPumpkinMixin FeelHotbarMixin]
 client\.gui\.Hud; => client.gui.Gui;
 client/gui/Hud; => client/gui/Gui;
 Hud\.class => Gui.class
@@ -99,6 +99,18 @@ Hud self => Gui self
 extractCrosshair => renderCrosshair
 extractCameraOverlays => renderCameraOverlays
 extractTextureOverlay => renderTextureOverlay
+extractItemHotbar => renderItemHotbar
+extractSlot => renderSlot
+[FeelChatMixin]
+"extractRenderState\(.*Z\)V" => "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V"
+[FeelSkyMixin FeelSkyTimeMixin]
+^import net\.minecraft\.world\.clock\.ClockManager;$ => import java.util.function.LongSupplier;
+\bClockManager\b => LongSupplier
+addDynamicLayers => addDefaultLayers
+[OutfitShare]
+serverboundPlay => playC2S
+clientboundPlay => playS2C
+ClientboundPlayChannelEvents => S2CPlayChannelEvents
 [SkinGraphicsMixin SkinTitleMixin]
 GuiGraphics;text\( => GuiGraphics;drawString(
 "text\( => "drawString(

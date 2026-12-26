@@ -1,5 +1,6 @@
 package com.vinixy.vista.fabric;
 
+import com.vinixy.vista.core.Feel;
 import com.vinixy.vista.core.HitEffect;
 import com.vinixy.vista.core.HudElement;
 import com.vinixy.vista.core.KillEffect;
@@ -7,6 +8,7 @@ import com.vinixy.vista.core.Knife;
 import com.vinixy.vista.core.LyricStage;
 import com.vinixy.vista.core.Preset;
 import com.vinixy.vista.core.Pvp;
+import com.vinixy.vista.core.Share;
 import com.vinixy.vista.core.SkyPreset;
 import com.vinixy.vista.core.Tools;
 import com.vinixy.vista.core.VistaSettings;
@@ -201,8 +203,11 @@ final class MenuFeatures {
         return List.of(
                 value(MenuIcon.THEMES, "Theme", () -> Setting.label(v.theme), take("Themes/Themes", "Theme", "A theme also"),
                         Show.FRONT, null),
-                value(MenuIcon.SKY, "Sky", () -> v.sky == SkyPreset.CUSTOM ? "My colours" : Setting.label(v.sky), whole("Sky"),
+                value(MenuIcon.SKY, "Sky", () -> v.sky == SkyPreset.CUSTOM ? "My colours" : Setting.label(v.sky), whole("Sky/Skies"),
                         null, null),
+                value(MenuIcon.CLOCK, "Time of day", () -> Setting.label(s.feel.daytime),
+                        take("Sky/Weather", "Time of day", "My own hour"), null, null),
+                value(MenuIcon.SNOW, "Weather", () -> Setting.label(s.feel.weather), take("Sky/Weather", "Weather"), null, null),
                 value(MenuIcon.PRESETS, "Presets", () -> {
                     Preset preset = s.preset();
                     return preset == null ? "My own" : preset.title;
@@ -215,6 +220,8 @@ final class MenuFeatures {
                         "Look around while", "It switches itself off"),
                 value(MenuIcon.SEARCH, "Zoom", () -> number(s.zoomStrength) + "x", take("View", "Zoom", "Stretch"), null,
                         tabs.get("View").preview()),
+                slider(MenuIcon.RUN, "Motion blur", "View", "Motion blur", 0, 0.5),
+                toggle(MenuIcon.DROP, "Lying items", "View", "Items lie on the ground"),
                 toggle(MenuIcon.CUBE, "Block outline", "View", "Own outline", "Outline width", "Outline colour"),
                 value(MenuIcon.MENU, "Menu", () -> s.menu.title, whole("Themes/Menu"), null, null),
                 value(MenuIcon.GET, "Updates", Updates::brief, whole("Themes/Updates"), null, null));
@@ -244,6 +251,9 @@ final class MenuFeatures {
         used.addAll(foot);
         all.add(value(MenuIcon.COLOUR, "Colours", () -> v.rainbow ? "Rainbow" : v.ownColors ? "Original" : "My own", foot,
                 Show.FRONT, null));
+        Share share = VistaClient.settings().share;
+        all.add(value(MenuIcon.WEAR, "Friends", () -> share.mine ? share.others ? "Both" : "They see mine"
+                : share.others ? "I see theirs" : "Off", whole("Wear/Friends"), Show.FRONT, null));
         all.add(action(MenuIcon.NONE, "Take all off", MenuPages::undress));
         return all;
     }
@@ -287,6 +297,15 @@ final class MenuFeatures {
             p.popSize = sizes[0];
             p.heldTotem = sizes[1];
         }, null, totem, null, tabs.get("PvP/View").preview(), null);
+        Feel f = s.feel;
+        Feature moments = new Feature(MenuIcon.MACE, "Big moments", () -> f.smash || f.pop, on -> {
+            if (!on) {
+                LAST.put("Big moments", new boolean[] {f.smash, f.pop});
+            }
+            boolean[] last = (boolean[]) LAST.getOrDefault("Big moments", new boolean[] {true, true});
+            f.smash = on && last[0];
+            f.pop = on && last[1];
+        }, null, take("PvP/View", "Push on a mace smash", "Push on a totem pop", "How strong"), null, tabs.get("PvP/View").preview(), null);
         return List.of(
                 value(MenuIcon.PVP, "PvP style", () -> p.style().title, whole("PvP/Styles"), null, tabs.get("PvP/Styles").preview()),
                 slider(MenuIcon.FIRE, "Low fire", "PvP/View", "Low fire", 0, 0.36),
@@ -294,12 +313,15 @@ final class MenuFeatures {
                 small,
                 slider(MenuIcon.SHAKE, "Hurt shake", "PvP/View", "Hurt shake", 0, 1),
                 slider(MenuIcon.BOOM, "Explosions", "PvP/View", "Explosion clouds", 0, 100, "Remove explosions"),
+                moments,
                 toggle(MenuIcon.HEART, "Low health edge", "PvP/View", "Red edge"),
                 toggle(MenuIcon.DROP, "Hit colour", "PvP/View", "My own hit colour", "Hit colour"),
                 toggle(MenuIcon.CRYSTAL, "Still crystals", "PvP/View", "Crystals stand still", "End crystal size"),
                 item(MenuIcon.CUBE, "Hitboxes", Tools.Boxes.class, () -> t.boxes, b -> t.boxes = b, null, whole("Tools/Boxes")),
                 same(MenuIcon.WEAPONS, "Tools/Fight", "Sword block"),
                 same(MenuIcon.HAND, "Tools/Fight", "Swing while using", "Swing speed"),
+                value(MenuIcon.HAND, "Swing style", () -> Setting.label(s.feel.swing), take("Tools/Fight", "Swing style"), null, null),
+                toggle(MenuIcon.CRYSTAL, "Glass hands", "View", "Glass hands", "How clear"),
                 same(MenuIcon.HAND, "Tools/Fight", "Steady hand"),
                 toggle(MenuIcon.HAND, "Hand position", "View", "Own hand position", "Hand size", "Hand outward", "Hand height",
                         "Hand closer"),
@@ -343,6 +365,8 @@ final class MenuFeatures {
         all.add(value(MenuIcon.COLOUR, "HUD colours", () -> "", take("HUD/Parts", "Accent", "Text", "Background",
                 "Background strength"), null, tabs.get("HUD/Parts").preview()));
         all.add(slider(MenuIcon.PUMPKIN, "Pumpkin frame", "Tools/Screen", "Pumpkin frame", 0, 1));
+        all.add(same(MenuIcon.BAR, "Tools/Screen", "Gliding hotbar"));
+        all.add(same(MenuIcon.WORDS, "Tools/Screen", "Sliding chat"));
         all.add(same(MenuIcon.LIST, "Tools/Screen", "Scoreboard"));
         all.add(same(MenuIcon.BAR, "Tools/Screen", "Boss bars"));
         all.add(same(MenuIcon.NAME, "Tools/Screen", "My own name"));

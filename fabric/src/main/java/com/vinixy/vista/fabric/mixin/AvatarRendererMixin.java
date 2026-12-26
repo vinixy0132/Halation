@@ -2,6 +2,7 @@ package com.vinixy.vista.fabric.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.vinixy.vista.fabric.CosmeticsLayer;
+import com.vinixy.vista.fabric.OutfitWear;
 import com.vinixy.vista.fabric.SuitShell;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -34,6 +35,7 @@ abstract class AvatarRendererMixin extends LivingEntityRenderer<LivingEntity, Av
             + "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void vista$suitOverArmour(Avatar avatar, AvatarRenderState state, float part, CallbackInfo ci) {
         SuitShell.replaceArmour(state);
+        OutfitWear.liftName(state);
     }
 
     /** Suits cover the arm in first person too. */

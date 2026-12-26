@@ -4,7 +4,11 @@ import java.util.Arrays;
 
 /** The texture all pictures of an outfit are painted on. */
 final class Paper {
-    final int[] pixels = new int[Outfit.SIZE * Outfit.HEIGHT];
+    /** Grows in steps of so many rows. Few outfits need the whole texture, and other players wear some too. */
+    private static final int STEP = 256;
+
+    /** Rows below are empty. */
+    int[] pixels = new int[Outfit.SIZE * STEP];
     /** How far down each column is taken. */
     private final int[] line = new int[Outfit.SIZE];
     boolean changed = true;
@@ -32,6 +36,11 @@ final class Paper {
         }
         if (least > Outfit.HEIGHT - h) {
             throw new IllegalStateException("The outfit's texture is full");
+        }
+        // One row more, because the lower edge of a picture is already the beginning of the next row.
+        int rows = Math.min(Outfit.HEIGHT, (least + h + STEP) / STEP * STEP);
+        if (rows * Outfit.SIZE > pixels.length) {
+            pixels = Arrays.copyOf(pixels, rows * Outfit.SIZE);
         }
         Arrays.fill(line, best, Math.min(Outfit.SIZE, best + w + 1), least + h + 1);
         return new int[] {best, least};

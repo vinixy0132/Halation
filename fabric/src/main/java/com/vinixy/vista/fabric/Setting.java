@@ -65,6 +65,56 @@ abstract class Setting {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
+    /** A setting that is only there while it makes sense. */
+    static final class When extends Setting {
+        private final BooleanSupplier now;
+        private final Setting inner;
+
+        When(BooleanSupplier now, Setting inner) {
+            super(inner.name);
+            this.now = now;
+            this.inner = inner;
+        }
+
+        @Override
+        int height(int width) {
+            return now.getAsBoolean() ? inner.height(width) : 0;
+        }
+
+        @Override
+        List<String> items() {
+            return now.getAsBoolean() ? inner.items() : List.of();
+        }
+
+        @Override
+        void draw(GuiCanvas canvas, MenuColors theme, int x, int y, int width, double mouseX, double mouseY, double seconds) {
+            if (now.getAsBoolean()) {
+                inner.hover = hover;
+                inner.draw(canvas, theme, x, y, width, mouseX, mouseY, seconds);
+            }
+        }
+
+        @Override
+        void press(double x, double y, int width) {
+            inner.press(x, y, width);
+        }
+
+        @Override
+        void drag(double x, int width) {
+            inner.drag(x, width);
+        }
+
+        @Override
+        boolean reacts(double x, double y, int width) {
+            return now.getAsBoolean() && inner.reacts(x, y, width);
+        }
+
+        @Override
+        String topic() {
+            return inner.topic();
+        }
+    }
+
     /** A headline between groups of settings. */
     static final class Heading extends Setting {
         Heading(String name) {

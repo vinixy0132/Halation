@@ -71,7 +71,7 @@ final class MenuUpdate extends Setting {
                 Colors.mix(theme.text(), theme.ink(), lit), true);
     }
 
-    private static void fitted(GuiCanvas canvas, String text, int x, int line, int room, int argb, boolean bold) {
+    static void fitted(GuiCanvas canvas, String text, int x, int line, int room, int argb, boolean bold) {
         canvas.scaled(text, x, line, Math.min(1, (double) room / canvas.textWidth(text, bold)), argb, bold);
     }
 

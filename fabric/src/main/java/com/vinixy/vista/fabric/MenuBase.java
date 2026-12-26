@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.vinixy.vista.core.Colors;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -397,6 +398,11 @@ abstract class MenuBase extends Screen {
 
     void click() {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.25F, 0.12F));
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        OwnCapes.drop(files);
     }
 
     @Override

@@ -46,20 +46,20 @@ public final class Thumbnail {
     }
 
     public Thumbnail solid(int[] texture, int size, Consumer<Brush> shape) {
-        return solid(texture, size, Atlas.Sprite.SOLID, shape);
+        return solid(texture, size, texture.length / size, Atlas.Sprite.SOLID, shape);
     }
 
     public Thumbnail glow(int[] texture, int size, Consumer<Brush> shape) {
-        return glow(texture, size, Atlas.Sprite.SOLID, shape);
+        return glow(texture, size, texture.length / size, Atlas.Sprite.SOLID, shape);
     }
 
-    Thumbnail solid(int[] texture, int size, Region plain, Consumer<Brush> shape) {
-        shape.accept(new Brush(new Quads(texture, size, false), plain));
+    Thumbnail solid(int[] texture, int size, int high, Region plain, Consumer<Brush> shape) {
+        shape.accept(new Brush(new Quads(texture, size, high, false), plain));
         return this;
     }
 
-    Thumbnail glow(int[] texture, int size, Region plain, Consumer<Brush> shape) {
-        shape.accept(new Brush(new Quads(texture, size, true), plain));
+    Thumbnail glow(int[] texture, int size, int high, Region plain, Consumer<Brush> shape) {
+        shape.accept(new Brush(new Quads(texture, size, high, true), plain));
         return this;
     }
 
@@ -105,10 +105,11 @@ public final class Thumbnail {
         private int next;
         private boolean round;
 
-        Quads(int[] texture, int size, boolean glow) {
+        /** high is the height of the whole texture, even if its last rows are missing because they are empty. */
+        Quads(int[] texture, int size, int high, boolean glow) {
             this.texture = texture;
             this.size = size;
-            high = texture.length / size;
+            this.high = high;
             this.glow = glow;
         }
 

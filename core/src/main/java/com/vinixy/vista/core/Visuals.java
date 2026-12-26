@@ -30,7 +30,9 @@ public final class Visuals {
         BLACK_CAT, GHOST, SKYLINE, CLOUDS,
         SUNRISE, GALAXY, FLAME, OCEAN, BLOSSOM, AURORA, MOON, DRAGON, SKULL, SWORDS, HEARTS, CIRCUIT, STORM, RUNES,
         ROYAL, CHECKER, STRIPES,
-        HALATION, REAPER, DUSKWING, KOI, EMBERFOX, GLOWTIDE, MOONMOTH
+        HALATION, REAPER, DUSKWING, KOI, EMBERFOX, GLOWTIDE, MOONMOTH,
+        /** The player's own picture. */
+        MY_PICTURE
     }
 
     public enum Tail { NONE, FOX, CAT, DRAGON, KITSUNE }
@@ -70,6 +72,8 @@ public final class Visuals {
     public HeadCosmetic head = HeadCosmetic.NONE;
     public BackCosmetic back = BackCosmetic.NONE;
     public Cape cape = Cape.NONE;
+    /** The player's own picture for a cape, or null. It is read from a file and not saved with the settings. */
+    public CapePicture picture;
     /** Whether capes wave in the wind while the player stands still. */
     public boolean wavyCape = true;
     public Tail tail = Tail.NONE;

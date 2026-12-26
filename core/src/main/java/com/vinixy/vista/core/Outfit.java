@@ -22,7 +22,8 @@ public final class Outfit {
     /** Moving pictures are repainted this many times a second, which looks right for pixel art. */
     private static final double FRAMES = 12;
 
-    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, double wind, Dye dye) {
+    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, Object picture, double wind,
+                          Dye dye) {
     }
 
     private final Choice choice;
@@ -39,7 +40,7 @@ public final class Outfit {
         Dye dye = choice.dye;
         head = v.head == Visuals.HeadCosmetic.NONE ? null : Headgear.make(v.head, dye, paper);
         back = v.back == Visuals.BackCosmetic.NONE ? null : Wings.make(v.back, dye, paper);
-        cape = v.cape == Visuals.Cape.NONE ? null : new Posters(v.cape, dye, choice.wind, paper);
+        cape = !caped(v) ? null : new Posters(v.cape, v.picture, dye, choice.wind, paper);
         tail = v.tail == Visuals.Tail.NONE ? null : Tails.make(v.tail, dye, paper);
         companion = v.companion == Visuals.Companion.NONE ? null : Companions.make(v.companion, dye, paper);
     }
@@ -47,13 +48,19 @@ public final class Outfit {
     private static Choice choice(Visuals v) {
         // The rainbow moves in steps, because each new colour means painting everything again.
         long step = System.currentTimeMillis() / 250 * 250;
-        return new Choice(v.head, v.back, v.cape, v.tail, v.companion, wind(v),
+        return new Choice(v.head, v.back, v.cape, v.tail, v.companion,
+                v.cape == Visuals.Cape.MY_PICTURE ? v.picture : null, wind(v),
                 new Dye(v.ownColors && !v.rainbow, v.ownColors && !v.rainbow ? 0 : v.cosmeticColor(step)));
     }
 
     /** Between wings there is not much room for a cape to wave. */
     private static double wind(Visuals v) {
-        return !v.wavyCape || v.cape == Visuals.Cape.NONE ? 0 : v.back == Visuals.BackCosmetic.NONE ? 1 : 0.3;
+        return !v.wavyCape || !caped(v) ? 0 : v.back == Visuals.BackCosmetic.NONE ? 1 : 0.3;
+    }
+
+    /** Whether there is a cape to wear. The player's own needs a picture. */
+    public static boolean caped(Visuals v) {
+        return v.cape != Visuals.Cape.NONE && (v.cape != Visuals.Cape.MY_PICTURE || v.picture != null);
     }
 
     /** Whether this is still what the settings ask for. */
@@ -73,7 +80,10 @@ public final class Outfit {
         return companion != null;
     }
 
-    /** Repaints moving pictures. The result is the texture when it has to be uploaded again, otherwise null. */
+    /**
+     * Repaints moving pictures. The result is the texture when it has to be uploaded again, otherwise null. Its last rows
+     * are missing when nothing is on them.
+     */
     public int[] repaint(double seconds) {
         long now = (long) (seconds * FRAMES);
         if (now != frame) {

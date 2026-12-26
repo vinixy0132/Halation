@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 
-/** Draws the chosen cosmetics on the local player only. */
+/** Draws the chosen cosmetics on the player, and on others who share theirs. */
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
         super(parent);
@@ -22,9 +22,11 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
     @Override
     public void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state,
                        float yaw, float pitch) {
-        if (isMe(state) && !state.isInvisible && !state.isSpectator) {
-            SuitShell.submit(pose, collector, light, state);
-            OutfitWear.submit(pose, collector, light, state, getParentModel());
+        OutfitWear wear = OutfitWear.of(state);
+        // Nobody may be given away by what they wear.
+        if (wear != null && !state.isInvisible && !state.isSpectator) {
+            wear.suit.submit(pose, collector, light, state, wear.visuals());
+            wear.submit(pose, collector, light, state, getParentModel());
         }
     }
 }

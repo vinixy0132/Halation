@@ -62,7 +62,7 @@ final class OutfitMesh {
     private Lamp lamp;
     private long used;
 
-    private OutfitMesh() {
+    OutfitMesh() {
     }
 
     static void nextFrame() {
@@ -86,17 +86,60 @@ final class OutfitMesh {
             POOL.add(oldest);
         }
         oldest.used = frame;
-        oldest.light = light;
-        oldest.lamp = lamp;
-        oldest.seat = Double.MAX_VALUE;
-        oldest.solid.count = 0;
-        oldest.sheer.count = 0;
-        oldest.shine.count = 0;
-        oldest.soft.count = 0;
-        oldest.world.count = 0;
-        oldest.casts.clear(light);
-        oldest.steelCount = 0;
+        oldest.clear(light, lamp);
         return oldest;
+    }
+
+    void clear(int light, Lamp lamp) {
+        this.light = light;
+        this.lamp = lamp;
+        seat = Double.MAX_VALUE;
+        solid.count = 0;
+        sheer.count = 0;
+        shine.count = 0;
+        soft.count = 0;
+        world.count = 0;
+        casts.clear(light);
+        steelCount = 0;
+    }
+
+    /** Takes everything that was drawn along, without drawing it again. way may turn and shift but not stretch. */
+    void move(Matrix4f way) {
+        for (Batch b : new Batch[] {solid, sheer, shine, soft}) {
+            move(way, b.floats, b.count * Batch.FLOATS, 8, 5);
+        }
+        casts.move(way);
+    }
+
+    /** Every corner takes so many numbers. Its place comes first, and the direction it faces begins at normal. */
+    static void move(Matrix4f m, float[] corners, int end, int step, int normal) {
+        float m00 = m.m00();
+        float m01 = m.m01();
+        float m02 = m.m02();
+        float m10 = m.m10();
+        float m11 = m.m11();
+        float m12 = m.m12();
+        float m20 = m.m20();
+        float m21 = m.m21();
+        float m22 = m.m22();
+        float m30 = m.m30();
+        float m31 = m.m31();
+        float m32 = m.m32();
+        for (int i = 0; i < end; i += step) {
+            float x = corners[i];
+            float y = corners[i + 1];
+            float z = corners[i + 2];
+            corners[i] = m00 * x + m10 * y + m20 * z + m30;
+            corners[i + 1] = m01 * x + m11 * y + m21 * z + m31;
+            corners[i + 2] = m02 * x + m12 * y + m22 * z + m32;
+            int n = i + normal;
+            x = corners[n];
+            y = corners[n + 1];
+            z = corners[n + 2];
+            corners[n] = m00 * x + m10 * y + m20 * z;
+            corners[n + 1] = m01 * x + m11 * y + m21 * z;
+            corners[n + 2] = m02 * x + m12 * y + m22 * z;
+        }
     }
 
     /** Puts everything drawn from now on into this space. */

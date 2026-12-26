@@ -8,6 +8,7 @@ import com.vinixy.vista.core.Preset;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.fabric.MenuPages.Page;
 import com.vinixy.vista.fabric.MenuPages.Tab;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -531,6 +532,11 @@ public final class MenuScreen extends Screen {
 
     private void click() {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.25F, 0.12F));
+    }
+
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        OwnCapes.drop(files);
     }
 
     @Override

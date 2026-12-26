@@ -87,7 +87,10 @@ class WornTest {
         switch (p[0]) {
             case "head" -> v.head = Visuals.HeadCosmetic.valueOf(p[1]);
             case "back" -> v.back = Visuals.BackCosmetic.valueOf(p[1]);
-            case "cape" -> v.cape = Visuals.Cape.valueOf(p[1]);
+            case "cape" -> {
+                v.cape = Visuals.Cape.valueOf(p[1]);
+                v.picture = new CapePicture(CapePictureTest.halves(300, 300, 1), false, 1, 0, 0);
+            }
             case "tail" -> v.tail = Visuals.Tail.valueOf(p[1]);
             default -> v.companion = Visuals.Companion.valueOf(p[1]);
         }
@@ -311,6 +314,7 @@ class WornTest {
         for (Visuals.Cape cape : Visuals.Cape.values()) {
             Visuals v = new Visuals();
             v.cape = cape;
+            v.picture = new CapePicture(CapePictureTest.halves(300, 300, 1), false, 1, 0, 0);
             int[] out = new Outfit(v).elytra(wing, 64);
             if (cape == Visuals.Cape.NONE) {
                 assertNull(out);

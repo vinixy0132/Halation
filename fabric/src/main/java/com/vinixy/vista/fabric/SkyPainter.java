@@ -136,7 +136,8 @@ public final class SkyPainter {
         readingOriginal = false;
         // Lightning and bad weather change the game's sky colour too, so they show here as well.
         day = Math.min(1, SkyTones.brightness(sky) / 0.6F);
-        rain = Math.min(1, level.getRainLevel(partialTick) + 0.5F * level.getThunderLevel(partialTick));
+        rain = Math.min(1, AirLook.rain(level, level.getRainLevel(partialTick))
+                + 0.5F * AirLook.thunder(level, level.getThunderLevel(partialTick)));
         float far = Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
         drop = 0.6F * Math.clamp((float) (camera.position().y - level.getSeaLevel()) / far, 0, 0.36F);
         thick = camera.getFluidInCamera() == FogType.WATER || WorldLook.bossFog() ? 1 : 0;

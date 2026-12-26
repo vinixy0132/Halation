@@ -62,6 +62,9 @@ public final class VistaClient implements ClientModInitializer {
         QuickWheel.register(CATEGORY);
         WeaponLook.register(CATEGORY);
         Updates.register();
+        OwnCapes.register();
+        AirLook.register();
+        OutfitShare.register();
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> VistaTexture.upload());
         ClientTickEvents.END_CLIENT_TICK.register(VistaClient::handleKeys);
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> saveChanges());
@@ -114,7 +117,7 @@ public final class VistaClient implements ClientModInitializer {
         zoomed &= !ZOOM_KEY.isDown();
         ZOOM.advance(ZOOM_KEY.isDown() || zoomed, Math.min(0.1, (now - lastZoomNanos) / 1e9));
         lastZoomNanos = now;
-        return (float) ZOOM.apply(fov, settings.zoomStrength);
+        return (float) (ZOOM.apply(fov, settings.zoomStrength) * Moments.fov());
     }
 
     /** Slows the mouse by the same amount as the zoom, so aiming feels the same on screen. */

@@ -76,6 +76,7 @@ final class HudLayer implements HudElement {
                 || minecraft.gui.screen() instanceof MenuBase menu && !menu.live()) {
             return;
         }
+        Moments.glow(new GuiCanvas(graphics), graphics.guiWidth(), graphics.guiHeight());
         List<ItemStack> armor = ARMOR.stream().map(player::getItemBySlot).filter(i -> !i.isEmpty()).toList();
         VistaClient.settings().drawHud(new GuiCanvas(graphics, armor), read(minecraft, player, now, armor),
                 graphics.guiWidth(), graphics.guiHeight(), dodge(minecraft, graphics.guiHeight(), now));

@@ -88,7 +88,7 @@ public final class WorldGloss {
         MAP.update(level, place, seconds);
 
         EnvironmentAttributeProbe probe = camera.attributeProbe();
-        float rain = level.getRainLevel(part);
+        float rain = AirLook.rain(level, level.getRainLevel(part));
         boolean raining = level.getBiome(camera.blockPosition()).value().getPrecipitationAt(camera.blockPosition(),
                 level.getSeaLevel()) == Biome.Precipitation.RAIN;
         float wanted = raining ? rain : 0;

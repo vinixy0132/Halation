@@ -12,6 +12,7 @@ import com.vinixy.vista.core.Tools;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.core.WorldTheme;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -37,6 +38,12 @@ final class QuickWheel extends MenuBase {
     private static KeyMapping key;
 
     /** What a wedge does. step goes on or back by one, or switches something on and off. */
+    /** Without the player's own picture as long as there is none. */
+    private static Visuals.Cape[] capes(VistaSettings s) {
+        return Arrays.stream(Visuals.Cape.values()).filter(c -> c != Visuals.Cape.MY_PICTURE || !s.ownCape.file.isEmpty())
+                .toArray(Visuals.Cape[]::new);
+    }
+
     private record Act(MenuIcon icon, Supplier<String> value, Consumer<Integer> step, boolean many) {
         static Act flag(MenuIcon icon, BooleanSupplier get, Consumer<Boolean> set) {
             return new Act(icon, () -> get.getAsBoolean() ? "On" : "Off", way -> set.accept(!get.getAsBoolean()), false);
@@ -88,7 +95,7 @@ final class QuickWheel extends MenuBase {
                 Preset now = s.preset();
                 return now == null ? "My own" : now.title;
             });
-            case CAPE -> Act.choice(MenuIcon.CAPE, Visuals.Cape.values(), () -> v.cape, e -> v.cape = e, () -> Setting.label(v.cape));
+            case CAPE -> Act.choice(MenuIcon.CAPE, capes(s), () -> v.cape, e -> v.cape = e, () -> Setting.label(v.cape));
             case WINGS -> Act.choice(MenuIcon.WINGS, Visuals.BackCosmetic.values(), () -> v.back, e -> v.back = e,
                     () -> Setting.label(v.back));
             case KNIFE -> Act.choice(MenuIcon.WEAPONS, Knife.values(), () -> s.weapons.knife, e -> s.weapons.knife = e,

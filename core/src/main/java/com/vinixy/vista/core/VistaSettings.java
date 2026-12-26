@@ -40,6 +40,10 @@ public final class VistaSettings {
     public final Tools tools = new Tools();
     public final Weapons weapons = new Weapons();
     public final Performance performance = new Performance();
+    public final Feel feel = new Feel();
+    public final Share share = new Share();
+    /** The file in the folder for own capes that is worn, and how it is cut. */
+    public final OwnCape ownCape = new OwnCape();
     public final List<HudElement> elements = HudElements.defaults();
     private final HudElements.Compass compass = (HudElements.Compass) elements.stream()
             .filter(HudElements.Compass.class::isInstance).findFirst().orElseThrow();
@@ -372,6 +376,26 @@ public final class VistaSettings {
         choice(all, "cosmetics.companion", Visuals.Companion.class, () -> v.companion, e -> v.companion = e);
         flag(all, "cosmetics.ownColors", () -> v.ownColors, b -> v.ownColors = b);
         color(all, "cosmetics.color", () -> v.cosmeticColor, i -> v.cosmeticColor = i);
+        all.add(new Entry("capes.file", () -> ownCape.file, text -> ownCape.file = text));
+        flag(all, "capes.whole", () -> ownCape.whole, b -> ownCape.whole = b);
+        number(all, "capes.zoom", 1, OwnCape.MOST_ZOOM, () -> ownCape.zoom, d -> ownCape.zoom = d);
+        number(all, "capes.x", -1, 1, () -> ownCape.x, d -> ownCape.x = d);
+        number(all, "capes.y", -1, 1, () -> ownCape.y, d -> ownCape.y = d);
+        flag(all, "share.mine", () -> share.mine, b -> share.mine = b);
+        flag(all, "share.others", () -> share.others, b -> share.others = b);
+        choice(all, "feel.swing", SwingStyle.class, () -> feel.swing, e -> feel.swing = e);
+        flag(all, "feel.glassHands", () -> feel.glassHands, b -> feel.glassHands = b);
+        number(all, "feel.glass", 0, 1, () -> feel.glass, d -> feel.glass = d);
+        flag(all, "feel.smash", () -> feel.smash, b -> feel.smash = b);
+        flag(all, "feel.pop", () -> feel.pop, b -> feel.pop = b);
+        number(all, "feel.impact", 0.1, 1, () -> feel.impact, d -> feel.impact = d);
+        number(all, "feel.blur", 0, 1, () -> feel.blur, d -> feel.blur = d);
+        flag(all, "feel.hotbar", () -> feel.hotbar, b -> feel.hotbar = b);
+        flag(all, "feel.chat", () -> feel.chat, b -> feel.chat = b);
+        flag(all, "feel.items", () -> feel.items, b -> feel.items = b);
+        choice(all, "air.daytime", Daytime.class, () -> feel.daytime, e -> feel.daytime = e);
+        number(all, "air.hour", 0, 24, () -> feel.hour, d -> feel.hour = d);
+        choice(all, "air.weather", Weather.class, () -> feel.weather, e -> feel.weather = e);
         number(all, "pvp.lowFire", 0, 0.6, () -> pvp.lowFire, d -> pvp.lowFire = d);
         number(all, "pvp.popSize", 0.1, 1, () -> pvp.popSize, d -> pvp.popSize = d);
         whole(all, "pvp.popParticles", 0, 100, () -> pvp.popParticles, i -> pvp.popParticles = i);

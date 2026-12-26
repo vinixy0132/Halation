@@ -45,8 +45,8 @@ public final class Wardrobe {
         Brush none = new Brush((x, y, z, u, v, argb) -> {
         });
         // Matter first, then the light on top of it.
-        t.solid(outfit.pixels(), Outfit.SIZE, Outfit.WHITE, b -> all(outfit, pose, b, none, none));
-        t.glow(outfit.pixels(), Outfit.SIZE, Outfit.WHITE, b -> all(outfit, pose, none, b, none));
+        t.solid(outfit.pixels(), Outfit.SIZE, Outfit.HEIGHT, Outfit.WHITE, b -> all(outfit, pose, b, none, none));
+        t.glow(outfit.pixels(), Outfit.SIZE, Outfit.HEIGHT, Outfit.WHITE, b -> all(outfit, pose, none, b, none));
         t.glow(atlas, Atlas.SIZE, b -> all(outfit, pose, none, none, b));
         return t.pixels();
     }

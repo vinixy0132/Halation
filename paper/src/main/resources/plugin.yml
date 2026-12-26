@@ -1,0 +1,6 @@
+name: HalationShare
+version: ${version}
+main: com.vinixy.halation.paper.HalationShare
+api-version: '1.21'
+author: vinixy
+description: Lets players with the Halation mod see each other's cosmetics.

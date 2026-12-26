@@ -2,26 +2,33 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.BlockOutline;
 import com.vinixy.vista.core.Gloss;
+import com.vinixy.vista.core.CapePicture;
 import com.vinixy.vista.core.Clutter;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Crosshair;
+import com.vinixy.vista.core.Daytime;
+import com.vinixy.vista.core.Feel;
 import com.vinixy.vista.core.HandView;
 import com.vinixy.vista.core.HitEffect;
 import com.vinixy.vista.core.HudElement;
 import com.vinixy.vista.core.KillEffect;
 import com.vinixy.vista.core.Look;
 import com.vinixy.vista.core.LyricStage;
+import com.vinixy.vista.core.OwnCape;
 import com.vinixy.vista.core.ParticleSet;
 import com.vinixy.vista.core.Performance;
 import com.vinixy.vista.core.Pvp;
 import com.vinixy.vista.core.Quick;
 import com.vinixy.vista.core.SkyPreset;
+import com.vinixy.vista.core.Share;
 import com.vinixy.vista.core.Supply;
+import com.vinixy.vista.core.SwingStyle;
 import com.vinixy.vista.core.Tools;
 import com.vinixy.vista.core.Updating;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.core.Wardrobe.Shot;
+import com.vinixy.vista.core.Weather;
 import com.vinixy.vista.core.WorldTheme;
 import com.vinixy.vista.fabric.MenuStage.Show;
 import com.vinixy.vista.fabric.Setting.Chips.Chip;
@@ -35,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
@@ -60,7 +68,8 @@ final class MenuPages {
     record Tab(String name, Show show, MenuPreview preview, List<Setting> body, List<Setting> foot) {
     }
 
-    private record Worn(Object item, boolean own, int color, int width, int height) {
+    /** own is the picture of the player's own cape, null for everything else. */
+    private record Worn(Object item, Object own, boolean plain, int color, int width, int height) {
     }
 
     private record Moment(Object item, int frame, int color, int width, int height) {
@@ -78,16 +87,16 @@ final class MenuPages {
         Visuals v = s.visuals;
         return List.of(
                 new Page(MenuIcon.THEMES, "Themes", List.of(themes(s, v), presets(), menus(s), updates(s))),
-                new Page(MenuIcon.SKY, "Sky", List.of(sky(v))),
+                new Page(MenuIcon.SKY, "Sky", List.of(sky(v), air(s.feel))),
                 new Page(MenuIcon.WEAR, "Wear", wear(v)),
                 new Page(MenuIcon.EFFECTS, "Effects", effects(v)),
                 new Page(MenuIcon.WEAPONS, "Weapons", MenuWeapons.tabs(s.weapons)),
                 new Page(MenuIcon.PVP, "PvP", List.of(
                         new Tab("Styles", Show.SCREEN, new MenuPreview.Style(), styles(s.pvp), List.of()),
-                        new Tab("View", Show.SCREEN, new MenuPreview.Fight(), pvp(s.pvp), List.of()),
+                        new Tab("View", Show.SCREEN, new MenuPreview.Fight(), pvp(s.pvp, s.feel), List.of()),
                         new Tab("Particles", Show.SCREEN, new MenuTools(MenuTools.REMOVED), cleaner(s.tools), List.of()),
                         new Tab("Packs", Show.SCREEN, new MenuPreview.Packs(), MenuPacks.all(), List.of()))),
-                new Page(MenuIcon.TOOLS, "Tools", tools(s.tools)),
+                new Page(MenuIcon.TOOLS, "Tools", tools(s.tools, s.feel)),
                 new Page(MenuIcon.HUD, "HUD", List.of(
                         new Tab("Parts", Show.SCREEN, new MenuPreview.Hud(), hud(s), List.of()),
                         new Tab("Lyrics", Show.SCREEN, new MenuPreview.Song(), lyrics(s), List.of()))),
@@ -175,7 +184,7 @@ final class MenuPages {
         MenuTiles<SkyPreset> tiles = new MenuTiles<>("Sky", MenuTiles.Kind.CARD, List.of(SkyPreset.values()), () -> v.sky,
                 x -> v.sky = x, x -> x == SkyPreset.CUSTOM ? "My colours" : Setting.label(x), x -> null, picture);
         // Picking a colour only makes sense for the sky that uses it.
-        return new Tab("", Show.FRONT, null, List.of(tiles, new Heading("My colours"),
+        return new Tab("Skies", Show.FRONT, null, List.of(tiles, new Heading("My colours"),
                 new Swatches("High up", () -> v.skyTop, i -> {
                     v.skyTop = i;
                     v.sky = SkyPreset.CUSTOM;
@@ -183,6 +192,18 @@ final class MenuPages {
                     v.skyHorizon = i;
                     v.sky = SkyPreset.CUSTOM;
                 })), List.of());
+    }
+
+    private static Tab air(Feel f) {
+        return new Tab("Weather", Show.FRONT, null, List.of(
+                Chips.of("Time of day", Daytime.class, () -> f.daytime, x -> f.daytime = x),
+                new Slider("My own hour", 0, 23.75, 0.25, () -> f.hour, d -> {
+                    f.hour = d;
+                    f.daytime = Daytime.MY_OWN;
+                }, d -> String.format(Locale.ROOT, "%d:%02d", (int) d, (int) Math.round(d % 1 * 60))),
+                Chips.of("Weather", Weather.class, () -> f.weather, x -> f.weather = x),
+                new Note("Only your own sky changes. The world keeps its time and weather, and the land never gets brighter than "
+                        + "it really is.")), List.of());
     }
 
     private static Identifier card(Look look, int foot, int w, int h) {
@@ -208,7 +229,7 @@ final class MenuPages {
         List<Tab> all = new ArrayList<>();
         all.add(worn("Head", Show.FRONT, foot, Visuals.HeadCosmetic.class, () -> v.head, (x, e) -> x.head = e, Shot.FACE));
         all.add(worn("Wings", Show.BACK, foot, Visuals.BackCosmetic.class, () -> v.back, (x, e) -> x.back = e, Shot.BEHIND));
-        all.add(worn("Cape", Show.BACK, capeFoot, Visuals.Cape.class, () -> v.cape, (x, e) -> x.cape = e, Shot.CAPE));
+        all.add(capes(worn("Cape", Show.BACK, capeFoot, Visuals.Cape.class, () -> v.cape, (x, e) -> x.cape = e, Shot.CAPE)));
         all.add(worn("Tail", Show.TAIL, foot, Visuals.Tail.class, () -> v.tail, (x, e) -> x.tail = e, Shot.TAIL));
         all.add(worn("Suit", Show.FRONT, foot, Visuals.Suit.class, () -> v.suit, (x, e) -> x.suit = e, Shot.WHOLE));
         all.add(worn("Companion", Show.FRONT, foot, Visuals.Companion.class, () -> v.companion, (x, e) -> x.companion = e,
@@ -217,7 +238,19 @@ final class MenuPages {
                 (t, pw, ph) -> MenuArt.aura(a, 2 + t, tint(v, a), pw, ph));
         Setting auras = shelf("Aura", Visuals.Aura.class, () -> v.aura, a -> v.aura = a, aura);
         all.add(new Tab("Aura", Show.FRONT, null, List.of(auras), foot));
+        all.add(share(VistaClient.settings().share));
         return all;
+    }
+
+    private static Tab share(Share s) {
+        return new Tab("Friends", Show.FRONT, null, List.of(
+                new Toggle("Others see mine", () -> s.mine, b -> s.mine = b),
+                new Toggle("I see theirs", () -> s.others, b -> s.others = b),
+                new Setting.When(OutfitShare::passes, new Note("This server passes outfits on.")),
+                new Setting.When(() -> !OutfitShare.passes(), new Note("Works on servers with the Halation plugin, and in a "
+                        + "world you open to friends. This one does not pass outfits on.")),
+                new Note("They need Halation too. A cape with your own picture is never sent, and others keep their armour on.")),
+                List.of());
     }
 
     private static <E extends Enum<E>> Tab worn(String name, Show show, List<Setting> foot, Class<E> type, Supplier<E> get,
@@ -226,15 +259,41 @@ final class MenuPages {
         MenuTiles.Picture<E> picture = (item, w, h, moving) -> {
             boolean own = v.ownColors && !v.rainbow;
             int color = own ? 0 : tint(v, item);
-            return Pictures.get(new Worn(item, own, color, w, h), w, h, true, () -> {
+            CapePicture mine = item == Visuals.Cape.MY_PICTURE ? v.picture : null;
+            return Pictures.get(new Worn(item, mine, own, color, w, h), w, h, true, () -> {
                 Visuals only = new Visuals();
+                only.picture = mine;
                 put.accept(only, item);
                 only.ownColors = own;
                 only.cosmeticColor = color;
                 return MenuArt.worn(only, shot, w, h);
             });
         };
-        return new Tab(name, show, null, List.of(shelf(name, type, get, e -> put.accept(v, e), picture)), foot);
+        return new Tab(name, show, null, List.of(shelf(name, type, get, e -> {
+            if (e == Visuals.Cape.MY_PICTURE) {
+                MenuCape.wear();
+            } else {
+                put.accept(v, e);
+            }
+        }, picture)), foot);
+    }
+
+    /** Above the shelf, the player's own picture and how it is cut. */
+    private static Tab capes(Tab shelf) {
+        VistaSettings s = VistaClient.settings();
+        OwnCape own = s.ownCape;
+        BooleanSupplier worn = () -> s.visuals.cape == Visuals.Cape.MY_PICTURE && !own.file.isEmpty();
+        List<Setting> body = new ArrayList<>(List.of(new MenuCape(),
+                new Setting.When(worn, new Chips("", List.of(
+                        new Chip("Fill the cape", () -> !own.whole, () -> own.whole = false),
+                        new Chip("Whole picture", () -> own.whole, () -> own.whole = true)))),
+                new Setting.When(worn, new Slider("Picture size", 1, OwnCape.MOST_ZOOM, 0.05, () -> own.zoom, d -> own.zoom = d,
+                        MenuPages::percent)),
+                new Setting.When(worn, new Slider("Picture sideways", -1, 1, 0.02, () -> own.x, d -> own.x = d, MenuPages::decimal)),
+                new Setting.When(worn, new Slider("Picture up and down", -1, 1, 0.02, () -> own.y, d -> own.y = d,
+                        MenuPages::decimal))));
+        body.addAll(shelf.body());
+        return new Tab(shelf.name(), shelf.show(), shelf.preview(), body, shelf.foot());
     }
 
     /** With the rainbow on, the shelf shows the colours next to each other. */
@@ -244,7 +303,12 @@ final class MenuPages {
 
     private static <E extends Enum<E>> MenuTiles<E> shelf(String name, Class<E> type, Supplier<E> get, Consumer<E> set,
                                                           MenuTiles.Picture<E> picture) {
-        return new MenuTiles<>(name, MenuTiles.Kind.SHELF, List.of(type.getEnumConstants()), get, set,
+        List<E> items = new ArrayList<>(List.of(type.getEnumConstants()));
+        if (type == Visuals.Cape.class) {
+            // Among so many, the player's own would be hard to find at the end.
+            items.add(1, items.removeLast());
+        }
+        return new MenuTiles<>(name, MenuTiles.Kind.SHELF, items, get, set,
                 e -> Setting.label(e).replace(" wings", ""), MenuPages::plain, picture);
     }
 
@@ -252,6 +316,7 @@ final class MenuPages {
         return switch (item.name()) {
             case "NONE" -> MenuIcon.NONE;
             case "RANDOM" -> MenuIcon.RANDOM;
+            case "MY_PICTURE" -> VistaClient.settings().visuals.picture == null ? MenuIcon.THEMES : null;
             default -> null;
         };
     }
@@ -357,7 +422,7 @@ final class MenuPages {
                 new Note("For fewer instead of none, see Tools, Particles."));
     }
 
-    private static List<Setting> pvp(Pvp p) {
+    private static List<Setting> pvp(Pvp p, Feel f) {
         return List.of(
                 new Heading("Clear view"),
                 new Slider("Low fire", 0, 0.6, 0.03, () -> p.lowFire, d -> p.lowFire = d, d -> percent(d / 0.6)),
@@ -374,6 +439,11 @@ final class MenuPages {
                         d -> percent(d / 100)),
                 new Toggle("Sparks in my colour", () -> p.popTinted, b -> p.popTinted = b),
                 new Toggle("Light ring on a pop", () -> p.popRing, b -> p.popRing = b),
+                new Heading("Big moments"),
+                new Toggle("Push on a mace smash", () -> f.smash, b -> f.smash = b),
+                new Toggle("Push on a totem pop", () -> f.pop, b -> f.pop = b),
+                new Slider("How strong", 0.1, 1, 0.05, () -> f.impact, d -> f.impact = d, MenuPages::percent),
+                new Note("The view gets a short push and the edges light up in your colour."),
                 new Heading("Hits and crystals"),
                 new Toggle("My own hit colour", () -> p.hitTint, b -> p.hitTint = b),
                 new Swatches("Hit colour", () -> p.hitColor, i -> {
@@ -385,7 +455,7 @@ final class MenuPages {
                 new Toggle("Crystals stand still", () -> p.crystalStill, b -> p.crystalStill = b));
     }
 
-    private static List<Tab> tools(Tools t) {
+    private static List<Tab> tools(Tools t, Feel f) {
         List<Setting> sight = List.of(
                 new Heading("Light"),
                 new Toggle("Fullbright", () -> t.fullbright, b -> t.fullbright = b),
@@ -427,6 +497,7 @@ final class MenuPages {
                 new Toggle("Sword block", () -> t.swordBlock, b -> t.swordBlock = b),
                 new Toggle("Swing while using", () -> t.swingWhileUsing, b -> t.swingWhileUsing = b),
                 new Toggle("Steady hand", () -> t.steadyHand, b -> t.steadyHand = b),
+                Chips.of("Swing style", SwingStyle.class, () -> f.swing, x -> f.swing = x),
                 new Slider("Swing speed", 0.5, 2, 0.05, () -> t.swingSpeed, d -> t.swingSpeed = d, d -> decimal(d) + "x"),
                 new Heading("Moving"),
                 Chips.of("Sprint", Tools.Sprint.class, () -> t.sprint, x -> t.sprint = x),
@@ -438,6 +509,8 @@ final class MenuPages {
                         d -> d == 0 ? "Off" : percent(d / 100)),
                 new Heading("On the screen"),
                 new Slider("Pumpkin frame", 0, 1, 0.05, () -> t.pumpkin, d -> t.pumpkin = d, MenuPages::percent),
+                new Toggle("Gliding hotbar", () -> f.hotbar, b -> f.hotbar = b),
+                new Toggle("Sliding chat", () -> f.chat, b -> f.chat = b),
                 new Toggle("Scoreboard", () -> t.scoreboard, b -> t.scoreboard = b),
                 new Toggle("Boss bars", () -> t.bossBars, b -> t.bossBars = b),
                 new Toggle("My own name", () -> t.ownName, b -> t.ownName = b));
@@ -518,6 +591,7 @@ final class MenuPages {
         double reach = HandView.MAX_OFFSET;
         Runnable on = () -> h.enabled = true;
         Gloss g = s.gloss;
+        Feel f = s.feel;
         Runnable fine = () -> g.enabled = true;
         return List.of(
                 new Heading("High quality"),
@@ -531,6 +605,9 @@ final class MenuPages {
                 new Heading("Camera"),
                 new Slider("Zoom", 1.5, 10, 0.5, () -> s.zoomStrength, d -> s.zoomStrength = d, d -> decimal(d) + "x"),
                 new Slider("Stretch", 1, 2, 0.05, () -> v.stretch, d -> v.stretch = d, d -> decimal(d) + "x"),
+                new Slider("Motion blur", 0, 1, 0.05, () -> f.blur, d -> f.blur = d, d -> d == 0 ? "Off" : percent(d)),
+                new Heading("Dropped items"),
+                new Toggle("Items lie on the ground", () -> f.items, b -> f.items = b),
                 new Heading("Block outline"),
                 new Toggle("Own outline", () -> o.enabled, b -> o.enabled = b),
                 new Slider("Outline width", 1, 10, 0.5, () -> o.width, d -> o.width = d, MenuPages::decimal),
@@ -540,7 +617,12 @@ final class MenuPages {
                 hand("Hand size", 0.3, 1.5, () -> h.scale, d -> h.scale = d, on),
                 hand("Hand outward", -reach, reach, () -> h.x, d -> h.x = d, on),
                 hand("Hand height", -reach, reach, () -> h.y, d -> h.y = d, on),
-                hand("Hand closer", -reach, reach, () -> h.z, d -> h.z = d, on));
+                hand("Hand closer", -reach, reach, () -> h.z, d -> h.z = d, on),
+                new Toggle("Glass hands", () -> f.glassHands, b -> f.glassHands = b),
+                new Slider("How clear", 0.1, 0.95, 0.05, () -> 1 - f.glass, d -> {
+                    f.glass = 1 - d;
+                    f.glassHands = true;
+                }, MenuPages::percent));
     }
 
     /** Like the hand's, these turn their mode on. */

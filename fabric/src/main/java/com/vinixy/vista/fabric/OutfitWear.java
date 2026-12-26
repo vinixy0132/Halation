@@ -15,11 +15,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
@@ -44,10 +46,8 @@ import org.joml.Vector3fc;
 import org.joml.Vector4f;
 import org.slf4j.LoggerFactory;
 
-/** What the local player wears: built in the background, moved with the player and kept painted. */
+/** What one player wears: built in the background, moved with the player and kept painted. */
 public final class OutfitWear {
-    private static final Identifier ID = VistaClient.id("outfit");
-    private static final Identifier WINGS = VistaClient.id("elytra");
     private static final Identifier ELYTRA = Identifier.withDefaultNamespace("textures/entity/equipment/wings/elytra.png");
     private static final int SIZE = Outfit.SIZE;
     private static final int HEIGHT = Outfit.HEIGHT;
@@ -56,6 +56,8 @@ public final class OutfitWear {
     private static final float PLATE_UP = -0.053125F;
     private static final float PLATE_BACK = 0.06875F;
     private static final float HELMET = 1.2F;
+    /** What the game leaves free between a head and its name. */
+    private static final double NAME_ROOM = 0.12;
     /** The height of the saddle when riding, in blocks below the shoulders. */
     private static final double SADDLE = 0.7;
     /** Dark colours would vanish at night. */
@@ -64,36 +66,97 @@ public final class OutfitWear {
     private static final long IDLE_MILLIS = 1000;
 
     /** A finished outfit, its pixels and where they can be seen through. */
-    private record Ready(Outfit outfit, int[] pixels, OutfitMesh.Veil veil) {
+    /** hat is how far the head piece stands above the head, in blocks. */
+    private record Ready(Outfit outfit, int[] pixels, OutfitMesh.Veil veil, double hat) {
     }
 
     /** The interface looks along z with y pointing down, and its light comes from above the left shoulder. */
     private static final Vector3fc INTO_PICTURE = new Vector3f(0, 0, 1);
     private static final Vector3fc PICTURE_LIGHT = new Vector3f(-0.45F, -0.60F, -0.66F);
 
-    private static final Motion MOTION = new Motion();
-    private static Ready worn;
-    /** The outfit whose cape is on the elytra, since when, and whether there is a picture. */
-    private static Ready wings;
-    private static long wingsAt;
-    private static boolean winged;
-    private static CompletableFuture<NativeImage> wingsComing;
-    private static CompletableFuture<Ready> coming;
-    private static long retryAt;
-    private static DynamicTexture texture;
-    /** What the texture shows, to upload only the rows that changed. */
-    private static final int[] SHOWN = new int[SIZE * HEIGHT];
-    private static long lastTick;
-    private static long lastSeen;
-    /** The player's way as seen by someone standing upright, whichever way the body lies. */
-    private static double wayX;
-    private static double wayY;
-    private static double wayZ;
-    private static Vec3 before = Vec3.ZERO;
+    /** The local player. */
+    static final OutfitWear ME = new OutfitWear(-1);
     /** Set while the game draws the player into the interface instead of the world. */
     private static boolean inPicture;
 
-    private OutfitWear() {
+    private enum Part { HEAD, BODY, COMPANION }
+
+    /** How often the things on other players move by themselves, near and further away, and up to where they shine. */
+    private static final double NEAR = 10;
+    private static final long NEAR_MILLIS = 25;
+    private static final long FAR_MILLIS = 50;
+    private static final double SHINE_FAR = 24;
+
+    private final Map<Part, Kept> kept = new EnumMap<>(Part.class);
+
+    /** Which of the places for other players this is. */
+    final int place;
+    private final Identifier id;
+    private final Identifier wingsId;
+    final SuitShell suit = new SuitShell();
+    private final Motion motion = new Motion();
+    /** The choice that is worn. */
+    private Visuals visuals = new Visuals();
+    private Ready worn;
+    /** The outfit whose cape is on the elytra, since when, and whether there is a picture. */
+    private Ready wings;
+    private long wingsAt;
+    private boolean winged;
+    private CompletableFuture<NativeImage> wingsComing;
+    private CompletableFuture<Ready> coming;
+    private long retryAt;
+    private DynamicTexture texture;
+    /** What the texture shows, to upload only the rows that changed. */
+    private int[] shown = new int[0];
+    private long lastTick;
+    private long lastSeen;
+    /** The player's way as seen by someone standing upright, whichever way the body lies. */
+    private double wayX;
+    private double wayY;
+    private double wayZ;
+    private Vec3 before = Vec3.ZERO;
+
+    OutfitWear(int place) {
+        this.place = place;
+        String name = place < 0 ? "" : "_" + place;
+        id = VistaClient.id("outfit" + name);
+        wingsId = VistaClient.id("elytra" + name);
+    }
+
+    /** What the player in this picture wears, or null when that is not known. */
+    static OutfitWear of(AvatarRenderState state) {
+        return CosmeticsLayer.isMe(state) ? ME : Guests.of(state.id);
+    }
+
+    /** Gives back everything that is on the graphics card. */
+    void close() {
+        worn = null;
+        kept.clear();
+        var textures = Minecraft.getInstance().getTextureManager();
+        if (texture != null) {
+            textures.release(id);
+            texture = null;
+        }
+        if (winged) {
+            textures.release(wingsId);
+            winged = false;
+        }
+        if (wingsComing != null) {
+            wingsComing.thenAccept(image -> {
+                if (image != null) {
+                    image.close();
+                }
+            });
+        }
+    }
+
+    /** Whether a cape hangs there in place of the game's own. */
+    boolean caped() {
+        return Outfit.caped(visuals);
+    }
+
+    Visuals visuals() {
+        return visuals;
     }
 
     /** Called around drawing an entity into the interface. */
@@ -106,13 +169,13 @@ public final class OutfitWear {
     }
 
     private static boolean any(Visuals v) {
-        return v.head != Visuals.HeadCosmetic.NONE || v.back != Visuals.BackCosmetic.NONE || v.cape != Visuals.Cape.NONE
+        return v.head != Visuals.HeadCosmetic.NONE || v.back != Visuals.BackCosmetic.NONE || Outfit.caped(v)
                 || v.tail != Visuals.Tail.NONE || v.companion != Visuals.Companion.NONE;
     }
 
-    static void tick(Minecraft minecraft) {
-        LocalPlayer player = minecraft.player;
-        Visuals v = VistaClient.settings().visuals;
+    /** player may be null when there is none yet. */
+    void tick(AbstractClientPlayer player, Visuals v) {
+        visuals = v;
         if (player == null || !any(v)) {
             worn = null;
             return;
@@ -124,8 +187,9 @@ public final class OutfitWear {
         wings(player, v, now);
         if (worn != null && now - lastSeen < IDLE_MILLIS) {
             // The very first picture came with the outfit, so this is null until something moves in it.
-            if (worn.outfit.repaint(seconds(now)) != null) {
-                upload(worn.pixels);
+            int[] pixels = worn.outfit.repaint(seconds(now));
+            if (pixels != null) {
+                upload(pixels);
             }
         }
     }
@@ -134,7 +198,7 @@ public final class OutfitWear {
         return now % 3_600_000L / 1000.0;
     }
 
-    private static void change(Visuals v, long now) {
+    private void change(Visuals v, long now) {
         if (coming != null && coming.isDone()) {
             try {
                 worn = coming.join();
@@ -153,8 +217,26 @@ public final class OutfitWear {
             coming = CompletableFuture.supplyAsync(() -> {
                 Outfit outfit = new Outfit(wanted);
                 int[] pixels = outfit.repaint(seconds(now));
-                return new Ready(outfit, pixels, veil(pixels));
+                return new Ready(outfit, pixels, veil(pixels), hat(outfit));
             }, Util.backgroundExecutor());
+        }
+    }
+
+    private static double hat(Outfit outfit) {
+        double[] top = {-0.5};
+        Brush solid = new Brush((x, y, z, u, v, argb) -> top[0] = Math.min(top[0], y));
+        Brush none = new Brush((x, y, z, u, v, argb) -> {
+        });
+        outfit.drawHead(new Motion().pose(1, 0), solid, none, none);
+        return -0.5 - top[0];
+    }
+
+    /** Moves the name of a player up, so that a hat does not hide it. */
+    public static void liftName(AvatarRenderState state) {
+        OutfitWear wear = of(state);
+        if (wear != null && wear.worn != null && state.nameTagAttachment != null) {
+            double hat = wear.worn.hat * (state.headEquipment.isEmpty() ? 1 : HELMET);
+            state.nameTagAttachment = state.nameTagAttachment.add(0, Math.max(0, hat - NAME_ROOM), 0);
         }
     }
 
@@ -163,6 +245,7 @@ public final class OutfitWear {
         c.head = v.head;
         c.back = v.back;
         c.cape = v.cape;
+        c.picture = v.picture;
         c.wavyCape = v.wavyCape;
         c.tail = v.tail;
         c.companion = v.companion;
@@ -176,8 +259,9 @@ public final class OutfitWear {
     /** Counts the pixels that are neither solid nor empty, so that any rectangle can be checked at once. */
     private static OutfitMesh.Veil veil(int[] pixels) {
         int row = SIZE + 1;
-        int[] sums = new int[row * (HEIGHT + 1)];
-        for (int y = 0; y < HEIGHT; y++) {
+        int rows = pixels.length / SIZE;
+        int[] sums = new int[row * (rows + 1)];
+        for (int y = 0; y < rows; y++) {
             for (int x = 0; x < SIZE; x++) {
                 int alpha = pixels[y * SIZE + x] >>> 24;
                 int one = alpha > 24 && alpha < 250 ? 1 : 0;
@@ -189,34 +273,40 @@ public final class OutfitWear {
         }
         return (u0, v0, u1, v1) -> {
             int x0 = Math.clamp((int) Math.floor(u0 * SIZE + 0.01F), 0, SIZE);
-            int y0 = Math.clamp((int) Math.floor(v0 * HEIGHT + 0.01F), 0, HEIGHT);
+            int y0 = Math.clamp((int) Math.floor(v0 * HEIGHT + 0.01F), 0, rows);
             int x1 = Math.clamp((int) Math.ceil(u1 * SIZE - 0.01F), 0, SIZE);
-            int y1 = Math.clamp((int) Math.ceil(v1 * HEIGHT - 0.01F), 0, HEIGHT);
+            int y1 = Math.clamp((int) Math.ceil(v1 * HEIGHT - 0.01F), 0, rows);
             return sums[y1 * row + x1] - sums[y0 * row + x1] - sums[y1 * row + x0] + sums[y0 * row + x0] > 0;
         };
     }
 
-    private static void upload(int[] pixels) {
+    private void upload(int[] pixels) {
+        if (shown.length < pixels.length) {
+            // Rows that were never written are empty in the texture too.
+            shown = Arrays.copyOf(shown, pixels.length);
+        }
         if (texture == null) {
-            texture = Pictures.upload(ID, pixels, SIZE, HEIGHT, false);
-            System.arraycopy(pixels, 0, SHOWN, 0, pixels.length);
+            NativeImage image = new NativeImage(SIZE, HEIGHT, true);
+            Pictures.fill(image, pixels);
+            texture = Pictures.upload(id, image, false);
+            System.arraycopy(pixels, 0, shown, 0, pixels.length);
             return;
         }
-        int first = Arrays.mismatch(pixels, SHOWN);
+        int first = Arrays.mismatch(pixels, 0, pixels.length, shown, 0, pixels.length);
         if (first < 0) {
             return;
         }
         int top = first / SIZE;
         int bottom = top;
-        for (int y = top; y < HEIGHT; y++) {
+        for (int y = top; y < pixels.length / SIZE; y++) {
             int from = y * SIZE;
-            int left = Arrays.mismatch(pixels, from, from + SIZE, SHOWN, from, from + SIZE);
+            int left = Arrays.mismatch(pixels, from, from + SIZE, shown, from, from + SIZE);
             for (int x = left; left >= 0 && x < SIZE; x++) {
                 texture.getPixels().setPixel(x, y, pixels[from + x]);
             }
             bottom = left >= 0 ? y : bottom;
         }
-        System.arraycopy(pixels, top * SIZE, SHOWN, top * SIZE, (bottom - top + 1) * SIZE);
+        System.arraycopy(pixels, top * SIZE, shown, top * SIZE, (bottom - top + 1) * SIZE);
         int rows = bottom - top + 1;
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(),
                 texture.getPixels().getPixelBytes().slice(top * SIZE * 4, rows * SIZE * 4), 0, 0, 0, top, SIZE, rows);
@@ -226,7 +316,7 @@ public final class OutfitWear {
      * Tells the motion how the player moved. Lying in the water, the way ahead is up along the body and falling is
      * towards the chest, so capes stream along the legs instead of standing up from the back.
      */
-    private static void follow(LocalPlayer player) {
+    private void follow(AbstractClientPlayer player) {
         Vec3 now = player.position();
         Vec3 way = now.subtract(before);
         before = now;
@@ -246,65 +336,40 @@ public final class OutfitWear {
         wayY += Mth.lerp(lying, way.y, along);
         // Wings stay folded in the water and in a saddle.
         boolean resting = player.onGround() || player.isPassenger() || lying > 0.5 || player.onClimbable();
-        MOTION.tick(wayX, wayY, wayZ, player.yBodyRot, resting, player.isCrouching());
+        motion.tick(wayX, wayY, wayZ, player.yBodyRot, resting, player.isCrouching());
     }
 
-    static void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state,
-                       PlayerModel model) {
+    void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, PlayerModel model) {
         long now = Util.getMillis();
         lastSeen = now;
-        Ready w = worn;
-        if (w == null) {
+        if (worn == null) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
         // A paused game stands still between two ticks, but what is worn keeps moving in the menus.
         double part = minecraft.isPaused() ? (now - lastTick) / 50.0
                 : minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        Motion.Pose moved = MOTION.pose(part, now);
+        Motion.Pose moved = motion.pose(part, now);
         moved.look(model.head.xRot);
-        OutfitMesh mesh = OutfitMesh.take(LightCoordsUtil.max(light, LEAST_LIGHT), null);
-        Brush solid = mesh.matter(Outfit.WHITE, w.veil);
-        Brush shine = mesh.light(mesh.shine, Outfit.WHITE);
-        Brush soft = mesh.light(mesh.soft, Atlas.Sprite.SOLID);
+        boolean whole = this == ME || inPicture;
+        OutfitMesh mesh = whole ? OutfitMesh.take(LightCoordsUtil.max(light, LEAST_LIGHT), null) : null;
         pose.pushPose();
         model.root().translateAndRotate(pose);
-        if (w.outfit.hasHead()) {
+        for (Part p : Part.values()) {
             pose.pushPose();
-            model.head.translateAndRotate(pose);
-            if (!state.headEquipment.isEmpty() || state.wornHeadType != null || !state.headItem.isEmpty()) {
-                pose.translate(0, -0.25F, 0);
-                pose.scale(HELMET, HELMET, HELMET);
-                pose.translate(0, 0.25F, 0);
+            if (enter(p, pose, state, model)) {
+                if (whole) {
+                    draw(p, mesh, moved, pose, state);
+                } else {
+                    kept.computeIfAbsent(p, k -> new Kept()).submit(p, pose, collector, light, state, moved, now);
+                }
             }
-            mesh.place(pose.last());
-            w.outfit.drawHead(moved, solid, shine, towardsViewer(soft, pose));
-            pose.popPose();
-        }
-        // In bed there is no room behind the back, and a spin attack would turn wings into a propeller.
-        boolean room = !state.hasPose(Pose.SLEEPING) && !state.isAutoSpinAttack;
-        if (w.outfit.hasBody() && room) {
-            pose.pushPose();
-            model.body.translateAndRotate(pose);
-            boolean elytra = state.chestEquipment.has(DataComponents.GLIDER);
-            if (!elytra && !state.chestEquipment.isEmpty()) {
-                pose.translate(0, PLATE_UP, PLATE_BACK);
-            }
-            mesh.place(pose.last());
-            mesh.seat(state.isPassenger ? SADDLE : Double.MAX_VALUE);
-            moved.sit(state.isPassenger, SADDLE);
-            w.outfit.drawBody(moved, elytra, solid, shine, towardsViewer(soft, pose));
-            mesh.seat(Double.MAX_VALUE);
-            pose.popPose();
-        }
-        if (w.outfit.hasCompanion() && room) {
-            pose.pushPose();
-            standUp(pose, state);
-            mesh.place(pose.last());
-            w.outfit.drawCompanion(moved, solid, shine, towardsViewer(soft, pose));
             pose.popPose();
         }
         pose.popPose();
+        if (!whole) {
+            return;
+        }
         if (inPicture) {
             mesh.polish(WorldGloss.shine(), PICTURE_LIGHT, INTO_PICTURE);
         } else {
@@ -313,13 +378,112 @@ public final class OutfitWear {
                 reflect(mesh, pose, light, minecraft.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf()));
             }
         }
-        mesh.submit(pose, collector, mesh.solid, RenderTypes.entityCutout(ID));
-        mesh.submit(pose, collector, mesh.casts::solid, RenderTypes.entityCutout(ID));
+        send(mesh, pose, collector);
+    }
+
+    private void send(OutfitMesh mesh, PoseStack pose, SubmitNodeCollector collector) {
+        mesh.submit(pose, collector, mesh.solid, RenderTypes.entityCutout(id));
+        mesh.submit(pose, collector, mesh.casts::solid, RenderTypes.entityCutout(id));
         mesh.submit(pose, collector, mesh.world, VistaTexture.WORN);
-        mesh.submit(pose, collector, mesh.sheer, RenderTypes.entityTranslucent(ID));
-        mesh.submit(pose, collector, mesh.shine, VistaTexture.light(ID));
-        mesh.submit(pose, collector, mesh.casts::shine, VistaTexture.light(ID));
+        mesh.submit(pose, collector, mesh.sheer, RenderTypes.entityTranslucent(id));
+        mesh.submit(pose, collector, mesh.shine, VistaTexture.light(id));
+        mesh.submit(pose, collector, mesh.casts::shine, VistaTexture.light(id));
         mesh.submit(pose, collector, mesh.soft, VistaTexture.light(VistaTexture.ID));
+    }
+
+    private static boolean helmet(AvatarRenderState state) {
+        return !state.headEquipment.isEmpty() || state.wornHeadType != null || !state.headItem.isEmpty();
+    }
+
+    /** Goes to where a part hangs. False when there is nothing to see of it now. */
+    private boolean enter(Part part, PoseStack pose, AvatarRenderState state, PlayerModel model) {
+        Outfit o = worn.outfit;
+        if (part == Part.HEAD) {
+            if (o.hasHead()) {
+                model.head.translateAndRotate(pose);
+                if (helmet(state)) {
+                    pose.translate(0, -0.25F, 0);
+                    pose.scale(HELMET, HELMET, HELMET);
+                    pose.translate(0, 0.25F, 0);
+                }
+            }
+            return o.hasHead();
+        }
+        // In bed there is no room behind the back, and a spin attack would turn wings into a propeller.
+        if (state.hasPose(Pose.SLEEPING) || state.isAutoSpinAttack) {
+            return false;
+        }
+        if (part == Part.COMPANION) {
+            if (o.hasCompanion()) {
+                standUp(pose, state);
+            }
+            return o.hasCompanion();
+        }
+        if (o.hasBody()) {
+            model.body.translateAndRotate(pose);
+            if (!state.chestEquipment.isEmpty() && !state.chestEquipment.has(DataComponents.GLIDER)) {
+                pose.translate(0, PLATE_UP, PLATE_BACK);
+            }
+        }
+        return o.hasBody();
+    }
+
+    private void draw(Part part, OutfitMesh mesh, Motion.Pose moved, PoseStack pose, AvatarRenderState state) {
+        Brush solid = mesh.matter(Outfit.WHITE, worn.veil);
+        Brush shine = mesh.light(mesh.shine, Outfit.WHITE);
+        Brush soft = towardsViewer(mesh.light(mesh.soft, Atlas.Sprite.SOLID), pose);
+        mesh.place(pose.last());
+        switch (part) {
+            case HEAD -> worn.outfit.drawHead(moved, solid, shine, soft);
+            case BODY -> {
+                mesh.seat(state.isPassenger ? SADDLE : Double.MAX_VALUE);
+                moved.sit(state.isPassenger, SADDLE);
+                worn.outfit.drawBody(moved, state.chestEquipment.has(DataComponents.GLIDER), solid, shine, soft);
+                mesh.seat(Double.MAX_VALUE);
+            }
+            case COMPANION -> worn.outfit.drawCompanion(moved, solid, shine, soft);
+        }
+    }
+
+    /**
+     * A part of what somebody else wears. It is made anew some times a second and only taken along with them in between,
+     * because making it takes longer than drawing it, and there can be six of them.
+     */
+    private final class Kept {
+        private OutfitMesh mesh = new OutfitMesh();
+        /** What was sent last may still be waiting, so the two take turns. */
+        private OutfitMesh other = new OutfitMesh();
+        private final Matrix4f there = new Matrix4f();
+        private Ready made;
+        private long turn;
+        private int looks;
+
+        void submit(Part part, PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state,
+                    Motion.Pose moved, long now) {
+            Matrix4f here = pose.last().pose();
+            double away = here.getTranslation(new Vector3f()).length();
+            // Not all of them in the same frame.
+            long next = (now + place * 5L + part.ordinal() * 2L) / (away < NEAR ? NEAR_MILLIS : FAR_MILLIS);
+            int seen = (helmet(state) ? 1 : 0) + (state.isPassenger ? 2 : 0) + (state.chestEquipment.isEmpty() ? 0 : 4)
+                    + (state.chestEquipment.has(DataComponents.GLIDER) ? 8 : 0);
+            if (made != worn || turn != next || looks != seen) {
+                made = worn;
+                turn = next;
+                looks = seen;
+                OutfitMesh free = other;
+                other = mesh;
+                mesh = free;
+                mesh.clear(LightCoordsUtil.max(light, LEAST_LIGHT), null);
+                draw(part, mesh, moved, pose, state);
+                if (away < SHINE_FAR) {
+                    mesh.polish(WorldGloss.shine(light), WorldGloss.light(), null);
+                }
+            } else {
+                mesh.move(here.mul(there.invert(), new Matrix4f()));
+            }
+            there.set(here);
+            send(mesh, pose, collector);
+        }
     }
 
     private static void reflect(OutfitMesh mesh, PoseStack pose, int light, Quaternionf turned) {
@@ -339,9 +503,9 @@ public final class OutfitWear {
 
     /** The game's elytra with the picture of the cape on them, or null when they should stay as they are. */
     public static Identifier elytra(HumanoidRenderState state) {
-        boolean ready = winged && worn != null && VistaClient.settings().visuals.cape != Visuals.Cape.NONE;
-        return ready && state instanceof AvatarRenderState avatar && CosmeticsLayer.isMe(avatar)
-                && plain(state.chestEquipment) ? WINGS : null;
+        OutfitWear wear = state instanceof AvatarRenderState avatar ? of(avatar) : null;
+        return wear != null && wear.winged && wear.worn != null && wear.caped() && plain(state.chestEquipment)
+                ? wear.wingsId : null;
     }
 
     /** Whether these are the game's elytra. Servers and resource packs can have wings with other pictures. */
@@ -356,7 +520,7 @@ public final class OutfitWear {
     }
 
     /** Paints the elytra in the background once they are worn with another cape. */
-    private static void wings(LocalPlayer player, Visuals v, long now) {
+    private void wings(AbstractClientPlayer player, Visuals v, long now) {
         if (wingsComing != null) {
             if (!wingsComing.isDone()) {
                 return;
@@ -365,7 +529,7 @@ public final class OutfitWear {
             wingsComing = null;
             winged = image != null;
             if (winged) {
-                Pictures.upload(WINGS, image, false);
+                Pictures.upload(wingsId, image, false);
             }
         }
         // The rainbow brings a new outfit several times a second. Such a large picture need not follow every time.

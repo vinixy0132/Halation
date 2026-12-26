@@ -23,7 +23,10 @@ import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.ItemStack;
 
-/** A second skin around the player's own one. It is seen instead of armour. */
+/**
+ * A second skin around a player's own one. On the local player it is seen instead of armour. Others keep their armour on,
+ * because it matters in a fight.
+ */
 public final class SuitShell {
     private static final long FRAME_MILLIS = 110;
     /** In sixteenths of a block. The game's own sleeves stand 0.25 off the skin, the hat 0.5, and leggings 0.5. */
@@ -36,13 +39,10 @@ public final class SuitShell {
 
     private static PlayerModel wide;
     private static PlayerModel slim;
-    private static Visuals.Suit shown = Visuals.Suit.NONE;
-    private static int shownFrame;
+    private Visuals.Suit shown = Visuals.Suit.NONE;
+    private int shownFrame;
     /** The last pictures that were ready, the suit first and then its light. */
-    private static final Art[] LAST = new Art[2];
-
-    private SuitShell() {
-    }
+    private final Art[] last = new Art[2];
 
     /**
      * Takes the armour off the picture of the local player, because it would hide the suit. Elytra stay, they show that
@@ -52,7 +52,7 @@ public final class SuitShell {
     public static void replaceArmour(AvatarRenderState state) {
         Visuals v = VistaClient.settings().visuals;
         if (v.suit == Visuals.Suit.NONE || state.isInvisible || state.isSpectator || !CosmeticsLayer.isMe(state)
-                || picture(v, false) == null) {
+                || OutfitWear.ME.suit.picture(v, false) == null) {
             return;
         }
         state.headEquipment = ItemStack.EMPTY;
@@ -63,8 +63,7 @@ public final class SuitShell {
         state.feetEquipment = ItemStack.EMPTY;
     }
 
-    static void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state) {
-        Visuals v = VistaClient.settings().visuals;
+    void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, Visuals v) {
         if (v.suit == Visuals.Suit.NONE) {
             return;
         }
@@ -93,11 +92,12 @@ public final class SuitShell {
         ModelPart arm = left ? model.leftArm : model.rightArm;
         arm.resetPose();
         arm.zRot = left ? -0.1F : 0.1F;
-        Identifier skin = picture(v, false);
+        SuitShell mine = OutfitWear.ME.suit;
+        Identifier skin = mine.picture(v, false);
         if (skin != null) {
             collector.submitModelPart(arm, pose, RenderTypes.entityTranslucent(skin), light, OverlayTexture.NO_OVERLAY, null);
         }
-        Identifier bright = skin == null ? null : picture(v, true);
+        Identifier bright = skin == null ? null : mine.picture(v, true);
         if (bright != null) {
             collector.submitModelPart(arm, pose, RenderTypes.entityTranslucentEmissive(bright), light,
                     OverlayTexture.NO_OVERLAY, null);
@@ -105,7 +105,7 @@ public final class SuitShell {
     }
 
     /** The frame for this moment, or the last one that is ready. */
-    private static Identifier picture(Visuals v, boolean bright) {
+    private Identifier picture(Visuals v, boolean bright) {
         // Only the light moves; the suit itself is one large picture.
         int frames = bright ? Math.max(1, SuitArt.frames(v.suit)) : 1;
         long now = Util.getMillis();
@@ -125,12 +125,12 @@ public final class SuitShell {
             if (id != null && (i == wanted || i == shownFrame && found == null)) {
                 found = id;
                 shownFrame = bright ? i : shownFrame;
-                LAST[bright ? 1 : 0] = art;
+                last[bright ? 1 : 0] = art;
             }
         }
         // A new colour takes a moment to paint. Without the old one the suit would be gone until then.
-        Art last = LAST[bright ? 1 : 0];
-        return found == null && last != null && last.suit == v.suit ? Pictures.ready(last) : found;
+        Art before = last[bright ? 1 : 0];
+        return found == null && before != null && before.suit == v.suit ? Pictures.ready(before) : found;
     }
 
     private static Identifier frame(Art art, Visuals v) {

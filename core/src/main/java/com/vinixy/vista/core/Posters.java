@@ -25,7 +25,7 @@ final class Posters implements Piece {
     private static final int ROWS = 32;
 
     /** What moves in a picture. */
-    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM }
+    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM, FILM }
 
     /** glow is how much of the picture shines in the dark, pulse how much of that comes and goes. */
     private record Style(Move move, double glow, double pulse) {
@@ -35,6 +35,9 @@ final class Posters implements Piece {
     private final double wind;
     private final boolean wavy;
     private final int[] base;
+    /** All pictures of a moving cape, or null. */
+    private final int[][] film;
+    private final CapePicture picture;
     /** What the game moves over it, and what stays in front of that. Null when there is nothing. */
     private final int[] over;
     private final int[] front;
@@ -46,7 +49,8 @@ final class Posters implements Piece {
     private final double[][] frame = new double[ROWS + 1][9];
     private final int[] shade = new int[ROWS + 1];
 
-    Posters(Visuals.Cape kind, Dye dye, double wind, Paper paper) {
+    /** picture is only needed for the player's own cape. */
+    Posters(Visuals.Cape kind, CapePicture picture, Dye dye, double wind, Paper paper) {
         this.wind = wind;
         wavy = wind > 0;
         style = switch (kind) {
@@ -80,10 +84,15 @@ final class Posters implements Piece {
             case EMBERFOX -> new Style(Move.SPARKS, 0.4, 0.25);
             case GLOWTIDE -> new Style(Move.BOB, 0.4, 0.25);
             case DRAGON, SWORDS, HEARTS, ROYAL, CHECKER, STRIPES -> new Style(Move.GLEAM, 0.06, 0);
+            case MY_PICTURE -> new Style(picture.moves() ? Move.FILM : Move.STILL, 0, 0);
             default -> new Style(Move.STILL, 0, 0);
         };
+        this.picture = picture;
+        film = kind == Visuals.Cape.MY_PICTURE ? dyed(picture.frames, dye) : null;
         if (kind == Visuals.Cape.BLACK || kind == Visuals.Cape.WHITE) {
             base = plain(dye.own() ? kind == Visuals.Cape.BLACK ? 0x111114 : 0xF2F2F5 : dye.color());
+        } else if (film != null) {
+            base = film[0];
         } else {
             base = load(kind, "", dye);
         }
@@ -109,6 +118,20 @@ final class Posters implements Piece {
             // Woven cloth, so fine that it only takes the plastic look away.
             double thread = (i % W / 2 + i / W / 2) % 2 == 0 ? 0.035 : 0;
             out[i] = Colors.mix(0xFF000000 | rgb, 0xFF808080, thread + 0.03 * Noise.at(i, 301));
+        }
+        return out;
+    }
+
+    private static int[][] dyed(int[][] frames, Dye dye) {
+        if (dye.own()) {
+            return frames;
+        }
+        int[][] out = new int[frames.length][];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = frames[i].clone();
+            for (int k = 0; k < out[i].length; k++) {
+                out[i][k] = dye.over(out[i][k]);
+            }
         }
         return out;
     }
@@ -154,7 +177,7 @@ final class Posters implements Piece {
     }
 
     private void paint(double t) {
-        System.arraycopy(base, 0, art.c, 0, base.length);
+        System.arraycopy(style.move == Move.FILM ? film[picture.frame(t)] : base, 0, art.c, 0, base.length);
         switch (style.move) {
             case TWINKLE -> twinkle(t);
             case SPARKS -> {
