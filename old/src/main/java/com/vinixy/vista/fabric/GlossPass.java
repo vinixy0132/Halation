@@ -1,0 +1,116 @@
+package com.vinixy.vista.fabric;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.OptionalInt;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
+import org.slf4j.LoggerFactory;
+
+/** Hands the finished picture to the shader of the high quality mode. */
+final class GlossPass {
+    private static final RenderPipeline PLAIN = pipeline("gloss", false);
+    private static final RenderPipeline WATER = pipeline("gloss_water", true);
+
+    /** The finished picture before the mode changes it. */
+    private static RenderTarget seen;
+    /** How far away everything is without water and glass. */
+    private static RenderTarget dry;
+    private static boolean kept;
+    private static boolean broken;
+
+    private GlossPass() {
+    }
+
+    static boolean broken() {
+        return broken;
+    }
+
+    static void keepDepth() {
+        RenderTarget screen = Minecraft.getInstance().getMainRenderTarget();
+        dry = fitting(dry, "Vista depth", screen, true);
+        dry.copyDepthFrom(screen);
+        kept = true;
+    }
+
+    static void draw(GpuTextureView map, Vector4f strengths, Vector3f camera, Matrix4f more) {
+        RenderTarget screen = Minecraft.getInstance().getMainRenderTarget();
+        boolean water = kept && dry.width == screen.width && dry.height == screen.height;
+        kept = false;
+        GpuTextureView depth = screen.getDepthTextureView();
+        RenderPipeline pipeline = water ? WATER : PLAIN;
+        if (depth == null || !RenderSystem.getDevice().precompilePipeline(pipeline).isValid()) {
+            broken = true;
+            LoggerFactory.getLogger("Vista").error("The graphics driver does not accept the high quality mode, so it stays off");
+            return;
+        }
+        seen = fitting(seen, "Vista world", screen, false);
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(screen.getColorTexture(), seen.getColorTexture(),
+                0, 0, 0, 0, 0, screen.width, screen.height);
+        // Has to be written before the drawing begins.
+        var values = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), strengths, camera, more);
+        var exact = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista gloss",
+                screen.getColorTextureView(), OptionalInt.empty())) {
+            pass.setPipeline(pipeline);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.bindTexture("Sampler0", seen.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.bindTexture("Sampler1", depth, exact);
+            pass.bindTexture("Sampler2", map, exact);
+            if (water) {
+                pass.bindTexture("Sampler3", dry.getDepthTextureView(), exact);
+            }
+            pass.setUniform("DynamicTransforms", values);
+            pass.draw(0, 3);
+        }
+    }
+
+    static void close() {
+        if (seen != null) {
+            seen.destroyBuffers();
+            seen = null;
+        }
+        if (dry != null) {
+            dry.destroyBuffers();
+            dry = null;
+            kept = false;
+        }
+    }
+
+    /** As large as the screen, which may have changed. */
+    private static RenderTarget fitting(RenderTarget old, String name, RenderTarget screen, boolean depth) {
+        if (old == null) {
+            return new TextureTarget(name, screen.width, screen.height, depth);
+        }
+        if (old.width != screen.width || old.height != screen.height) {
+            old.resize(screen.width, screen.height);
+        }
+        return old;
+    }
+
+    private static RenderPipeline pipeline(String name, boolean water) {
+        RenderPipeline.Builder all = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                .withLocation(VistaClient.id("pipeline/" + name))
+                .withVertexShader(VistaClient.id("core/gloss"))
+                .withFragmentShader(VistaClient.id("core/gloss"))
+                .withSampler("Sampler0").withSampler("Sampler1").withSampler("Sampler2")
+                .withoutBlend()
+                .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+                .withDepthWrite(false)
+                .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+                .withCull(false);
+        return water ? all.withSampler("Sampler3").withShaderDefine("FAR_WATER").build() : all.build();
+    }
+}

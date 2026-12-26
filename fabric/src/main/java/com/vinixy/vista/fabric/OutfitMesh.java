@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
+import org.joml.Vector3fc;
 
 /**
  * Catches quads while something is drawn once and hands them to the game later, one batch per material. Everything
@@ -94,6 +95,51 @@ final class OutfitMesh {
 
     Brush light(Batch into, Region plain) {
         return new Brush(new Pen(into, into, null), plain);
+    }
+
+    /**
+     * Lets light glide over everything solid that was drawn. It is added on top in the shape of the texture, so metal
+     * and silk gleam in their own colours while black cloth stays black.
+     *
+     * @param to the way to the light
+     * @param look the way from the eye, or null when everything is drawn around the eye
+     */
+    void polish(float strength, Vector3fc to, Vector3fc look) {
+        float[] f = solid.floats;
+        float[] much = new float[4];
+        for (int q = 0; q < solid.count; q++) {
+            float most = 0;
+            for (int c = 0; c < 4; c++) {
+                int at = q * Batch.FLOATS + c * 8;
+                float x = look == null ? f[at] : look.x();
+                float y = look == null ? f[at + 1] : look.y();
+                float z = look == null ? f[at + 2] : look.z();
+                float length = (float) Math.sqrt(x * x + y * y + z * z);
+                float nx = f[at + 5];
+                float ny = f[at + 6];
+                float nz = f[at + 7];
+                float straight = (x * nx + y * ny + z * nz) / length;
+                float glance = 2 * straight;
+                float mirror = (x / length - glance * nx) * to.x() + (y / length - glance * ny) * to.y()
+                        + (z / length - glance * nz) * to.z();
+                float spot = Math.max(0, mirror);
+                spot *= spot;
+                spot *= spot;
+                float rim = 1 - Math.abs(straight);
+                much[c] = strength * (0.35F * spot + 0.75F * spot * spot * spot * spot + 0.30F * rim * rim * rim);
+                most = Math.max(most, much[c]);
+            }
+            if (most < 0.03F) {
+                continue;
+            }
+            int into = shine.next();
+            System.arraycopy(f, q * Batch.FLOATS, shine.floats, into * Batch.FLOATS, Batch.FLOATS);
+            for (int c = 0; c < 4; c++) {
+                int own = solid.ints[q * Batch.INTS + c];
+                shine.ints[into * Batch.INTS + c] = Math.round(Math.min(1, much[c]) * 255) << 24 | own & 0xFFFFFF;
+            }
+            shine.ints[into * Batch.INTS + 4] = FULL_BRIGHT;
+        }
     }
 
     void submit(PoseStack pose, SubmitNodeCollector collector, Batch batch, RenderType type) {

@@ -29,6 +29,14 @@ final class Headgear {
             case SANTA_HAT -> santaHat(dye, paper);
             case HEADPHONES -> headphones(dye, paper);
             case KITSUNE_MASK -> foxMask(dye, paper);
+            case TOP_HAT -> feltHat("tophat", 0.02, 0.075, dye, paper);
+            case FEDORA -> feltHat("fedora", 0.005, -0.06, dye, paper);
+            case RONIN_HAT -> roninHat(dye, paper);
+            case SUN_HEADBAND -> headband("hachimaki", dye, paper);
+            case IRON_HEADBAND -> headband("hachigane", dye, paper);
+            case SAMURAI_HELMET -> samurai(dye, paper);
+            case COWBOY_HAT -> cowboyHat(dye, paper);
+            case PIRATE_HAT -> pirateHat(dye, paper);
             case NONE -> (pose, on) -> {
             };
         };
@@ -291,30 +299,128 @@ final class Headgear {
         Sculpt brim = Sculpt.of("straw-brim", dye, paper);
         Sculpt top = Sculpt.of("straw-top", dye, paper);
         Sculpt[] ends = {Sculpt.of("ribbon-end", dye, paper), Sculpt.of("ribbon-end", dye, paper)};
-        double length = 17 * U;
         return (pose, on) -> {
             brim.draw(on.solid(), brim(pose, 0.03, 0.02));
-            top.draw(on.solid(), p -> {
-                p[0] *= LOOSE;
-                p[1] -= 0.004;
-                p[2] *= LOOSE;
+            top.draw(on.solid(), Headgear::seat);
+            streamers(pose, on, ends, 17 * U, -16.6 * U, 0.41);
+        };
+    }
+
+    private static void seat(double[] p) {
+        p[0] *= LOOSE;
+        p[1] -= 0.004;
+        p[2] *= LOOSE;
+    }
+
+    /** Two ends of cloth that hang down behind the head from one place and stream out in the wind. */
+    private static void streamers(Motion.Pose pose, Piece.Layers on, Sculpt[] ends, double length, double y, double z) {
+        for (int i = -1; i <= 1; i += 2) {
+            int hand = i;
+            double late = i > 0 ? 0 : 1.1;
+            ends[i > 0 ? 0 : 1].draw(on.solid(), p -> {
+                double t = p[1] / length;
+                double wind = 0.35 * pose.speed + Math.abs(pose.swayZ) * 1.3 + pose.fall * 0.6;
+                double flutter = (0.012 + 0.03 * pose.speed + 0.02 * pose.air)
+                        * Math.sin(pose.time * (3 + 7 * pose.speed) - t * 4.5 + late);
+                double angle = 0.42 + Math.min(1.2, wind) * (0.4 + 0.8 * t);
+                double down = p[1];
+                double depth = p[2];
+                p[0] = hand * (0.05 + 0.09 * t) + p[0] + pose.swayX * 1.1 * t + flutter * 0.6 * t;
+                p[1] = y + down * Math.cos(angle) + pose.swayY * 0.5 * t + depth * Math.sin(angle);
+                p[2] = z + down * Math.sin(angle) + flutter * t * 1.4 + depth * Math.cos(angle);
             });
-            for (int i = -1; i <= 1; i += 2) {
-                int hand = i;
-                double late = i > 0 ? 0 : 1.1;
-                ends[i > 0 ? 0 : 1].draw(on.solid(), p -> {
-                    double t = p[1] / length;
-                    double wind = 0.35 * pose.speed + Math.abs(pose.swayZ) * 1.3 + pose.fall * 0.6;
-                    double flutter = (0.012 + 0.03 * pose.speed + 0.02 * pose.air)
-                            * Math.sin(pose.time * (3 + 7 * pose.speed) - t * 4.5 + late);
-                    double angle = 0.42 + Math.min(1.2, wind) * (0.4 + 0.8 * t);
-                    double down = p[1];
-                    double depth = p[2];
-                    p[0] = hand * (0.05 + 0.09 * t) + p[0] + pose.swayX * 1.1 * t + flutter * 0.6 * t;
-                    p[1] = -16.6 * U + down * Math.cos(angle) + pose.swayY * 0.5 * t + depth * Math.sin(angle);
-                    p[2] = 0.41 + down * Math.sin(angle) + flutter * t * 1.4 + depth * Math.cos(angle);
-                });
+        }
+    }
+
+    /** A stiff hat moves as one: it sits a little to the side and lifts in a fall. */
+    private static Voxels.Bend stiff(Motion.Pose pose, double nod, double side) {
+        double lift = Math.max(0, -pose.swayY) * 0.2;
+        Place place = new Place(0, -14 * U - 0.004 - lift, 0)
+                .pitch(nod - Math.clamp(pose.swayZ, 0, 0.25) * 0.35).roll(side + pose.swayX * 0.25);
+        return p -> {
+            p[0] *= LOOSE;
+            p[1] += 14 * U;
+            p[2] *= LOOSE;
+            place.at(p);
+        };
+    }
+
+    private static Piece feltHat(String name, double nod, double side, Dye dye, Paper paper) {
+        Sculpt brim = Sculpt.of(name + "-brim", dye, paper);
+        Sculpt top = Sculpt.of(name + "-top", dye, paper);
+        Sculpt card = name.equals("tophat") ? Sculpt.of("tophat-card", dye, paper) : null;
+        return (pose, on) -> {
+            Voxels.Bend worn = stiff(pose, nod, side);
+            brim.draw(on.solid(), worn);
+            top.draw(on.solid(), worn);
+            if (card != null) {
+                card.draw(on.solid(), worn);
             }
+            top.gleam(on.shine(), (argb, x, y, z) -> Colors.fade(sun(0.5 + x + (y + 0.6) * 0.5, pose.time, 6.5), 0.3));
+        };
+    }
+
+    private static Piece roninHat(Dye dye, Paper paper) {
+        Sculpt hat = Sculpt.of("ronin-hat", dye, paper);
+        return (pose, on) -> hat.draw(on.solid(), stiff(pose, -0.01 + 0.006 * Math.sin(pose.time * 1.2), 0.02));
+    }
+
+    private static Piece headband(String name, Dye dye, Paper paper) {
+        Sculpt band = Sculpt.of(name, dye, paper);
+        Sculpt[] ends = {Sculpt.of(name + "-end", dye, paper), Sculpt.of(name + "-end", dye, paper)};
+        return (pose, on) -> {
+            band.draw(on.solid(), null);
+            if (name.equals("hachigane")) {
+                // Only the plate is smooth enough to catch the sun.
+                band.gleam(on.shine(), (argb, x, y, z) -> z > -0.315 ? 0 : sun(0.5 + x * 2 + y, pose.time, 4.4));
+            }
+            streamers(pose, on, ends, 26 * U, -13.2 * U, 0.345);
+        };
+    }
+
+    private static Piece samurai(Dye dye, Paper paper) {
+        Sculpt bowl = Sculpt.of("kabuto-bowl", dye, paper);
+        Sculpt neck = Sculpt.of("kabuto-neck", dye, paper);
+        Sculpt crest = Sculpt.of("kabuto-crest", dye, paper);
+        return (pose, on) -> {
+            double t = pose.time;
+            bowl.draw(on.solid(), null);
+            // The plates hang on cords: they open a little to the outside when the player drops or runs.
+            neck.draw(on.solid(), p -> {
+                double low = Math.max(0, p[1] + 13 * U) / 0.4;
+                double out = 1 + low * (0.05 * pose.speed * (0.6 + 0.4 * Math.sin(pose.beat * 2)) + 0.35 * Math.max(0, -pose.swayY));
+                p[0] = p[0] * out + pose.swayX * 0.25 * low;
+                p[2] = p[2] * out;
+            });
+            crest.draw(on.solid(), null);
+            crest.glow(on.shine(), (argb, x, y, z) -> Colors.fade(argb, 0.55 + 0.45 * Math.sin(t * 1.7)));
+            crest.gleam(on.shine(), (argb, x, y, z) -> sun(0.5 + x * 0.9 + (y + 0.7) * 0.4, t, 3.8));
+        };
+    }
+
+    private static Piece cowboyHat(Dye dye, Paper paper) {
+        Sculpt brim = Sculpt.of("cowboy-brim", dye, paper);
+        Sculpt top = Sculpt.of("cowboy-top", dye, paper);
+        return (pose, on) -> {
+            brim.draw(on.solid(), brim(pose, 0, 0.004));
+            top.draw(on.solid(), Headgear::seat);
+        };
+    }
+
+    private static Piece pirateHat(Dye dye, Paper paper) {
+        Sculpt hat = Sculpt.of("pirate-hat", dye, paper);
+        Sculpt plume = Sculpt.of("pirate-plume", dye, paper);
+        return (pose, on) -> {
+            hat.draw(on.solid(), Headgear::seat);
+            Place root = new Place(10.4 * U * LOOSE, -19 * U, 2 * U);
+            plume.draw(on.solid(), p -> {
+                double far = Math.hypot(p[1], p[2]) / 0.7;
+                double wave = 0.02 * Math.sin(pose.time * (2 + 6 * pose.speed) - far * 3);
+                p[0] += (pose.swayX * 0.8 + wave) * far * far;
+                p[1] += (pose.swayY * 0.5 + wave) * far * far;
+                p[2] += Math.max(-0.1, pose.swayZ) * 0.6 * far * far;
+                root.at(p);
+            });
         };
     }
 

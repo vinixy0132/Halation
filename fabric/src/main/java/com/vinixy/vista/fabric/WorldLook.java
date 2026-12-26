@@ -23,8 +23,10 @@ public final class WorldLook {
     }
 
     static void register() {
-        LevelRenderEvents.END_MAIN.register(context ->
-                SkyPainter.dissolve(context.gameRenderer(), context.levelState().cloudHeight));
+        LevelRenderEvents.END_MAIN.register(context -> {
+            WorldGloss.draw();
+            SkyPainter.dissolve(context.gameRenderer(), context.levelState().cloudHeight);
+        });
     }
 
     /** Once per frame, when the camera has moved and before anything is drawn. */
@@ -39,10 +41,19 @@ public final class WorldLook {
         SkyPainter.update(level, camera, time.getGameTimeDeltaPartialTick(false), seconds);
         WorldLand.update(level, v.themeLand ? v.theme : WorldTheme.VANILLA);
         WorldLight.update(level, v.themeLight ? v.theme : WorldTheme.VANILLA, seconds);
-        if (level != null && v.themeGrade && v.theme != WorldTheme.VANILLA) {
+        String mood = level == null ? null : mood(v);
+        if (mood != null) {
             // First, so that the game's own effects still have the last word.
-            renderer.getRequestedPostEffects().addFirst(VistaClient.id("mood_" + v.theme.name().toLowerCase(Locale.ROOT)));
+            renderer.getRequestedPostEffects().addFirst(VistaClient.id(mood));
         }
+    }
+
+    /** The effect over the finished world, or null. Themes have a glow of their own. */
+    private static String mood(Visuals v) {
+        if (v.themeGrade && v.theme != WorldTheme.VANILLA) {
+            return "mood_" + v.theme.name().toLowerCase(Locale.ROOT);
+        }
+        return WorldGloss.active() && VistaClient.settings().gloss.glow ? "gloss" : null;
     }
 
     /** Replaces colours the game asks for at the place of the camera. */

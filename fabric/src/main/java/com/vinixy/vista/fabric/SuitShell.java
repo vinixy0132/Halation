@@ -17,11 +17,13 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.item.ItemStack;
 
-/** A second skin around the player's own one, thin enough to fit under armour. */
+/** A second skin around the player's own one. It is seen instead of armour. */
 public final class SuitShell {
     private static final long FRAME_MILLIS = 110;
     /** In sixteenths of a block. The game's own sleeves stand 0.25 off the skin, the hat 0.5, and leggings 0.5. */
@@ -36,8 +38,29 @@ public final class SuitShell {
     private static PlayerModel slim;
     private static Visuals.Suit shown = Visuals.Suit.NONE;
     private static int shownFrame;
+    /** The last pictures that were ready, the suit first and then its light. */
+    private static final Art[] LAST = new Art[2];
 
     private SuitShell() {
+    }
+
+    /**
+     * Takes the armour off the picture of the local player, because it would hide the suit. Elytra stay, they show that
+     * the player can fly. So do pumpkins and heads, which are no armour. Someone invisible has no suit on, and seeing the
+     * armour then tells them that others see it as well.
+     */
+    public static void replaceArmour(AvatarRenderState state) {
+        Visuals v = VistaClient.settings().visuals;
+        if (v.suit == Visuals.Suit.NONE || state.isInvisible || state.isSpectator || !CosmeticsLayer.isMe(state)
+                || picture(v, false) == null) {
+            return;
+        }
+        state.headEquipment = ItemStack.EMPTY;
+        if (!state.chestEquipment.has(DataComponents.GLIDER)) {
+            state.chestEquipment = ItemStack.EMPTY;
+        }
+        state.legsEquipment = ItemStack.EMPTY;
+        state.feetEquipment = ItemStack.EMPTY;
     }
 
     static void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state) {
@@ -97,13 +120,17 @@ public final class SuitShell {
         Identifier found = null;
         for (int i = 0; i < frames; i++) {
             // Asking for all of them keeps the whole film ready.
-            Identifier id = frame(new Art(v.suit, own, color, i, bright), v);
+            Art art = new Art(v.suit, own, color, i, bright);
+            Identifier id = frame(art, v);
             if (id != null && (i == wanted || i == shownFrame && found == null)) {
                 found = id;
                 shownFrame = bright ? i : shownFrame;
+                LAST[bright ? 1 : 0] = art;
             }
         }
-        return found;
+        // A new colour takes a moment to paint. Without the old one the suit would be gone until then.
+        Art last = LAST[bright ? 1 : 0];
+        return found == null && last != null && last.suit == v.suit ? Pictures.ready(last) : found;
     }
 
     private static Identifier frame(Art art, Visuals v) {

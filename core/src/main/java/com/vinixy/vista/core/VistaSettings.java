@@ -32,6 +32,7 @@ public final class VistaSettings {
     public final Crosshair crosshair = new Crosshair();
     public final BlockOutline outline = new BlockOutline();
     public final HandView hand = new HandView();
+    public final Gloss gloss = new Gloss();
     public final Visuals visuals = new Visuals();
     public final Pvp pvp = new Pvp();
     public final Tools tools = new Tools();
@@ -325,6 +326,12 @@ public final class VistaSettings {
         flag(all, "outline.enabled", () -> outline.enabled, b -> outline.enabled = b);
         color(all, "outline.color", () -> outline.color, i -> outline.color = i);
         number(all, "outline.width", 1, 10, () -> outline.width, d -> outline.width = d);
+        flag(all, "gloss.enabled", () -> gloss.enabled, b -> gloss.enabled = b);
+        number(all, "gloss.ground", 0, 1, () -> gloss.ground, d -> gloss.ground = d);
+        number(all, "gloss.reflections", 0, 1, () -> gloss.reflections, d -> gloss.reflections = d);
+        number(all, "gloss.shine", 0, 1, () -> gloss.shine, d -> gloss.shine = d);
+        number(all, "gloss.shadows", 0, 1, () -> gloss.shadows, d -> gloss.shadows = d);
+        flag(all, "gloss.glow", () -> gloss.glow, b -> gloss.glow = b);
         flag(all, "hand.enabled", () -> hand.enabled, b -> hand.enabled = b);
         number(all, "hand.scale", 0.3, 1.5, () -> hand.scale, d -> hand.scale = d);
         double reach = HandView.MAX_OFFSET;

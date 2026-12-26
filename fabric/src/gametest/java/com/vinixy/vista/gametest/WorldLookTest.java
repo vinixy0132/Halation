@@ -188,7 +188,7 @@ public final class WorldLookTest implements FabricClientGameTest {
         });
     }
 
-    private static BufferedImage shot(ClientGameTestContext context, String name) {
+    static BufferedImage shot(ClientGameTestContext context, String name) {
         Path file = context.takeScreenshot(name);
         try {
             return ImageIO.read(file.toFile());
@@ -206,7 +206,7 @@ public final class WorldLookTest implements FabricClientGameTest {
      * The most that any channel got brighter, among pixels that were no brighter than the limit. The edges of leaves can
      * flicker, so the twelve worst of all pixels do not count.
      */
-    private static int mostGain(BufferedImage before, BufferedImage after, int limit) {
+    static int mostGain(BufferedImage before, BufferedImage after, int limit) {
         int[] pixels = new int[256];
         for (int y = 0; y < before.getHeight(); y++) {
             for (int x = 0; x < before.getWidth(); x++) {
@@ -228,7 +228,7 @@ public final class WorldLookTest implements FabricClientGameTest {
         return most;
     }
 
-    private static double difference(BufferedImage a, BufferedImage b) {
+    static double difference(BufferedImage a, BufferedImage b) {
         long sum = 0;
         for (int y = 0; y < a.getHeight(); y++) {
             for (int x = 0; x < a.getWidth(); x++) {
@@ -240,14 +240,14 @@ public final class WorldLookTest implements FabricClientGameTest {
         return sum / 3.0 / a.getWidth() / a.getHeight();
     }
 
-    private static void check(boolean fine, String otherwise) {
+    static void check(boolean fine, String otherwise) {
         if (!fine) {
             throw new AssertionError(otherwise);
         }
     }
 
     /** Hills around a lake. */
-    private static void landscape(ServerLevel level) {
+    static void landscape(ServerLevel level) {
         BlockState[] layers = {Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState(),
             Blocks.GRASS_BLOCK.defaultBlockState(), Blocks.WATER.defaultBlockState(), Blocks.SAND.defaultBlockState()};
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
@@ -269,7 +269,7 @@ public final class WorldLookTest implements FabricClientGameTest {
         return (int) Math.max(-3, hills * (1 - lake) - 5 * lake + Math.max(0, Math.abs(x) - 45) * 0.18);
     }
 
-    private static void plant(TestSingleplayerContext world) {
+    static void plant(TestSingleplayerContext world) {
         String[] trees = {"oak", "fancy_oak", "birch", "spruce", "oak", "cherry"};
         Random random = new Random(4);
         for (int i = 0; i < 90; i++) {

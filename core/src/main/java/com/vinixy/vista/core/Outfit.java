@@ -5,7 +5,7 @@ import java.util.Objects;
 /** Everything the player wears, built once for a choice of cosmetics and colours. */
 public final class Outfit {
     /** Width and height of the texture. The largest pieces of every kind have to fit on it together. */
-    public static final int SIZE = 1024;
+    public static final int SIZE = 2048;
     public static final int HEIGHT = 1792;
     /** The white spot in the corner of the texture. */
     public static final Region WHITE = new Region() {

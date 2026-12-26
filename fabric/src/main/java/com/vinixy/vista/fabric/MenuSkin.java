@@ -108,6 +108,11 @@ public final class MenuSkin {
         return Identifier.withDefaultNamespace("textures/gui/sprites/" + name + ".png");
     }
 
+    /** Goes up each time the resource packs are loaded, which can change every picture of the game. */
+    static int reloads() {
+        return reload;
+    }
+
     /** Reads one of the game's pictures, as the active resource packs have it. */
     static Picture picture(Identifier id) {
         var resource = Minecraft.getInstance().getResourceManager().getResource(id);

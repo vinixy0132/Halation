@@ -11,9 +11,13 @@ public final class Backdrop {
 
     /** ARGB pixels, row by row. */
     public static int[] paint(Look look, int width, int height) {
+        return paint(look, width, height, 78 * Math.min(1, width / (height * 1.6)) / width);
+    }
+
+    /** scale is how many degrees of the sky one pixel shows. */
+    static int[] paint(Look look, int width, int height, double scale) {
         int[] out = new int[width * height];
-        double across = 78 * Math.min(1, width / (height * 1.6));
-        double scale = across / width;
+        double across = scale * width;
         double bottom = -3.5;
         // The great body goes to the right of the middle, where menus leave room.
         double left = 252 - across * 0.62;

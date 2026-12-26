@@ -16,10 +16,14 @@ final class Wings {
             case PHOENIX_WINGS -> new Burning(dye, paper);
             case VOID_WINGS -> new Ragged(dye, paper);
             case CRYSTAL_WINGS -> new Frozen(dye, paper);
-            case DRAGON_WINGS -> new Leathery(dye, paper);
-            case BUTTERFLY_WINGS -> new Fluttering(dye, paper);
+            case DRAGON_WINGS -> new Leathery("dragon", new double[] {31, 36, 41, 45}, dye, paper);
+            case BAT_WINGS -> new Leathery("bat", new double[] {32, 37.5, 42, 46}, dye, paper);
+            case BUTTERFLY_WINGS -> new Fluttering("butterfly", 0x7FE6FF, dye, paper);
+            case MOTH_WINGS -> new Fluttering("moth", 0xA8FFCB, dye, paper);
+            case SERAPH_WINGS -> new Seraphic(dye, paper);
             case MECHA_WINGS -> new Mechanical(dye, paper);
             case KATANAS -> new Swords(dye, paper);
+            case SCYTHE -> new Scythe(dye, paper);
             default -> (pose, on) -> {
             };
         };
@@ -54,6 +58,11 @@ final class Wings {
         double strokes;
         double sway;
         double drag;
+        /** For more than one pair: how large it is, turned up at the shoulder, moved down and moved to the back. */
+        double size = 1;
+        double tilt;
+        double drop;
+        double layer;
         /** Bending of the wing is measured here instead of at each point, so that hard things stay straight. */
         double stiffAt = -1;
 
@@ -137,6 +146,12 @@ final class Wings {
 
         /** Puts a point of the wing's plane into the model. back is the distance from the plane. */
         void at(double out, double up, double back, double[] to) {
+            double tc = Math.cos(tilt) * size;
+            double ts = Math.sin(tilt) * size;
+            double flat = out * tc - up * ts;
+            up = out * ts + up * tc;
+            out = flat;
+            back += layer;
             double far = Math.min(1.4, stiffAt >= 0 ? stiffAt : Math.sqrt(out * out + up * up));
             double phase = beat - far * 0.95;
             double lift = Math.toRadians(key[5] + 34 * strokes * Math.sin(phase) + 3.2 * (1 - air) * Math.sin(phase)
@@ -155,7 +170,7 @@ final class Wings {
             c = Math.cos(sweep);
             n = Math.sin(sweep);
             double side0 = 0.06 + x * c - z * n;
-            double y = 0.16 - h;
+            double y = 0.16 + drop - h;
             double deep = 0.2 + x * n + z * c;
             to[0] = side * side0;
             to[1] = y;
@@ -559,6 +574,91 @@ final class Wings {
         }
     }
 
+    // ---- six wings ----
+
+    /** Three pairs of wings, one above the other, and a slowly turning ring of light behind the head. */
+    private static final class Seraphic implements Piece {
+        private static final double[] SIZE = {0.8, 1, 0.74};
+        /** Turned up at the shoulder while standing and while flying. The folded lower pair must not cross. */
+        private static final double[] CALM = {0.92, 0.3, -0.16};
+        private static final double[] SPREAD = {0.62, 0.06, -0.5};
+        private static final double[] DROP = {-0.1, 0.03, 0.2};
+        private static final int[] COUNT = {13, 17, 12};
+        private final Rig rig = new Rig(0.24, 0.28, 0.16, 0.6, 1.9);
+        private final Quill quill = new Quill();
+        private final Plume[][] plumes = new Plume[3][];
+        private final Skin coverts;
+        private final Sculpt ring;
+        private final int light;
+
+        Seraphic(Dye dye, Paper paper) {
+            Sculpt[] kinds = {Sculpt.of("seraph-a", dye, paper), Sculpt.of("seraph-b", dye, paper)};
+            for (int pair = 0; pair < 3; pair++) {
+                plumes[pair] = new Plume[COUNT[pair]];
+                for (int i = 0; i < COUNT[pair]; i++) {
+                    double f = (i + 0.5) / COUNT[pair];
+                    boolean hand = f > 0.5;
+                    double worn = hand ? 25 + 13 * Math.sin((f - 0.5) * 4.2) : 19 + 11 * f;
+                    Plume p = new Plume(kinds[hand ? 0 : 1], f, hand ? 36 : 29, worn);
+                    p.from = 2;
+                    p.back = 0.03 - 0.06 * f;
+                    p.hook = hand ? 2.5 : 1;
+                    p.wide = 17.0 / COUNT[pair] * 0.95;
+                    p.tint = i % 2 == 1 ? 0xFFEFE9FA : Colors.WHITE;
+                    plumes[pair][i] = p;
+                }
+            }
+            coverts = new Skin(rig, Sculpt.of("seraph-coverts", dye, paper), -4, -22, 41, 36, 3);
+            ring = Sculpt.of("aureole", dye, paper);
+            light = dye.light(0xB88CFF);
+        }
+
+        @Override
+        public void draw(Motion.Pose pose, Layers on) {
+            double t = pose.time;
+            rig.set(pose);
+            double beat = rig.beat;
+            double open = Math.clamp(pose.open[1], 0, 1);
+            for (int pair = 0; pair < 3; pair++) {
+                rig.size = SIZE[pair];
+                rig.tilt = mix(CALM[pair], SPREAD[pair], open);
+                rig.drop = DROP[pair];
+                // The middle pair lies in front, seen from behind.
+                rig.layer = pair == 1 ? 0.07 : pair == 0 ? 0 : 0.035;
+                rig.beat = beat - 0.55 * pair;
+                for (int side = -1; side <= 1; side += 2) {
+                    rig.side = side;
+                    for (Plume p : plumes[pair]) {
+                        quill.draw(rig, p, on.solid());
+                    }
+                    coverts.draw(rig, on.solid());
+                }
+            }
+            double turn = t * 0.25;
+            double c = Math.cos(turn) * 0.82;
+            double n = Math.sin(turn) * 0.82;
+            double y0 = -0.5 + 0.012 * Math.sin(t * 1.3) + 0.1 * pose.crouch;
+            double z0 = 0.4 + 0.1 * pose.speed;
+            ring.draw(on.solid(), p -> {
+                double x = p[0];
+                p[0] = x * c - p[1] * n + pose.swayX * 0.3;
+                p[1] = y0 + x * n + p[1] * c;
+                p[2] += z0;
+            });
+            ring.glow(on.shine(), (argb, x, y, z) -> Colors.fade(Colors.WHITE,
+                    0.55 + 0.45 * Math.sin(Math.atan2(y, x) * 2 - t * 2.4)));
+            glow(on.soft(), pose.swayX * 0.3, y0, z0, 0.6, Colors.fade(light, 0.2 + 0.05 * Math.sin(t * 1.3)));
+            for (int i = 0; i < 6; i++) {
+                double life = t * 0.3 + i * 0.377;
+                int round = (int) life * 11 + i;
+                double k = life - Math.floor(life);
+                double x = 1.7 * (Noise.at(round, 671) - 0.5);
+                double y = 0.7 - 1.1 * k - 0.4 * Noise.at(round, 672);
+                spark(on.soft(), x, y, 0.55 + 0.8 * pose.speed * k, 0.08, Colors.fade(light, bump(k)));
+            }
+        }
+    }
+
     // ---- fire ----
 
     /** Feathers that burn from the arm to the tip and lose embers. */
@@ -882,7 +982,6 @@ final class Wings {
     /** Finger bones with claws and a membrane between them that fills with air. */
     private static final class Leathery implements Piece {
         private static final double[] FINGERS = {0.44, 0.63, 0.82, 1};
-        private static final double[] LENGTHS = {31, 36, 41, 45};
         private final Rig rig = new Rig(0.27, 0.34, 0.03, 0.44, 1.25);
         private final Quill quill = new Quill();
         private final Skin membrane;
@@ -890,18 +989,18 @@ final class Wings {
         private final Plume[] fingers = new Plume[FINGERS.length];
         private final Plume thumb;
 
-        Leathery(Dye dye, Paper paper) {
-            membrane = new Skin(rig, Sculpt.of("dragon-membrane", dye, paper), -4, -42, 70, 75, 3);
-            arm = new Skin(rig, Sculpt.of("dragon-arm", dye, paper), -4, -24, 30, 30, 3);
-            Sculpt bone = Sculpt.of("dragon-finger", dye, paper);
+        Leathery(String name, double[] lengths, Dye dye, Paper paper) {
+            membrane = new Skin(rig, Sculpt.of(name + "-membrane", dye, paper), -4, -42, 70, 75, 3);
+            arm = new Skin(rig, Sculpt.of(name + "-arm", dye, paper), -4, -24, 30, 30, 3);
+            Sculpt bone = Sculpt.of(name + "-finger", dye, paper);
             for (int i = 0; i < fingers.length; i++) {
-                fingers[i] = new Plume(bone, FINGERS[i], 45, LENGTHS[i] + 5);
+                fingers[i] = new Plume(bone, FINGERS[i], 45, lengths[i] + 5);
                 fingers[i].flex = 0.1;
                 fingers[i].hook = 2.5;
                 fingers[i].twist = 0;
                 fingers[i].wide = 0.95 + 0.06 * i;
             }
-            thumb = new Plume(Sculpt.of("dragon-thumb", dye, paper), 0.6, 11, 12);
+            thumb = new Plume(Sculpt.of(name + "-thumb", dye, paper), 0.6, 11, 12);
             thumb.hard = true;
             thumb.turn = 2.1;
             thumb.from = 1;
@@ -948,11 +1047,11 @@ final class Wings {
         private double bank;
         private double speed;
 
-        Fluttering(Dye dye, Paper paper) {
-            light = dye.light(0x7FE6FF);
-            body = Sculpt.of("butterfly-body", dye, paper);
-            wings[0] = Sculpt.of("butterfly-fore", dye, paper);
-            wings[1] = Sculpt.of("butterfly-hind", dye, paper);
+        Fluttering(String name, int dust, Dye dye, Paper paper) {
+            light = dye.light(dust);
+            body = Sculpt.of(name + "-body", dye, paper);
+            wings[0] = Sculpt.of(name + "-fore", dye, paper);
+            wings[1] = Sculpt.of(name + "-hind", dye, paper);
         }
 
         private void at(boolean fore, double out, double up, double turn, double fold, double drop, double back,
@@ -968,7 +1067,8 @@ final class Wings {
             to[0] = side * (beside - back * Math.sin(a));
             to[1] = (fore ? 0.2 : 0.25) - y - bank * side * x;
             // The long lower ends trail behind the legs.
-            double trail = Math.max(0, to[1] - 0.45) * (0.12 + 0.75 * speed);
+            double below = Math.max(0, to[1] - 0.45);
+            double trail = (1 - Math.exp(-below * 0.8)) * (0.15 + 0.85 * speed);
             to[2] = back * Math.cos(a) + trail + room(beside, to[1], 0.18 + x * Math.sin(a));
         }
 
@@ -1142,6 +1242,41 @@ final class Wings {
             double blink = turn < 0.12 ? 1 : 0.15;
             glow(on.soft(), at[0], at[1], at[2], 0.16, Colors.fade(light, blink * 0.8));
             glow(on.soft(), at[0], at[1], at[2], 0.06, Colors.fade(Colors.WHITE, blink));
+        }
+    }
+
+    // ---- scythe ----
+
+    /** One long scythe across the back, its blade over the right shoulder. */
+    private static final class Scythe implements Piece {
+        private final Sculpt scythe;
+        private final Sculpt strap;
+
+        Scythe(Dye dye, Paper paper) {
+            scythe = Sculpt.of("scythe", dye, paper);
+            strap = Sculpt.of("katana-strap", dye, paper);
+        }
+
+        @Override
+        public void draw(Motion.Pose pose, Layers on) {
+            strap.draw(on.solid(), null);
+            double rattle = pose.speed * 1.6 * Math.sin(pose.beat * 2) + Math.sin(pose.time * 1.1);
+            double angle = -Math.toRadians(36 + rattle - 5 * pose.crouch - 20 * pose.swayY) + pose.swayX * 0.3;
+            double c = Math.cos(angle);
+            double n = Math.sin(angle);
+            double hop = 0.4 - 0.12 * pose.swayY;
+            double lean = Math.min(0.42, 0.04 + 0.36 * pose.speed + 0.26 * pose.fall);
+            double depth = 0.32 + 0.16 * lean;
+            scythe.draw(on.solid(), p -> {
+                double x = p[0];
+                double y = p[1];
+                p[0] = x * c - y * n;
+                p[1] = hop + x * n + y * c;
+                p[2] += depth + lean * (x * n + y * c);
+            });
+            scythe.glow(on.shine(), (argb, x, y, z) -> Colors.fade(Colors.WHITE, 0.6 + 0.4 * Math.sin(pose.time * 1.8 + x * 3)));
+            double sun = pose.time * 0.5 % 3.4 - 1.6;
+            scythe.gleam(on.shine(), (argb, x, y, z) -> Colors.fade(Colors.WHITE, 0.5 * bump((y - x - sun) / 0.3 + 0.5)));
         }
     }
 

@@ -233,6 +233,16 @@ public final class SkyPainter {
         return fov;
     }
 
+    /** The way to the painted sun or moon, or null while the game's own are to be seen. */
+    static Vector3f body() {
+        return shown > 0.5F && current.look.body() != Look.Body.NONE ? new Vector3f(current.tones.toBody()) : null;
+    }
+
+    /** Whether the painted sky has a sun and not a moon. */
+    static boolean sunny() {
+        return shown > 0.5F && current.tones.sun() > 0;
+    }
+
     /** How visible the game's own sun and moon are. */
     public static float bodies() {
         return shown > 0 && (current.look.body() != Look.Body.NONE || current.look.stars() > 0.5) ? 1 - shown : 1;

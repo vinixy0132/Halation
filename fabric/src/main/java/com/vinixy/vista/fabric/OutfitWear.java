@@ -38,6 +38,8 @@ import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.slf4j.LoggerFactory;
 
 /** What the local player wears: built in the background, moved with the player and kept painted. */
@@ -62,6 +64,10 @@ public final class OutfitWear {
     /** A finished outfit, its pixels and where they can be seen through. */
     private record Ready(Outfit outfit, int[] pixels, OutfitMesh.Veil veil) {
     }
+
+    /** The interface looks along z with y pointing down, and its light comes from above the left shoulder. */
+    private static final Vector3fc INTO_PICTURE = new Vector3f(0, 0, 1);
+    private static final Vector3fc PICTURE_LIGHT = new Vector3f(-0.45F, -0.60F, -0.66F);
 
     private static final Motion MOTION = new Motion();
     private static Ready worn;
@@ -292,6 +298,11 @@ public final class OutfitWear {
             pose.popPose();
         }
         pose.popPose();
+        if (inPicture) {
+            mesh.polish(WorldGloss.shine(), PICTURE_LIGHT, INTO_PICTURE);
+        } else {
+            mesh.polish(WorldGloss.shine(light), WorldGloss.light(), null);
+        }
         mesh.submit(pose, collector, mesh.solid, RenderTypes.entityCutout(ID));
         mesh.submit(pose, collector, mesh.sheer, RenderTypes.entityTranslucent(ID));
         mesh.submit(pose, collector, mesh.shine, VistaTexture.light(ID));

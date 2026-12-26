@@ -96,8 +96,11 @@ public final class MenuScreen extends Screen {
 
     /** Cards of landscapes want more room than square tiles. */
     private int wantedPanel() {
-        int share = (int) (width * (openPage < 2 ? 0.45 : 0.41));
-        return Math.clamp(share, 148, openPage < 2 ? 330 : 300);
+        return openPage < 2 ? Math.clamp((int) (width * 0.45), 148, 330) : usualPanel();
+    }
+
+    private int usualPanel() {
+        return Math.clamp((int) (width * 0.41), 148, 300);
     }
 
     private Box panel() {
@@ -251,8 +254,12 @@ public final class MenuScreen extends Screen {
                 Colors.fade(Colors.mix(shown.second(), shown.text(), 0.35), in * changed), false);
         canvas.scaled(big, centre - canvas.textWidth(big, true) * size / 2, w.y + 14 + 7 * size + rise, size,
                 Colors.fade(shown.text(), in * changed), true);
-        if (preview) {
-            int wide = Math.min(w.width - 6, (int) (w.height * 0.85));
+        int wide = Math.min(w.width - 6, (int) (w.height * 0.85));
+        if (!preview) {
+            // As wide as on the pages that have one, which leave more room than the first two.
+            int there = w.width + wantedPanel() - usualPanel();
+            MenuPreview.ahead(canvas, seconds, Math.min(there - 6, (int) (w.height * 0.85)));
+        } else {
             t.preview().show(canvas, shown, hint, seconds, centre, w.y + 34 + (w.height - 34) * 2 / 5, wide,
                     Math.max(0.05, in * changed));
         }

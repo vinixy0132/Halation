@@ -25,8 +25,11 @@ public final class WorldLook {
     }
 
     static void register() {
-        WorldRenderEvents.END_MAIN.register(context ->
-                SkyPainter.dissolve(context.gameRenderer(), cloudHeight(context.gameRenderer())));
+        WorldRenderEvents.BEFORE_TRANSLUCENT.register(context -> WorldGloss.beforeWater());
+        WorldRenderEvents.END_MAIN.register(context -> {
+            WorldGloss.draw();
+            SkyPainter.dissolve(context.gameRenderer(), cloudHeight(context.gameRenderer()));
+        });
     }
 
     private static float cloudHeight(GameRenderer renderer) {
@@ -50,16 +53,23 @@ public final class WorldLook {
 
     /** The mood of the theme, over the finished world. */
     public static void mood(CrossFrameResourcePool memory) {
-        Visuals v = VistaClient.settings().visuals;
-        if (!v.themeGrade || v.theme == WorldTheme.VANILLA) {
+        String mood = mood(VistaClient.settings().visuals);
+        if (mood == null) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        PostChain chain = minecraft.getShaderManager().getPostChain(
-                VistaClient.id("mood_" + v.theme.name().toLowerCase(Locale.ROOT)), LevelTargetBundle.MAIN_TARGETS);
+        PostChain chain = minecraft.getShaderManager().getPostChain(VistaClient.id(mood), LevelTargetBundle.MAIN_TARGETS);
         if (chain != null) {
             chain.process(minecraft.getMainRenderTarget(), memory);
         }
+    }
+
+    /** The effect over the finished world, or null. Themes have a glow of their own. */
+    private static String mood(Visuals v) {
+        if (v.themeGrade && v.theme != WorldTheme.VANILLA) {
+            return "mood_" + v.theme.name().toLowerCase(Locale.ROOT);
+        }
+        return WorldGloss.active() && VistaClient.settings().gloss.glow ? "gloss" : null;
     }
 
     /** Replaces colours the game asks for at the place of the camera. */

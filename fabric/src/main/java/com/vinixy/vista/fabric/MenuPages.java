@@ -1,6 +1,7 @@
 package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.BlockOutline;
+import com.vinixy.vista.core.Gloss;
 import com.vinixy.vista.core.Clutter;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Crosshair;
@@ -503,7 +504,17 @@ final class MenuPages {
         HandView h = s.hand;
         double reach = HandView.MAX_OFFSET;
         Runnable on = () -> h.enabled = true;
+        Gloss g = s.gloss;
+        Runnable fine = () -> g.enabled = true;
         return List.of(
+                new Heading("High quality"),
+                new Toggle("High quality mode", () -> g.enabled, b -> g.enabled = b),
+                gloss("Glassy ground", () -> g.ground, d -> g.ground = d, fine),
+                gloss("Reflections", () -> g.reflections, d -> g.reflections = d, fine),
+                gloss("Shine", () -> g.shine, d -> g.shine = d, fine),
+                gloss("Sun shadows", () -> g.shadows, d -> g.shadows = d, fine),
+                new Toggle("Soft glow", () -> g.glow, b -> g.glow = b),
+                new Note("Needs a good graphics card. It rests while an Iris shader pack is on, which has its own reflections."),
                 new Heading("Camera"),
                 new Slider("Zoom", 1.5, 10, 0.5, () -> s.zoomStrength, d -> s.zoomStrength = d, d -> decimal(d) + "x"),
                 new Slider("Stretch", 1, 2, 0.05, () -> v.stretch, d -> v.stretch = d, d -> decimal(d) + "x"),
@@ -517,6 +528,14 @@ final class MenuPages {
                 hand("Hand outward", -reach, reach, () -> h.x, d -> h.x = d, on),
                 hand("Hand height", -reach, reach, () -> h.y, d -> h.y = d, on),
                 hand("Hand closer", -reach, reach, () -> h.z, d -> h.z = d, on));
+    }
+
+    /** Like the hand's, these turn their mode on. */
+    private static Slider gloss(String name, DoubleSupplier get, DoubleConsumer set, Runnable on) {
+        return new Slider(name, 0, 1, 0.05, get, d -> {
+            set.accept(d);
+            on.run();
+        }, MenuPages::percent);
     }
 
     /** Moving one of these also turns the hand settings on, otherwise nothing would seem to happen. */

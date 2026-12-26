@@ -1,13 +1,17 @@
-// Draws the poster capes. Run with: node draw.js PNG_FOLDER [GAME_FOLDER] (needs Playwright with Chromium).
+// Draws the poster capes. Run with: node draw.js PNG_FOLDER [GAME_FOLDER] .
+// Uses the Edge or Chrome of this computer without opening a window, or Playwright with Chromium where there is neither.
 // ONLY=dragon,moon draws just those.
 // The game's own files are gzipped: all of red, green, blue and alpha, each pixel as the difference to the one before.
 // Every picture is 160 x 256 pixels, 16 for each pixel of a normal cape. "over" layers are moved by the game.
-const { chromium } = require('playwright');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
 const zlib = require('zlib');
 const detailed = require('./detailed.js');
+const halation = require('./halation.js');
 
-function pictures(names, detailed) {
+function pictures(names, detailed, halation) {
   const W = 160, H = 256, FINE = 4;
   const TAU = Math.PI * 2;
   let seed = 1;
@@ -240,7 +244,8 @@ function pictures(names, detailed) {
       glow(c, '#fff', 14, () => { disc(c, 80, 112, 41, '#fff'); disc(c, 80, 112, 41, '#fff'); }); disc(c, 80, 112, 39.4, '#030305'); glow(c, '#fff', 12, () => { disc(c, 107, 83, 4.4, '#fff'); disc(c, 107, 83, 4.4, '#fff'); }); spark(c, 107, 83, 19, '#fff'); return c;
     }
   };
-  Object.assign(art, detailed({ W, H, FINE, TAU, rnd, range, layer, sky, halo, disc, path, glow, spark, stars, frame, hill, pine, cloud, petal, blossom, flames }));
+  const kit = { W, H, FINE, TAU, rnd, range, layer, sky, halo, disc, path, glow, spark, stars, frame, hill, pine, cloud, petal, blossom, flames };
+  Object.assign(art, detailed(kit)); Object.assign(art, halation(kit));
   const out = {};
   for (const n of names || Object.keys(art)) {
     seed = 1; for (const ch of n) seed = seed * 31 % 2147483647 + ch.charCodeAt(0);
@@ -253,15 +258,29 @@ function pictures(names, detailed) {
   return out;
 }
 
+/** Runs a script in a page and gives back what it returns. */
+async function run(code) {
+  const own = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find(fs.existsSync);
+  if (own) {
+    // A profile of its own, so that nobody's browser is touched.
+    const place = fs.mkdtempSync(path.join(os.tmpdir(), 'capes-')), file = path.join(place, 'page.html');
+    fs.writeFileSync(file, `<!doctype html><meta charset="utf-8"><body><script>let out; try { out = ${code}; } catch (e) { out = { error: String(e.stack) }; } document.body.textContent = '@@' + JSON.stringify(out) + '@@';</script>`);
+    try {
+      const text = execFileSync(own, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${path.join(place, 'profile')}`, '--virtual-time-budget=60000', '--dump-dom', 'file:///' + file.replace(/\\/g, '/')], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+      const out = JSON.parse(text.split('@@')[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); if (out.error) throw new Error(out.error); return out;
+    } finally { fs.rmSync(place, { recursive: true, force: true, maxRetries: 9, retryDelay: 200 }); }
+  }
+  const browser = await require('playwright').chromium.launch(); const page = await browser.newPage();
+  page.on('pageerror', e => console.error(e)); const out = await page.evaluate(code); await browser.close(); return out;
+}
+
 (async () => {
-  const folder = process.argv[2]; const browser = await chromium.launch(); const page = await browser.newPage();
-  page.on('pageerror', e => console.error(e));
+  const folder = process.argv[2];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
-  const all = await page.evaluate(`(${pictures})(${JSON.stringify(only)}, ${detailed})`); fs.mkdirSync(folder, { recursive: true });
+  const all = await run(`(${pictures})(${JSON.stringify(only)}, ${detailed}, ${halation})`); fs.mkdirSync(folder, { recursive: true });
   const game = process.argv[3]; if (game) fs.mkdirSync(game, { recursive: true });
   for (const [name, [url, plain]] of Object.entries(all)) {
     fs.writeFileSync(`${folder}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
     if (game) fs.writeFileSync(`${game}/${name}.gz`, zlib.gzipSync(Buffer.from(plain), { level: 9 }));
   }
-  await browser.close();
 })();

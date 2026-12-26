@@ -60,9 +60,10 @@ texture\.getPixels\(\)\.getPixelBytes\(\)\.slice.* => texture.getPixels(), 0, 0,
 RenderTypes\.entityCutout\( => RenderTypes.entityCutoutNoCull(
 
 # Pictures and shapes on the graphics card.
-[SkyTexture]
+[SkyTexture BlockMap]
 com\.mojang\.renderpearl\.api\.GpuFormat => com.mojang.blaze3d.textures.TextureFormat
 GpuFormat\.RGBA8_UNORM => TextureFormat.RGBA8
+g / 16 \* Surfaces\.TILE\);$ => g / 16 * Surfaces.TILE, Surfaces.TILE, Surfaces.TILE, 0, 0);
 sizes\[i\], i, 0, 0, 0\) => sizes[i], i, 0, 0, 0, sizes[i].getWidth(), sizes[i].getHeight(), 0, 0)
 [SkyModel]
 com\.mojang\.renderpearl\.api\.pipeline\.IndexType => com.mojang.blaze3d.vertex.VertexFormat

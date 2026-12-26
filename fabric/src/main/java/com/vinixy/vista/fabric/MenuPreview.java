@@ -2,10 +2,9 @@ package com.vinixy.vista.fabric;
 
 import com.mojang.blaze3d.platform.Window;
 import com.vinixy.vista.core.Atlas.Sprite;
-import com.vinixy.vista.core.Backdrop;
-import com.vinixy.vista.core.BlockOutline;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Crosshair;
+import com.vinixy.vista.core.Diorama;
 import com.vinixy.vista.core.GameView;
 import com.vinixy.vista.core.HandView;
 import com.vinixy.vista.core.Look;
@@ -14,7 +13,9 @@ import com.vinixy.vista.core.Pvp;
 import com.vinixy.vista.core.PvpStyle;
 import com.vinixy.vista.core.VistaSettings;
 import java.math.BigInteger;
-import java.util.List;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -27,8 +28,20 @@ import org.joml.Matrix3x2fStack;
 
 /** A small game screen that shows what a setting does while it is changed. */
 abstract class MenuPreview {
-    /** The landscape that was drawn last. It stays until the next one is painted. */
-    private static Object lastLand = "";
+    /** A picture of the small world behind the previews. */
+    private record Scene(Look look, Diorama.Shot shot, double zoom, int reload, int width, int height) {
+    }
+
+    /** The blocks as the resource packs have them, and which loading of the packs they come from. */
+    private record Tiles(int reload, Map<String, Diorama.Tile> all) {
+    }
+
+    /** The scenes that were drawn last. They stay until the next ones are painted. */
+    private static final Map<Diorama.Shot, Scene> LAST = new EnumMap<>(Diorama.Shot.class);
+    private static Tiles tiles = new Tiles(-1, Map.of());
+    /** The sky the next scenes are painted with, and for how many seconds it has been the chosen one. */
+    private static Look expected;
+    private static double calm;
     private double since;
     private String topic = "";
 
@@ -83,19 +96,65 @@ abstract class MenuPreview {
         canvas.fall(x, y, width, height / 3, 0x16FFFFFF, 0x00FFFFFF);
     }
 
-    /** The chosen sky. zoom and stretch move closer around the middle. */
-    static void land(GuiCanvas canvas, int x, int y, int width, int height, double zoomX, double zoomY) {
+    /**
+     * Paints the scenes while a page without a preview is open, so that they are there from the first moment of one that
+     * has it. Someone who clicks through the skies does not get them all painted.
+     */
+    static void ahead(GuiCanvas canvas, double step, int wide) {
         Look look = VistaClient.settings().visuals.look();
-        int scale = Math.min(3, canvas.pixels);
-        int w = width * scale;
-        int h = height * scale;
-        List<Object> key = List.of("card", look, "plain", w, h);
-        Identifier id = Pictures.get(key, w, h, true, () -> Backdrop.paint(look, w, h));
-        if (id != null) {
-            lastLand = key;
-        } else {
-            id = Pictures.ready(lastLand);
+        calm = look.equals(expected) ? calm + step : 0;
+        expected = look;
+        if (calm > 0.5 || LAST.isEmpty()) {
+            for (Diorama.Shot shot : Diorama.Shot.values()) {
+                view(canvas, shot, wide, height(wide));
+            }
         }
+    }
+
+    private static Scene scene(GuiCanvas canvas, Diorama.Shot shot, double zoom, int width, int height) {
+        int scale = Math.min(3, canvas.pixels);
+        return new Scene(VistaClient.settings().visuals.look(), shot, zoom, MenuSkin.reloads(), width * scale, height * scale);
+    }
+
+    private static Identifier painted(Scene s) {
+        return Pictures.get(s, s.width, s.height, true,
+                () -> Diorama.paint(s.look, s.shot, tiles(s.reload), s.width, s.height, s.zoom));
+    }
+
+    /** The scene from its usual distance, or the last one while it is still being painted. Null when there is none yet. */
+    private static Identifier view(GuiCanvas canvas, Diorama.Shot shot, int width, int height) {
+        Scene s = scene(canvas, shot, 1, width, height);
+        Identifier id = painted(s);
+        if (id != null) {
+            LAST.put(shot, s);
+            return id;
+        }
+        return LAST.containsKey(shot) ? Pictures.ready(LAST.get(shot)) : null;
+    }
+
+    /** Reads the blocks once for each loading of the packs. */
+    private static synchronized Map<String, Diorama.Tile> tiles(int reload) {
+        if (tiles.reload != reload) {
+            Map<String, Diorama.Tile> all = new HashMap<>();
+            for (String name : Diorama.TILES) {
+                SkinPaper.Picture p = MenuSkin.picture(Identifier.withDefaultNamespace("textures/block/" + name + ".png"));
+                if (p != null && p.height() >= p.width()) {
+                    all.put(name, new Diorama.Tile(p.width(), p.pixels()));
+                }
+            }
+            tiles = new Tiles(reload, all);
+        }
+        return tiles.all;
+    }
+
+    /** A valley under the chosen sky. zoom and stretch move closer around the middle. */
+    static void land(GuiCanvas canvas, int x, int y, int width, int height, double zoomX, double zoomY) {
+        land(canvas, Diorama.Shot.VALLEY, x, y, width, height, zoomX, zoomY);
+    }
+
+    static void land(GuiCanvas canvas, Diorama.Shot shot, int x, int y, int width, int height, double zoomX, double zoomY) {
+        Look look = VistaClient.settings().visuals.look();
+        Identifier id = view(canvas, shot, width, height);
         if (id == null) {
             canvas.fall(x, y, width, height * 7 / 10, 0xFF000000 | look.top(), 0xFF000000 | look.middle());
             canvas.fall(x, y + height * 7 / 10, width, height - height * 7 / 10, 0xFF000000 | look.middle(),
@@ -104,7 +163,9 @@ abstract class MenuPreview {
         }
         int dw = (int) Math.round(width * zoomX);
         int dh = (int) Math.round(height * zoomY);
-        canvas.picture(id, x - (dw - width) / 2, y - (int) ((dh - height) * 0.7), dw, dh, Colors.WHITE);
+        double[] still = Diorama.middle(shot, 1.0 * width / height, 1);
+        canvas.picture(id, x - (int) ((dw - width) * still[0] * height / width), y - (int) ((dh - height) * still[1]), dw, dh,
+                Colors.WHITE);
     }
 
     static void item(GuiCanvas canvas, Item item, double centreX, double centreY, double size) {
@@ -262,6 +323,9 @@ abstract class MenuPreview {
 
     /** A block with its outline and a tool in the hand. */
     static final class View extends MenuPreview {
+        private double strength;
+        private double changed;
+
         @Override
         void draw(GuiCanvas canvas, MenuColors theme, String hint, double seconds, int x, int y, int width, int height) {
             VistaSettings s = VistaClient.settings();
@@ -269,16 +333,27 @@ abstract class MenuPreview {
             double wave = Math.clamp(1.5 * Math.sin(seconds * 2.2 - 0.6), 0, 1);
             double zoom = hint.equals("Zoom") ? 1 + (s.zoomStrength - 1) * wave * wave * (3 - 2 * wave) : 1;
             double wide = s.visuals.stretch;
-            land(canvas, x, y, width, height, zoom * wide, zoom);
-            double size = height * 0.62 * Math.min(zoom, 3);
-            Matrix3x2fStack pose = canvas.graphics.pose();
-            pose.pushMatrix();
-            pose.translate(x + width * 0.45F, y + height * 0.55F).scale((float) wide, 1);
-            item(canvas, Items.GRASS_BLOCK, 0, 0, size);
-            if (s.outline.enabled) {
-                outline(canvas, s.outline, size / 16);
+            land(canvas, Diorama.Shot.BLOCK, x, y, width, height, zoom * wide, zoom);
+            if (s.zoomStrength != strength) {
+                strength = s.zoomStrength;
+                changed = seconds;
             }
-            pose.popMatrix();
+            if (hint.equals("Zoom") && seconds - changed > 0.4) {
+                // Painted once more from close by, because a picture that is only made larger is blurred.
+                Identifier near = painted(scene(canvas, Diorama.Shot.BLOCK, s.zoomStrength, width, height));
+                if (near != null && wave == 1 && wide == 1) {
+                    canvas.picture(near, x, y, width, height, Colors.WHITE);
+                }
+            }
+            if (s.outline.enabled) {
+                double[] still = Diorama.middle(Diorama.Shot.BLOCK, width, height);
+                double thick = Math.max(0.6, s.outline.width * 0.45);
+                for (double[] e : Diorama.edges(width, height)) {
+                    line(canvas, x + still[0] + (e[0] - still[0]) * zoom * wide, y + still[1] + (e[1] - still[1]) * zoom,
+                            x + still[0] + (e[2] - still[0]) * zoom * wide, y + still[1] + (e[3] - still[1]) * zoom, thick,
+                            s.outline.color);
+                }
+            }
             HandView h = s.hand;
             double scale = h.enabled ? h.scale : 1;
             double out = h.enabled ? h.x : 0;
@@ -290,15 +365,6 @@ abstract class MenuPreview {
             }
         }
 
-        /** The edges of a block as the game draws it in the inventory. */
-        private static void outline(GuiCanvas canvas, BlockOutline o, double unit) {
-            double wide = Math.max(0.6, o.width * 0.45);
-            double[][] p = {{0, -7.87}, {7.07, -4.33}, {7.07, 4.33}, {0, 7.87}, {-7.07, 4.33}, {-7.07, -4.33}, {0, -0.79}};
-            int[][] edges = {{0, 1}, {1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 0}, {6, 1}, {6, 5}, {6, 3}};
-            for (int[] e : edges) {
-                line(canvas, p[e[0]][0] * unit, p[e[0]][1] * unit, p[e[1]][0] * unit, p[e[1]][1] * unit, wide, o.color);
-            }
-        }
     }
 
     /** A fight seen through the player's eyes. Each setting plays the moment it is about. */

@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,6 +27,13 @@ abstract class AvatarRendererMixin extends LivingEntityRenderer<LivingEntity, Av
     @Inject(method = "<init>", at = @At("TAIL"))
     private void vista$addCosmetics(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
         addLayer(new CosmeticsLayer(this));
+    }
+
+    /** Every layer reads the armour from here, so it is gone everywhere at once: glint, trims and the room for capes. */
+    @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;"
+            + "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
+    private void vista$suitOverArmour(Avatar avatar, AvatarRenderState state, float part, CallbackInfo ci) {
+        SuitShell.replaceArmour(state);
     }
 
     /** Suits cover the arm in first person too. */

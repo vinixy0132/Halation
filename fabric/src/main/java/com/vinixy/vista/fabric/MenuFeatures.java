@@ -208,6 +208,8 @@ final class MenuFeatures {
                     return preset == null ? "My own" : preset.title;
                 }, whole("Themes/Presets"), Show.FRONT, null),
                 value(MenuIcon.COLOUR, "Client look", () -> s.brand.title, take("Themes/Themes", "Look"), null, null),
+                toggle(MenuIcon.CRYSTAL, "High quality", "View", "High quality mode", "Glassy ground", "Reflections", "Shine",
+                        "Sun shadows", "Soft glow", "Needs a good graphics card"),
                 same(MenuIcon.SUN, "Tools/Sight", "Fullbright", "Brightness"),
                 same(MenuIcon.VIEW, "Tools/Sight", "Free look", "How the key works",
                         "Look around while", "It switches itself off"),

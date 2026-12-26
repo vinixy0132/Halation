@@ -68,7 +68,8 @@ def light_model(high, quads, voxel, longest, crease, shape=None):
     bm.from_mesh(low.data)
     bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges)
     bmesh.ops.triangulate(bm, faces=bm.faces)
-    while longest:
+    # On a flat ring a cut can leave another edge as long as the last one, so there is an end to it.
+    for _ in range(9 if longest else 0):
         long = [e for e in bm.edges if e.calc_length() > longest]
         if not long:
             break

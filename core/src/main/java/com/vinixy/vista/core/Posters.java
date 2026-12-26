@@ -72,6 +72,13 @@ final class Posters implements Piece {
             case SKULL -> new Style(Move.STILL, 0.2, 0.6);
             case CIRCUIT, RUNES -> new Style(Move.RUN, 0.4, 0);
             case STORM -> new Style(Move.RAIN, 0.12, 0);
+            case HALATION -> new Style(Move.TWINKLE, 0.35, 0.3);
+            case MOONMOTH -> new Style(Move.TWINKLE, 0.3, 0.2);
+            case REAPER -> new Style(Move.TWINKLE, 0.3, 0.35);
+            case DUSKWING -> new Style(Move.TWINKLE, 0.15, 0);
+            case KOI -> new Style(Move.PETALS, 0.08, 0);
+            case EMBERFOX -> new Style(Move.SPARKS, 0.4, 0.25);
+            case GLOWTIDE -> new Style(Move.BOB, 0.4, 0.25);
             case DRAGON, SWORDS, HEARTS, ROYAL, CHECKER, STRIPES -> new Style(Move.GLEAM, 0.06, 0);
             default -> new Style(Move.STILL, 0, 0);
         };

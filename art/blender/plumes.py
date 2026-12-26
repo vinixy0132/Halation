@@ -1,4 +1,4 @@
-"""The feathers of the angel, phoenix and void wings. Every barb is its own thin blade with its own colour."""
+"""The feathers of the angel, seraph, phoenix and void wings. Every barb is its own thin blade with its own colour."""
 import math
 import numpy as np
 import bpy
@@ -240,6 +240,32 @@ def nightly(kind):
     return look
 
 
+# ---------------------------------------------------------------- seraph
+class Seraph(Angel):
+    """Long and whole. The six wings have so many of these that each one has to be simple."""
+    def __init__(self, kind):
+        super().__init__(kind)
+        self.trail = 4.0
+
+    def split(self, u, y):
+        return np.full(np.broadcast(u, y).shape, -9.)
+
+
+def lilac(u, y, t, tone, edge, k, tip=.62):
+    c = ramp(tone + .5 * (cloud(y * .9 - np.abs(u) * 1.1, u * .1, 8) - .5), (0, 0xD9D2F0), (.35, 0xF3EFFD), (.7, 0xFFFFFF))
+    c = over(c, 0xA99AD6, .60 * smooth(.24, 0, t))
+    c = over(c, 0xC4A6FF, .75 * smooth(tip - .30, tip + .10, t + .10 * (tone - .5)))
+    c = over(c, 0x7E4DF0, .80 * smooth(tip, 1.0, t + .09 * (tone - .5)))
+    c = over(c, 0x46209E, .55 * smooth(.88, 1.04, t))
+    c = over(c, 0xFFFFFF, .45 * smooth(.75, 1, k) * (1 - .6 * smooth(tip, 1, t)))
+    # Pale bars across the feather as on a falcon, and gold dust where the colour begins.
+    bars = np.sin(y * 1.9 - np.abs(u) * .9 + 1.2 * cloud(y * .3, u * .3, 9))
+    c = over(c, 0x9A84DC, .26 * smooth(.35, .85, bars) * smooth(.12, .3, t) * smooth(1.05, .5, k))
+    grains = np.sin(np.floor(y * 3.1) * 127.1 + np.floor(u * 3.7) * 311.7) * 43758.5453
+    c = over(c, 0xFFD88A, .85 * ((grains - np.floor(grains)) > .86) * np.exp(-((t - tip + .06) / .16) ** 2))
+    return over(c, ramp(t, (0, 0x8A7CB4), (.35, 0xFFF4D8), (1, 0xF0CC80)), k < 0), None
+
+
 # ---------------------------------------------------------------- the short feathers over the arm
 class Arm:
     """The spread wing as the game lays it out (Wings.Rig, the same numbers)."""
@@ -352,6 +378,11 @@ def ivory_row(u, y, t, tone, e, k, row, x):
     return over(c, 0xCDB79A, .45 * smooth(-.35, 0, e) * (k > .5) * (1 - .5 * t)), None
 
 
+def lilac_row(u, y, t, tone, e, k, row, x):
+    c, _ = lilac(u, y, t, tone, e, k, .74 if row == 0 else .95)
+    return over(c, 0x8E7CC4, .45 * smooth(-.35, 0, e) * (k > .5) * (1 - .5 * t)), None
+
+
 def fiery_row(u, y, t, tone, e, k, row, x):
     heat = .06 + .70 * t + .26 * (tone - .5) + .30 * smooth(.5, 0, np.abs(u)) - .08 * row + .16 * smooth(.75, 1, k) * t
     c = ramp(heat, *FLAMES)
@@ -401,6 +432,7 @@ def shell(chain, crust, light, size, seed):
 
 
 a_build, a_shape, a_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 10, 11.6, 2.5, 5, 0, ANGEL, ivory_row, 5.0, (-1.3, 2.7, 1.1), 0xE9DDCB)
+s_build, s_shape, s_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 9, 11.6, 2.7, 5, 0, ANGEL, lilac_row, 5.0, (-1.3, 2.7, 1.1), 0xD9D0F0)
 p_build, p_shape, p_chain = coverts(Arm(.25, .30, .17, .6, 1.8), 3, 9, 12.6, 2.7, 2.6, .55, FIRE, fiery_row, 4.6, (-1.6, 2.5, .9), 0x8E1A18)
 v_build, v_shape, v_chain = coverts(Arm(.25, .30, .18, .56, 1.7), 3, 9, 13, 2.8, 2.2, .45, NIGHT, night_row, 4.6, (-1.7, 2.6, .9), 0x160D34)
 
@@ -413,8 +445,10 @@ LONG = dict(voxel=0, longest=11, reach=.45, crease=28)
 WIDE = dict(voxel=0, longest=5, reach=.6, quads=1000)
 PIECES = (
     [("feather-" + "abcd"[i], lambda f=Angel(i): barbs(f, 6.5, ANGEL, ivory), dict(LONG, shape=outline(Angel(i), ANGEL), quads=88, sharp=5.6)) for i in range(4)]
+    + [("seraph-" + "ab"[i], lambda f=Seraph(i * 2): barbs(f, 8.5, ANGEL, lilac), dict(LONG, shape=outline(Seraph(i * 2), ANGEL), quads=38, sharp=8.5, longest=17)) for i in range(2)]
     + [("flame-" + "abc"[i], lambda f=Flame(i), k=i: barbs(f, 6, FIRE, fiery(k)), dict(LONG, shape=outline(Flame(i), FIRE), quads=84, sharp=5.4, glows=True)) for i in range(3)]
     + [("night-" + "abc"[i], lambda f=Dark(i), k=i: barbs(f, 5.5, NIGHT, nightly(k), stars=34), dict(LONG, shape=outline(Dark(i), NIGHT), quads=64, sharp=5.2, glows=True)) for i in range(3)]
     + [("feather-coverts", both(a_build, lambda: soft_edge(a_chain)), dict(WIDE, shape=a_shape, sharp=5)),
+       ("seraph-coverts", both(s_build, lambda: soft_edge(s_chain)), dict(WIDE, shape=s_shape, sharp=8.5, quads=420, longest=8)),
        ("flame-coverts", both(p_build, lambda: shell(p_chain, GLASS, EMBER, .62, 222)), dict(WIDE, shape=p_shape, quads=820, sharp=4.8, glows=True)),
        ("night-coverts", both(v_build, lambda: shell(v_chain, SHELL, RUNE, .60, 242)), dict(WIDE, shape=v_shape, quads=760, sharp=4.8, glows=True))])
