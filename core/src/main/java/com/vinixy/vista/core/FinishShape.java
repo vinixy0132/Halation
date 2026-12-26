@@ -264,7 +264,17 @@ final class FinishShape {
     }
 
     private void measure() {
-        int reach = (int) Math.ceil(REACH * scale);
+        // On a very fine grid every other pixel around one is near enough.
+        int step = scale > 4 ? 2 : 1;
+        int reach = (int) Math.ceil(REACH * scale) / step * step;
+        int count = 2 * reach / step + 1;
+        double[] far = new double[count * count];
+        double[] weight = new double[far.length];
+        for (int k = 0; k < far.length; k++) {
+            double d = Math.hypot(k % count * step - reach, k / count * step - reach) / scale;
+            far[k] = d;
+            weight[k] = d < 4.6 ? 1 / (1 + d * d) / Math.max(0.5, d) / scale : 0;
+        }
         for (int i = 0; i < item.length; i++) {
             if (part[i] == EMPTY) {
                 continue;
@@ -274,15 +284,13 @@ final class FinishShape {
             double nearest = REACH;
             double sx = 0;
             double sy = 0;
-            for (int oy = -reach; oy <= reach; oy++) {
-                for (int ox = -reach; ox <= reach; ox++) {
-                    double d = Math.hypot(ox, oy) / scale;
-                    if (d < REACH && empty(x + ox, y + oy)) {
-                        nearest = Math.min(nearest, d);
-                        double weight = d < 4.6 ? 1 / (1 + d * d) / Math.max(0.5, d) : 0;
-                        sx += ox / scale * weight;
-                        sy += oy / scale * weight;
-                    }
+            for (int k = 0; k < far.length; k++) {
+                int ox = k % count * step - reach;
+                int oy = k / count * step - reach;
+                if (far[k] < REACH && empty(x + ox, y + oy)) {
+                    nearest = Math.min(nearest, far[k]);
+                    sx += ox * weight[k];
+                    sy += oy * weight[k];
                 }
             }
             edge[i] = nearest;

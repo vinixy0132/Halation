@@ -14,24 +14,26 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.slf4j.LoggerFactory;
 
-/** A painted finish on the graphics card. It is painted in the background; a moving one keeps all its pictures. */
+/**
+ * A painted finish on the graphics card. It is painted in the background; a moving one keeps all its pictures. Those of a
+ * knife only hold the pattern, which is laid onto the blade when its turn comes.
+ */
 final class WeaponTexture {
     /** Pictures a second of a moving finish. */
     private static final int RATE = 15;
     /** Nobody looks at a finish any more that was not drawn for this long, for example while a slider is dragged. */
     private static final int DROP_MILLIS = 1000;
-    private static final ExecutorService PAINTER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "Vista weapon painter");
-        t.setDaemon(true);
-        t.setPriority(Thread.MIN_PRIORITY);
-        return t;
-    });
+    private static final ExecutorService PAINTER = worker("Vista weapon painter", 2);
+    /** Never waits for the painter, which is busy for a while with a moving finish. */
+    private static final ExecutorService DRESSER = worker("Vista knife painter", 1);
     /** The game keeps a material for every name forever, so names are used again. */
     private static final Deque<Identifier> NAMES = new ArrayDeque<>();
     private static int named;
 
     final Identifier color = name();
     final Identifier glow = name();
+    /** The parts of a knife that have no pattern. */
+    final Identifier body = name();
     /** Half as many pixels, for icons, where the fine ones would only flicker. */
     private final boolean small;
     private final int seconds;
@@ -39,6 +41,8 @@ final class WeaponTexture {
     private volatile FinishPaint paint;
     private DynamicTexture colorTexture;
     private DynamicTexture glowTexture;
+    private boolean knife;
+    private boolean dressing;
     private boolean glows;
     private int shown;
     private volatile boolean closed;
@@ -51,18 +55,34 @@ final class WeaponTexture {
         pictures = new FinishPaint.Picture[Math.max(1, loop * RATE)];
         PAINTER.execute(() -> {
             try {
-                if (unseen()) {
-                    return;
-                }
-                FinishPaint made = prepare.get();
-                for (int i = 0; i < pictures.length && !closed && !unseen(); i++) {
-                    FinishPaint.Picture picture = fitted(made.at((double) i / RATE));
-                    int index = i;
-                    Minecraft.getInstance().execute(() -> arrived(made, index, picture));
+                if (!unseen()) {
+                    FinishPaint made = prepare.get();
+                    next(made, made.body(), 0);
                 }
             } catch (RuntimeException e) {
                 LoggerFactory.getLogger("Vista").error("Could not paint a weapon finish", e);
             }
+        });
+    }
+
+    /** One picture at a time, so that a finish that was chosen just now does not wait for the whole loop of another. */
+    private void next(FinishPaint made, FinishPaint.Picture plain, int index) {
+        if (index == pictures.length || closed || unseen()) {
+            return;
+        }
+        FinishPaint.Picture painted = made.at((double) index / RATE);
+        FinishPaint.Picture picture = plain == null ? fitted(painted) : painted;
+        FinishPaint.Picture first = index == 0 ? made.dressed(picture) : null;
+        Minecraft.getInstance().execute(() -> arrived(made, index, picture, first, plain));
+        PAINTER.execute(() -> next(made, plain, index + 1));
+    }
+
+    private static ExecutorService worker(String name, int threads) {
+        return Executors.newFixedThreadPool(threads, r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
         });
     }
 
@@ -71,15 +91,20 @@ final class WeaponTexture {
         return free != null ? free : VistaClient.id("weapon/" + named++);
     }
 
-    private void arrived(FinishPaint made, int index, FinishPaint.Picture picture) {
+    private void arrived(FinishPaint made, int index, FinishPaint.Picture picture, FinishPaint.Picture first,
+                         FinishPaint.Picture plain) {
         if (closed) {
             return;
         }
         pictures[index] = picture;
         glows |= picture.glows();
-        if (index == 0) {
-            colorTexture = Pictures.upload(color, picture.color(), picture.size(), picture.size(), false);
-            glowTexture = Pictures.upload(glow, picture.glow(), picture.size(), picture.size(), false);
+        if (first != null) {
+            knife = plain != null;
+            colorTexture = Pictures.upload(color, first.color(), first.size(), first.rows(), knife);
+            glowTexture = Pictures.upload(glow, first.glow(), first.size(), first.rows(), knife);
+            if (knife) {
+                Pictures.upload(body, plain.color(), plain.size(), plain.rows(), true);
+            }
             paint = made;
         }
     }
@@ -92,6 +117,10 @@ final class WeaponTexture {
     /** Its painting was given up halfway, so it has to be made again. */
     boolean dropped() {
         return dropped;
+    }
+
+    boolean closed() {
+        return closed;
     }
 
     /** Null until the first picture is there. */
@@ -114,12 +143,37 @@ final class WeaponTexture {
             return;
         }
         int now = (int) (lastUse % (seconds * 1000L) * RATE / 1000);
-        if (now != shown && pictures[now] != null) {
-            shown = now;
-            fill(colorTexture, pictures[now].color());
-            if (glows) {
-                fill(glowTexture, pictures[now].glow());
-            }
+        if (now == shown || pictures[now] == null || dressing) {
+            return;
+        }
+        if (knife) {
+            dress(now);
+        } else {
+            put(now, pictures[now]);
+        }
+    }
+
+    /** Laying the pattern onto a blade takes a few milliseconds, too long for the thread that draws the game. */
+    private void dress(int index) {
+        FinishPaint.Picture pattern = pictures[index];
+        FinishPaint made = paint;
+        dressing = true;
+        DRESSER.execute(() -> {
+            FinishPaint.Picture picture = made.dressed(pattern);
+            Minecraft.getInstance().execute(() -> {
+                dressing = false;
+                if (!closed) {
+                    put(index, picture);
+                }
+            });
+        });
+    }
+
+    private void put(int index, FinishPaint.Picture picture) {
+        shown = index;
+        fill(colorTexture, picture.color());
+        if (glows) {
+            fill(glowTexture, picture.glow());
         }
     }
 
@@ -134,10 +188,16 @@ final class WeaponTexture {
         if (paint != null) {
             Minecraft.getInstance().getTextureManager().release(color);
             Minecraft.getInstance().getTextureManager().release(glow);
+            if (knife) {
+                Minecraft.getInstance().getTextureManager().release(body);
+            }
         }
         NAMES.add(color);
         NAMES.add(glow);
+        NAMES.add(body);
+        // It may still be remembered as what a knife looked like last, and these are large.
         Arrays.fill(pictures, null);
+        paint = null;
     }
 
     private FinishPaint.Picture fitted(FinishPaint.Picture p) {

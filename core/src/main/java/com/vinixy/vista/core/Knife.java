@@ -67,7 +67,7 @@ public enum Knife {
             case BUTTERFLY -> new double[] {-2.9, 25, 1.42, 19, 6.4};
             case FLIP -> new double[] {0.9, -36, 4.52, 17, 7.4};
             case BAYONET -> new double[] {-3.4, 22, 1.62, 17, 6};
-            case HUNTING -> new double[] {-2, 27, 1.82, 21, 7.4};
+            case HUNTING -> new double[] {-3.4, 27, 1.82, 20, 7};
             case KUNAI -> new double[] {0, 19, 2.42, 15, 7};
             case DAGGERS -> new double[] {0, 17, 2.02, 17, 6.4};
             default -> new double[] {KnifeModel.gripMiddle(-15.5) - 0.2, -15.5, 4.72, 13.4, 7};

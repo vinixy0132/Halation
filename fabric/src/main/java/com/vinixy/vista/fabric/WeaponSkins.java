@@ -13,6 +13,7 @@ import com.vinixy.vista.fabric.mixin.WeaponTridentAccessor;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +50,7 @@ import org.slf4j.LoggerFactory;
 public final class WeaponSkins {
     private static final long KEEP_MILLIS = 30_000;
 
-    /** One finish on one picture of the game. */
+    /** One finish on one picture of the game. small: for icons, and for knives seen from outside. */
     private record Skin(Object picture, Kind kind, Finish finish, int seed, int wear, boolean small) {
     }
 
@@ -82,6 +83,9 @@ public final class WeaponSkins {
     private static final Map<Engraving, ItemQuads> PLATES = new HashMap<>();
     private static final Map<Engraving, WeaponKnife.Plate> KNIFE_PLATES = new HashMap<>();
     private static final List<Identifier> PLATE_TEXTURES = new ArrayList<>();
+    /** The pictures each knife was shown with last. */
+    private static final Map<Knife, WeaponTexture> HANDS = new EnumMap<>(Knife.class);
+    private static final Map<Knife, WeaponTexture> ICONS = new EnumMap<>(Knife.class);
     private static int plates;
     private static long cleaned;
 
@@ -357,12 +361,21 @@ public final class WeaponSkins {
     private static void knife(ItemStackRenderState state, ItemStackRenderState.LayerRenderState layer, Weapons weapons,
                               WeaponKnife.Where where) {
         Knife knife = weapons.knife;
-        Skin skin = skin(knife, Kind.SWORD, weapons, false);
-        WeaponTexture texture = texture(skin, () -> FinishPaint.knife(knife, skin.finish, skin.seed, skin.wear / 100.0));
-        if (texture.paint() == null) {
+        Skin skin = skin(knife, Kind.SWORD, weapons, where != WeaponKnife.Where.HAND);
+        WeaponTexture wanted = texture(skin, () -> FinishPaint.knife(knife, skin.finish, skin.seed, skin.wear / 100.0,
+                skin.small));
+        WeaponTexture texture = wanted;
+        if (wanted.paint() != null) {
+            (skin.small ? ICONS : HANDS).put(knife, wanted);
+        } else {
             state.setAnimated();
             state.appendModelIdentityElement(skin + " waiting");
-            return;
+            // The knife keeps its last colours for that moment instead of turning into a sword.
+            texture = last(knife, skin.small);
+            if (texture == null) {
+                return;
+            }
+            texture.show();
         }
         WeaponKnife.Plate number = null;
         WeaponKnife.Plate name = null;
@@ -375,8 +388,15 @@ public final class WeaponSkins {
         if (texture.moves()) {
             state.setAnimated();
         }
-        layer.setupSpecialModel(new WeaponKnife(knife, texture, where, weapons.shine, weapons.glint,
-                number != null ? number : name, name != null ? name : number), null);
+        layer.setupSpecialModel(new WeaponKnife(knife, texture, where, skin.finish == Finish.NONE, weapons.shine,
+                weapons.glint, number != null ? number : name, name != null ? name : number), null);
+    }
+
+    /** What a knife looked like before, if possible at the same size, or null. */
+    private static WeaponTexture last(Knife knife, boolean small) {
+        WeaponTexture own = (small ? ICONS : HANDS).get(knife);
+        WeaponTexture found = own != null && !own.closed() ? own : (small ? HANDS : ICONS).get(knife);
+        return found == null || found.closed() ? null : found;
     }
 
     private static WeaponKnife.Plate engraved(Engraving e) {

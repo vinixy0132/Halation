@@ -49,13 +49,13 @@ Change them under Options, Controls.
 - **World themes:** eight that change sky, land colours, light, mood, menus, font and outfit with one click. Every part can be
   turned off. There are eight skies, and one with your own colours.
 - **Knives:** your sword becomes a butterfly knife, karambit, bayonet, flip knife, hunting knife, kunai or a pair of push
-  daggers, each with its own way of being drawn, inspected and used. Or keep the normal sword.
+  daggers, each modelled down to its screws, with its own way of being drawn, inspected and used. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
 - **Cosmetics:** 20 for the head, from a crown to a top hat and a samurai helmet, 10 pairs of wings, katanas and a scythe, 41 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A suit is shown instead of your armour, which stays on.
-- **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, shadows from the sun, shine and
-  a soft glow, each with its own setting under View. Off until you switch it on, because it needs a good graphics card. It rests
-  while an Iris shader pack is on.
+- **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, knives that mirror the world
+  around you, shadows from the sun, shine and a soft glow, each with its own setting under View. Off until you switch it on,
+  because it needs a good graphics card. It rests while an Iris shader pack is on.
 - **Effects:** 18 for hits, 33 for kills, and jump marks, trails and things in the air.
 - **PvP styles:** sword, crystal, mace, cart, axe and shield, spear, pot, and UHC and bow. One click sets the view, the
   particles and the HUD for that fight, such as smash damage while you fall with a mace, seconds above a lit TNT cart, or

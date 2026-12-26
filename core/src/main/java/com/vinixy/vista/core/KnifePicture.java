@@ -5,19 +5,30 @@ import java.util.Arrays;
 
 /** Paints a knife as a picture for the menu, the way the game draws it. See-through around the knife. */
 public final class KnifePicture {
+    /** The colours of a knife at one moment: the blade with its pattern, and all other parts. */
+    public record Paint(FinishPaint.Picture blade, FinishPaint.Picture body) {
+        /** soft: for small pictures. */
+        public static Paint of(Knife knife, Finish finish, int seed, double wear, boolean soft) {
+            FinishPaint paint = FinishPaint.knife(knife, finish, seed, wear, soft);
+            return new Paint(paint.dressed(paint.at(0)), paint.body());
+        }
+    }
+
     /** Pixels are painted this many times finer in both directions, for soft edges. */
     private static final int FINE = 2;
     private static final int[] ROOM = KnifeShine.pixels();
 
     private final Knife knife;
-    private final FinishPaint.Picture paint;
+    private final Paint paint;
+    /** What is being drawn right now. */
+    private FinishPaint.Picture skin;
     private final int width;
     private final int height;
     private final int[] pixels;
     private final double[] depth;
     private final double zoom;
 
-    private KnifePicture(Knife knife, FinishPaint.Picture paint, int width, int height, double zoom) {
+    private KnifePicture(Knife knife, Paint paint, int width, int height, double zoom) {
         this.knife = knife;
         this.paint = paint;
         this.width = width * FINE;
@@ -29,7 +40,7 @@ public final class KnifePicture {
     }
 
     /** The open knife from the side, filling the picture. turn is a few degrees that move the light on it. */
-    public static int[] tile(Knife knife, FinishPaint.Picture paint, double turn, int width, int height) {
+    public static int[] tile(Knife knife, Paint paint, double turn, int width, int height) {
         double[] b = KnifeModel.bounds(knife);
         KnifePicture p = new KnifePicture(knife, paint, width, height, Math.min(width, height) * FINE * 1.55);
         double[] m = moved(0, 0, -2);
@@ -42,8 +53,7 @@ public final class KnifePicture {
     }
 
     /** What you see in the game that many seconds after you began to inspect. */
-    public static int[] inspect(Knife knife, FinishPaint.Picture paint, Inspect.Style style, double seconds, int width,
-                                int height) {
+    public static int[] inspect(Knife knife, Paint paint, Inspect.Style style, double seconds, int width, int height) {
         KnifePicture p = new KnifePicture(knife, paint, width, height, height * FINE / 2.0 / Math.tan(Math.toRadians(35)));
         InspectPose pose = Inspect.pose(style, Kind.SWORD, knife, seconds).plus(KnifeMoves.rest(knife), 1);
         double[] grip = WeaponPivot.of(Kind.SWORD);
@@ -82,14 +92,20 @@ public final class KnifePicture {
         for (int j = 0; j < placed.length; j++) {
             double[] q = placed[j];
             double[] m = times(view, new double[] {q[0], -q[1], 0, q[2], q[1], q[0], 0, q[3], 0, 0, 1, 0, 0, 0, 0, 1});
-            float[] part = KnifeModel.of(knife).part(j);
-            double[][] corner = new double[4][];
-            for (int i = 0; i < part.length; i += KnifeMesh.STRIDE) {
-                corner[i / KnifeMesh.STRIDE % 4] = seen(m, part, i);
-                if (i / KnifeMesh.STRIDE % 4 == 3) {
-                    side(corner[0], corner[1], corner[2]);
-                    side(corner[0], corner[2], corner[3]);
-                }
+            skin = paint.blade;
+            draw(m, KnifeModel.of(knife).blade(j));
+            skin = paint.body;
+            draw(m, KnifeModel.of(knife).body(j));
+        }
+    }
+
+    private void draw(double[] m, float[] part) {
+        double[][] corner = new double[4][];
+        for (int i = 0; i < part.length; i += KnifeMesh.STRIDE) {
+            corner[i / KnifeMesh.STRIDE % 4] = seen(m, part, i);
+            if (i / KnifeMesh.STRIDE % 4 == 3) {
+                side(corner[0], corner[1], corner[2]);
+                side(corner[0], corner[2], corner[3]);
             }
         }
     }
@@ -113,7 +129,7 @@ public final class KnifePicture {
         float[] uv = new float[2];
         KnifeShine.place((float) x, (float) y, (float) z, (float) nx, (float) ny, (float) nz, uv);
         return new double[] {width / 2.0 - x / z * zoom, height / 2.0 + y / z * zoom, -z, p[i + 6], p[i + 7],
-            Math.min(1, light) * p[i + 8], uv[0], uv[1], p[i + 9] * 0.9};
+            Math.min(1, light), uv[0], uv[1], p[i + 8] * 0.9};
     }
 
     private void side(double[] a, double[] b, double[] c) {
@@ -152,11 +168,11 @@ public final class KnifePicture {
     }
 
     private int color(double[] v) {
-        int at = pick(v[3], v[4], paint.size());
-        int own = Colors.mix(0xFF000000, paint.color()[at], Math.min(1, v[5]));
-        int glow = paint.glow()[at];
+        int at = pick(v[3], v[4], skin.size(), skin.rows());
+        int own = Colors.mix(0xFF000000, skin.color()[at], Math.min(1, v[5]));
+        int glow = skin.glow()[at];
         own = Colors.mix(own, glow | 0xFF000000, (glow >>> 24) / 255.0);
-        double shine = (ROOM[pick(v[6], v[7], KnifeShine.SIZE)] >>> 24) * v[8];
+        double shine = (ROOM[pick(v[6], v[7], KnifeShine.SIZE, KnifeShine.SIZE)] >>> 24) * v[8];
         int out = 255;
         for (int shift = 16; shift >= 0; shift -= 8) {
             out = out << 8 | (int) Math.min(255, (own >> shift & 255) + shine);
@@ -164,8 +180,8 @@ public final class KnifePicture {
         return out;
     }
 
-    private static int pick(double u, double v, int size) {
-        return Math.clamp((int) (v * size), 0, size - 1) * size + Math.clamp((int) (u * size), 0, size - 1);
+    private static int pick(double u, double v, int wide, int high) {
+        return Math.clamp((int) (v * high), 0, high - 1) * wide + Math.clamp((int) (u * wide), 0, wide - 1);
     }
 
     private int[] smooth() {

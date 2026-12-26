@@ -3,6 +3,7 @@ package com.vinixy.vista.fabric;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -13,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import org.lwjgl.system.MemoryUtil;
 import org.slf4j.LoggerFactory;
 
 /** Pictures painted by the core in the background and kept as textures while they are in use. */
@@ -111,9 +113,11 @@ final class Pictures {
     }
 
     static void fill(NativeImage image, int[] pixels) {
-        int width = image.getWidth();
+        // Straight into its memory: a moving knife skin changes some hundred thousand pixels many times a second.
+        IntBuffer out = MemoryUtil.memIntBuffer(image.getPointer(), pixels.length);
         for (int i = 0; i < pixels.length; i++) {
-            image.setPixel(i % width, i / width, pixels[i]);
+            int argb = pixels[i];
+            out.put(i, argb & 0xFF00FF00 | argb >> 16 & 255 | (argb & 255) << 16);
         }
     }
 

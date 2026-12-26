@@ -25,10 +25,24 @@ final class GlossPass {
     private static final RenderPipeline PLAIN = pipeline("gloss", false);
     private static final RenderPipeline WATER = pipeline("gloss_water", true);
 
+    private static final RenderPipeline MIRROR = RenderPipeline.builder()
+            .withLocation(VistaClient.id("pipeline/world_mirror"))
+            .withVertexShader(VistaClient.id("core/mirror"))
+            .withFragmentShader(VistaClient.id("core/mirror"))
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withCull(false)
+            .build();
+    /** As in mirror.fsh. */
+    private static final int MIRROR_SIZE = 512;
+
     /** The finished picture before the mode changes it. */
     private static RenderTarget seen;
     /** How far away everything is without water and glass. */
     private static RenderTarget dry;
+    /** The world as polished steel shows it. */
+    private static RenderTarget mirror;
     private static boolean kept;
     private static boolean broken;
 
@@ -92,6 +106,30 @@ final class GlossPass {
         }
     }
 
+    static boolean mirrored() {
+        return mirror != null;
+    }
+
+    /** Keeps a small copy of the finished picture for steel. */
+    static void mirror() {
+        CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(MIRROR);
+        if (pipeline == null) {
+            return;
+        }
+        RenderTarget screen = screen();
+        if (mirror == null) {
+            mirror = new TextureTarget("Vista mirror", MIRROR_SIZE, MIRROR_SIZE, screen.getColorTexture().getFormat(), null);
+            Minecraft.getInstance().getTextureManager().register(MirrorTexture.ID, new MirrorTexture(mirror));
+        }
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista mirror",
+                mirror.getColorTextureView(), Optional.empty())) {
+            pass.setPipeline(pipeline);
+            pass.setUniform("Sampler0", screen.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(3, 1, 0, 0);
+        }
+    }
+
     static void close() {
         if (seen != null) {
             seen.destroyBuffers();
@@ -101,6 +139,10 @@ final class GlossPass {
             dry.destroyBuffers();
             dry = null;
             kept = false;
+        }
+        if (mirror != null) {
+            mirror.destroyBuffers();
+            mirror = null;
         }
     }
 

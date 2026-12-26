@@ -83,8 +83,8 @@ LivingEntity\.SwingDescription => HandFrame.Swing
 ATTACK_ANIMATION => SWING_ANIMATION
 [WeaponKnife]
 void submit\(PoseStack => void submit(net.minecraft.world.item.ItemDisplayContext context, PoseStack
-foil && glint \? RenderTypes\.entitySolidGlint\(texture\.color\)$ => RenderTypes.entitySolid(texture.color),
-^ +: RenderTypes\.entitySolid\(texture\.color\), (\(last.*light\)\);)$ =>                     $1 if (foil && glint) collector.submitCustomGeometry(pose, RenderTypes.entityGlint(), $1
+foil && glint \? RenderTypes\.entitySolidGlint\(picture\)$ => RenderTypes.entitySolid(picture),
+^ +: RenderTypes\.entitySolid\(picture\), (\(last.*light\)\);)$ =>                 $1 if (foil && glint) collector.submitCustomGeometry(pose, RenderTypes.entityGlint(), $1
 
 # The places in the game that the mod changes.
 [HandsRendererMixin ToolsHandHeightMixin]
@@ -130,7 +130,7 @@ getWindow\(\)\.isFocused\(\) => isWindowActive()
 
 # The older game draws these in no particular order, so the order has to be said.
 [all]
-([\w.]+(?:\(\))?)\.submitCustomGeometry\(pose, (type|\w+\.\w+\([\w.]*\)) => VistaTexture.queue($1, $2).submitCustomGeometry(pose, $2
+([\w.]+(?:\(\))?)\.submitCustomGeometry\(pose, (type|\w+\.(?:\w+\([\w.]*\)|[A-Z]+)) => VistaTexture.queue($1, $2).submitCustomGeometry(pose, $2
 
 # VulkanMod swaps red and blue when everything about a corner is given at once.
 [OutfitMesh]

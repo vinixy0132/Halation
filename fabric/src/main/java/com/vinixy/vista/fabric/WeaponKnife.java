@@ -15,12 +15,13 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /** Draws a knife in the place of a sword: its parts on their hinges, what glows, and what its steel reflects. */
-record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shine, boolean glint, Plate front, Plate back)
-        implements NoDataSpecialModelRenderer {
+record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare, boolean shine, boolean glint, Plate front,
+                   Plate back) implements NoDataSpecialModelRenderer {
     enum Where {
         HAND, OUTSIDE, ICON
     }
@@ -32,6 +33,11 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
     private static final Identifier ROOM = VistaClient.id("weapon/room");
     /** Lifts light off the surface it lies on. */
     private static final float ABOVE = 0.012F;
+    /** How much of the world shows on bare steel seen from the front, on a painted blade and on everything else. */
+    private static final float ON_STEEL = 0.62F;
+    private static final float ON_PAINT = 0.36F;
+    private static final float ON_BODY = 0.42F;
+    private static final int SUN = 0xFFF1D6;
     private static boolean uploaded;
 
     @Override
@@ -43,23 +49,43 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
         double[] hinges = where == Where.HAND ? WeaponLook.hinges() : new double[2];
         double[][] placed = knife.placed(hinges[0], hinges[1]);
         KnifeMesh mesh = KnifeModel.of(knife);
-        float bright = shine ? brightness(light) : 0;
+        float world = where == Where.ICON ? 0 : WorldGloss.mirrored();
+        // The lamps of a room would hide the world.
+        float bright = shine ? brightness(light) * (1 - 0.4F * world) : 0;
+        float sun = world > 0 ? 1.4F * WorldGloss.shine(light) : 0;
         pose.pushPose();
         pose.mulPose(place());
         for (int j = 0; j < placed.length; j++) {
-            float[] part = mesh.part(j);
+            int joint = j;
+            float[] blade = mesh.blade(j);
+            float[] body = mesh.body(j);
             double[] m = placed[j];
             pose.pushPose();
             pose.mulPose(new Matrix4f((float) m[0], (float) m[1], 0, 0, (float) -m[1], (float) m[0], 0, 0, 0, 0, 1, 0,
                     (float) m[2], (float) m[3], 0, 1));
-            collector.submitCustomGeometry(pose, foil && glint ? RenderTypes.entitySolidGlint(texture.color)
-                    : RenderTypes.entitySolid(texture.color), (last, out) -> body(last, out, part, light));
-            if (texture.glows()) {
+            solid(pose, collector, texture.color, blade, light, foil);
+            solid(pose, collector, texture.body, body, light, foil);
+            if (world > 0) {
+                collector.submitCustomGeometry(pose, VistaTexture.MIRROR, (last, out) -> {
+                    mirror(last, out, blade, world, bare ? ON_STEEL : ON_PAINT);
+                    mirror(last, out, body, world, ON_BODY);
+                });
+            }
+            if (texture.glows() && blade.length > 0) {
                 collector.submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(texture.glow),
-                        (last, out) -> light(last, out, part, 0));
+                        (last, out) -> light(last, out, mesh.lit(joint), 0));
             }
             if (bright > 0) {
-                collector.submitCustomGeometry(pose, VistaTexture.light(ROOM), (last, out) -> light(last, out, part, bright));
+                collector.submitCustomGeometry(pose, VistaTexture.light(ROOM), (last, out) -> {
+                    light(last, out, blade, bright);
+                    light(last, out, body, bright);
+                });
+            }
+            if (sun > 0.02F) {
+                collector.submitCustomGeometry(pose, VistaTexture.light(ROOM), (last, out) -> {
+                    sun(last, out, blade, sun);
+                    sun(last, out, body, sun);
+                });
             }
             if (j == knife.plateJoint() && where != Where.ICON) {
                 plate(pose, collector, front, 1, light);
@@ -68,6 +94,15 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
             pose.popPose();
         }
         pose.popPose();
+    }
+
+    private void solid(PoseStack pose, SubmitNodeCollector collector, Identifier picture, float[] part, int light,
+                       boolean foil) {
+        if (part.length == 0) {
+            return;
+        }
+        collector.submitCustomGeometry(pose, foil && glint ? RenderTypes.entitySolidGlint(picture)
+                : RenderTypes.entitySolid(picture), (last, out) -> body(last, out, part, light));
     }
 
     /** The knife in the square of an item, leaning like a sword. */
@@ -90,8 +125,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
 
     private static void body(PoseStack.Pose pose, VertexConsumer out, float[] p, int light) {
         for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
-            int grey = Math.round(p[i + 8] * 255);
-            out.addVertex(pose, p[i], p[i + 1], p[i + 2]).setColor(0xFF000000 | grey * 0x010101).setUv(p[i + 6], p[i + 7])
+            out.addVertex(pose, p[i], p[i + 1], p[i + 2]).setColor(-1).setUv(p[i + 6], p[i + 7])
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
         }
     }
@@ -102,9 +136,9 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
         Vector3f face = new Vector3f();
         float[] uv = new float[2];
         for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
-            float x = p[i] + p[i + 10] * ABOVE;
-            float y = p[i + 1] + p[i + 11] * ABOVE;
-            float z = p[i + 2] + p[i + 12] * ABOVE;
+            float x = p[i] + p[i + 9] * ABOVE;
+            float y = p[i + 1] + p[i + 10] * ABOVE;
+            float z = p[i + 2] + p[i + 11] * ABOVE;
             int color = -1;
             uv[0] = p[i + 6];
             uv[1] = p[i + 7];
@@ -116,10 +150,57 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean shin
                     pose.pose().transformPosition(x, y, z, at);
                 }
                 KnifeShine.place(at.x, at.y, at.z, face.x, face.y, face.z, uv);
-                color = Math.round(Math.min(1, strength * p[i + 9]) * 255) << 24 | 0xFFFFFF;
+                color = Math.round(Math.min(1, strength * p[i + 8]) * 255) << 24 | 0xFFFFFF;
             }
             out.addVertex(pose, x, y, z).setColor(color).setUv(uv[0], uv[1]).setOverlay(OverlayTexture.NO_OVERLAY)
                     .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
+        }
+    }
+
+    /** The world around the player on everything that is polished. */
+    private static void mirror(PoseStack.Pose pose, VertexConsumer out, float[] p, float strength, float front) {
+        // The game draws around the eye, but not yet turned to where it looks.
+        Quaternionf turned = Minecraft.getInstance().gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
+        Vector3f at = new Vector3f();
+        Vector3f face = new Vector3f();
+        float[] uv = new float[2];
+        for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
+            float x = p[i] + p[i + 9] * ABOVE;
+            float y = p[i + 1] + p[i + 10] * ABOVE;
+            float z = p[i + 2] + p[i + 11] * ABOVE;
+            turned.transform(pose.pose().transformPosition(x, y, z, at));
+            turned.transform(pose.transformNormal(p[i + 3], p[i + 4], p[i + 5], face));
+            float side = KnifeShine.world(at.x, at.y, at.z, face.x, face.y, face.z, uv);
+            float much = strength * p[i + 8] * (front + (0.95F - front) * side);
+            out.addVertex(pose, x, y, z).setColor(Math.round(Math.min(1, much) * 255) << 24 | 0xFFFFFF).setUv(uv[0], uv[1])
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
+                    .setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
+        }
+    }
+
+    /** The light in the sky gleams where the steel is turned towards it. */
+    private static void sun(PoseStack.Pose pose, VertexConsumer out, float[] p, float strength) {
+        Vector3fc to = WorldGloss.light();
+        Vector3f at = new Vector3f();
+        Vector3f face = new Vector3f();
+        float[] much = new float[4];
+        for (int i = 0; i < p.length; i += 4 * KnifeMesh.STRIDE) {
+            float most = 0;
+            for (int c = 0; c < 4; c++) {
+                int k = i + c * KnifeMesh.STRIDE;
+                pose.pose().transformPosition(p[k], p[k + 1], p[k + 2], at);
+                pose.transformNormal(p[k + 3], p[k + 4], p[k + 5], face);
+                much[c] = strength * p[k + 8]
+                        * KnifeShine.sun(at.x, at.y, at.z, face.x, face.y, face.z, to.x(), to.y(), to.z());
+                most = Math.max(most, much[c]);
+            }
+            for (int c = 0; c < 4 && most > 0.02F; c++) {
+                int k = i + c * KnifeMesh.STRIDE;
+                out.addVertex(pose, p[k] + p[k + 9] * ABOVE, p[k + 1] + p[k + 10] * ABOVE, p[k + 2] + p[k + 11] * ABOVE)
+                        .setColor(Math.round(Math.min(1, much[c]) * 255) << 24 | SUN)
+                        .setUv(KnifeShine.BRIGHT_U, KnifeShine.BRIGHT_V).setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, p[k + 3], p[k + 4], p[k + 5]);
+            }
         }
     }
 

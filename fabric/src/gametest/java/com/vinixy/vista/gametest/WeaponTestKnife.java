@@ -16,7 +16,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 
-/** The knives in the hand: held, drawn, inspected, used, from outside, in the inventory and at night. */
+/** The knives in the hand: held, drawn, inspected, used, from outside, in the inventory, at night and reflecting. */
 public final class WeaponTestKnife implements FabricClientGameTest {
     /** Pictures of all knives take minutes, so a run can be told which ones. */
     private static final List<Knife> KNIVES = Arrays.stream(Knife.values()).filter(k -> k != Knife.NONE
@@ -101,6 +101,14 @@ public final class WeaponTestKnife implements FabricClientGameTest {
             world.getServer().runCommand("time set midnight");
             context.waitTicks(20);
             context.takeScreenshot("night");
+            world.getServer().runCommand("time set noon");
+            VistaClient.settings().gloss.enabled = true;
+            for (Finish f : List.of(Finish.NONE, own(w.knife))) {
+                w.finish(Weapons.Kind.SWORD, f);
+                context.waitTicks(20);
+                context.takeScreenshot("reflecting_" + f.name().toLowerCase(Locale.ROOT));
+            }
+            VistaClient.settings().gloss.enabled = false;
             w.knife = Knife.NONE;
             context.waitTicks(20);
             context.takeScreenshot("normal_sword");

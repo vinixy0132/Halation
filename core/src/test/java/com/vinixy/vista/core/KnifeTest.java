@@ -16,15 +16,51 @@ class KnifeTest {
     void surfacesAreSound() {
         for (Knife knife : SHAPES) {
             for (int j = 0; j < knife.joints; j++) {
-                float[] part = KnifeModel.of(knife).part(j);
-                assertTrue(part.length > 0 && part.length % (4 * KnifeMesh.STRIDE) == 0);
-                for (int i = 0; i < part.length; i += KnifeMesh.STRIDE) {
-                    assertEquals(1, Math.sqrt(part[i + 3] * part[i + 3] + part[i + 4] * part[i + 4] + part[i + 5] * part[i + 5]),
-                            1e-3);
-                    assertTrue(part[i + 6] >= 0 && part[i + 6] <= 1 && part[i + 7] >= 0 && part[i + 7] <= 1);
+                KnifeMesh mesh = KnifeModel.of(knife);
+                assertTrue(mesh.blade(j).length + mesh.body(j).length > 0);
+                for (float[] part : List.of(mesh.blade(j), mesh.body(j), mesh.lit(j))) {
+                    assertEquals(0, part.length % (4 * KnifeMesh.STRIDE));
+                    for (int i = 0; i < part.length; i += KnifeMesh.STRIDE) {
+                        for (int k : new int[] {i + 3, i + 9}) {
+                            assertEquals(1, Math.sqrt(part[k] * part[k] + part[k + 1] * part[k + 1] + part[k + 2] * part[k + 2]), 1e-3);
+                        }
+                        assertTrue(part[i + 6] >= 0 && part[i + 6] <= 1 && part[i + 7] >= 0 && part[i + 7] <= 1);
+                        assertTrue(part[i + 8] >= 0 && part[i + 8] <= 1);
+                    }
                 }
             }
         }
+    }
+
+    @Test
+    void steelShowsTheWorldTheRightWayUp() {
+        float[] uv = new float[2];
+        // A blade in front of the eye shows the middle of the picture. One that leans back shows the sky, which is at
+        // the end of pictures from the graphics card.
+        assertEquals(0, KnifeShine.world(0, 0, -1, 0, 0, 1, uv), 1e-6);
+        assertArrayEquals(new float[] {0.5F, 0.5F}, uv, 1e-6F);
+        float s = (float) Math.sin(0.3);
+        float c = (float) Math.cos(0.3);
+        KnifeShine.world(0, 0, -1, 0, s, c, uv);
+        assertTrue(uv[1] > 0.6 && Math.abs(uv[0] - 0.5) < 1e-6, uv[0] + " " + uv[1]);
+        KnifeShine.world(0, 0, -1, s, 0, c, uv);
+        assertTrue(uv[0] > 0.6 && Math.abs(uv[1] - 0.5) < 1e-6, uv[0] + " " + uv[1]);
+        assertTrue(KnifeShine.world(0, 0, -1, 1, 0, 0.05F, uv) > 0.8, "Seen from the side everything reflects");
+    }
+
+    @Test
+    void theSunGleamsOnlyWhereItIsReflected() {
+        assertEquals(1, KnifeShine.sun(0, 0, -2, 0, 0, 1, 0, 0, 1), 1e-5);
+        assertEquals(0, KnifeShine.sun(0, 0, -2, 0, 0, 1, 0, 0, -1), 1e-5);
+        assertTrue(KnifeShine.sun(0, 0, -2, 0, 0, 1, 0, 1, 0) < 0.01);
+        int[] room = KnifeShine.pixels();
+        int most = 0;
+        for (int p : room) {
+            most = Math.max(most, p >>> 24);
+        }
+        int there = room[(int) (KnifeShine.BRIGHT_V * KnifeShine.SIZE) * KnifeShine.SIZE
+                + (int) (KnifeShine.BRIGHT_U * KnifeShine.SIZE)] >>> 24;
+        assertTrue(there > most * 0.85, there + " of " + most);
     }
 
     @Test
@@ -69,13 +105,48 @@ class KnifeTest {
     void finishesFillTheWholeBlade() {
         for (Knife knife : SHAPES) {
             for (Finish finish : Finish.values()) {
-                FinishPaint.Picture p = FinishPaint.knife(knife, finish, 3, 0.4).at(0);
-                assertEquals(FinishKnife.SIZE, p.size());
-                for (int argb : p.color()) {
-                    assertEquals(255, argb >>> 24);
+                KnifePicture.Paint paint = KnifePicture.Paint.of(knife, finish, 3, 0.4, false);
+                for (FinishPaint.Picture p : List.of(paint.blade(), paint.body())) {
+                    assertEquals(p.color().length, p.size() * p.rows());
+                    for (int argb : p.color()) {
+                        assertEquals(255, argb >>> 24);
+                    }
                 }
             }
         }
+    }
+
+    /** Otherwise a pattern would end before the blade does. */
+    @Test
+    void theStraightenedBladeFitsItsStrip() {
+        for (Knife knife : SHAPES) {
+            KnifeMesh.Sheet s = KnifeModel.of(knife).blade;
+            double[] reach = KnifeModel.reach(knife);
+            for (int i = 0; i < s.stuff.length; i++) {
+                if (s.stuff[i] != KnifeMesh.Stuff.BLADE.ordinal()) {
+                    continue;
+                }
+                double x = s.straight[i * 2];
+                double y = s.straight[i * 2 + 1];
+                double[] sides = KnifeModel.sides(knife, Math.clamp(y, reach[0], reach[1]));
+                assertTrue(y > reach[0] - 1.6 && y < reach[1] + 1.6 && x > sides[0] - 1.6 && x < sides[1] + 1.6,
+                        knife + " " + x + " " + y);
+            }
+        }
+    }
+
+    @Test
+    void aSoftenedPictureStaysInsideItsSurfaces() {
+        KnifeMesh.Sheet s = KnifeModel.of(Knife.KUNAI).body;
+        int[] plain = new int[s.stuff.length];
+        // Every surface has a colour of its own, which no neighbour may run into.
+        for (int q = 0; q < s.places.length; q += 4) {
+            for (int y = 0; y < s.places[q + 3]; y++) {
+                Arrays.fill(plain, (s.places[q + 1] + y) * s.width + s.places[q],
+                        (s.places[q + 1] + y) * s.width + s.places[q] + s.places[q + 2], 0xFF000000 | q * 977);
+            }
+        }
+        assertArrayEquals(plain, s.softened(plain, 5));
     }
 
     @Test
@@ -97,7 +168,7 @@ class KnifeTest {
     @Test
     void everyKnifeIsPaintedForTheMenu() {
         for (Knife knife : SHAPES) {
-            FinishPaint.Picture paint = FinishPaint.knife(knife, Finish.EVENGLOW, 3, 0).at(0);
+            KnifePicture.Paint paint = KnifePicture.Paint.of(knife, Finish.EVENGLOW, 3, 0, true);
             int[] tile = KnifePicture.tile(knife, paint, 0, 60, 60);
             long seen = Arrays.stream(tile).filter(c -> c >>> 24 > 128).count();
             assertTrue(seen > 200 && seen < 2200, knife + " covers " + seen);

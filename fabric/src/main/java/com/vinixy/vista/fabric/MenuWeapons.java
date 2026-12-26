@@ -2,7 +2,6 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Finish;
-import com.vinixy.vista.core.FinishPaint;
 import com.vinixy.vista.core.Inspect;
 import com.vinixy.vista.core.Knife;
 import com.vinixy.vista.core.KnifePicture;
@@ -24,6 +23,8 @@ import net.minecraft.resources.Identifier;
 final class MenuWeapons extends MenuPreview {
     /** Pictures of a second of an inspect in the preview. */
     private static final int RATE = 14;
+    /** Pictures of a knife that are lower than this show it without its finest lines, which would only flicker. */
+    private static final int SMALL = 200;
     /** Which weapon the skins are for. */
     private static Kind kind = Kind.SWORD;
 
@@ -33,7 +34,7 @@ final class MenuWeapons extends MenuPreview {
     private record Moment(Shape shape, Inspect.Style style, int frame) {
     }
 
-    private record Painted(Shape shape, FinishPaint.Picture picture) {
+    private record Painted(Shape shape, KnifePicture.Paint picture) {
     }
 
     private static volatile Painted painted;
@@ -89,10 +90,10 @@ final class MenuWeapons extends MenuPreview {
     }
 
     /** All moments of an inspect show the same paint. */
-    private static FinishPaint.Picture paint(Shape s) {
+    private static KnifePicture.Paint paint(Shape s) {
         Painted last = painted;
         if (last == null || !last.shape.equals(s)) {
-            last = new Painted(s, FinishPaint.knife(s.knife, s.finish, s.seed, s.wear / 100.0).at(0));
+            last = new Painted(s, KnifePicture.Paint.of(s.knife, s.finish, s.seed, s.wear / 100.0, s.height < SMALL));
             painted = last;
         }
         return last.picture;

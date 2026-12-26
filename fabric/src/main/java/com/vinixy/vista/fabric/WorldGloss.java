@@ -26,6 +26,8 @@ public final class WorldGloss {
     /** How wet the rain has made everything, from 0 to 1. */
     private static float wet;
     private static long lastMillis;
+    /** When something that reflects the world was drawn last. */
+    private static long steelMillis = -1000;
     private static final Vector3f light = new Vector3f(0, 1, 0);
     private static float day;
     private static boolean warm;
@@ -75,6 +77,7 @@ public final class WorldGloss {
         lastMillis = now;
         Camera camera = minecraft.gameRenderer.mainCamera();
         if (camera.getFluidInCamera() != FogType.NONE) {
+            mirror(now);
             return;
         }
         float part = minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -101,6 +104,19 @@ public final class WorldGloss {
         float clouds = probe.getValue(EnvironmentAttributes.CLOUD_HEIGHT, part) - (float) place.y;
         GlossPass.draw(MAP.view(), new Vector4f((float) g.ground, (float) g.reflections, (float) g.shine, clouds),
                 new Vector3f(wrapped(place.x, 128), wrapped(place.y, 64), wrapped(place.z, 128)), more);
+        mirror(now);
+    }
+
+    /** How strongly steel reflects the world, from 0 to 1. Asking for it makes the next pictures include it. */
+    static float mirrored() {
+        steelMillis = Util.getMillis();
+        return active() && GlossPass.mirrored() ? (float) VistaClient.settings().gloss.reflections : 0;
+    }
+
+    private static void mirror(long now) {
+        if (now - steelMillis < 1000) {
+            GlossPass.mirror();
+        }
     }
 
     /** Finds the brightest thing in the sky and how much light it gives. */

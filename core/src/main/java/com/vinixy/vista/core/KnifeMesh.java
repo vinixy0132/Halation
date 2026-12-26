@@ -1,234 +1,303 @@
 package com.vinixy.vista.core;
 
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.zip.GZIPInputStream;
 
 /**
- * Surfaces of one knife. y runs from the handle to the tip, the edge is on the side of negative x and the flat sides look
- * along z. Every corner has a place, a direction it faces, a place in the knife's picture and how much of the light in
- * the surroundings it throws back.
+ * The surfaces of one knife, made in Blender by art/blender/knives.py. y runs from the handle to the tip, the edge is on
+ * the side of negative x and the flat sides look along z. The files hold no colours, only what each spot is made of and
+ * how light it is; {@link FinishKnife} paints it in the colours of a skin.
  */
 public final class KnifeMesh {
     /**
-     * Numbers for each corner: x y z, nx ny nz, u v, shade, mirror, and the way straight up from the surface, which is the
-     * same for all surfaces that meet there.
+     * Numbers for each corner: x y z, nx ny nz, u v, how much of the surroundings it mirrors, and the way straight up
+     * from the surface, which is the same for all surfaces that meet there.
      */
-    public static final int STRIDE = 13;
+    public static final int STRIDE = 12;
+    private static final float SCALE = 1 / 240F;
 
-    /** What a surface is made of, and the rows of the picture in which it is painted. */
+    /** What a surface is made of, in the order of art/blender/steel.py. */
     enum Stuff {
-        BLADE(0, 128, 0.62), EDGE(104, 16, 1), METAL(0, 40, 0.8), GRIP(40, 64, 0.16), ACCENT(120, 8, 0.9);
+        BLADE, EDGE, METAL, GRIP, ACCENT, STEEL, DARK
+    }
 
-        final int row;
-        final int rows;
-        final double mirror;
-
-        Stuff(int row, int rows, double mirror) {
-            this.row = row;
-            this.rows = rows;
-            this.mirror = mirror;
+    /** One file, the joint it hangs on, where its middle lies there, and whether its other side looks forward. */
+    record Piece(String file, int joint, double x, double y, boolean turned) {
+        Piece(String file, int joint) {
+            this(file, joint, 0, 0, false);
         }
     }
 
-    /** A cut through a bar at a place from 0 to 1 along it: points around it, always the same number. */
-    interface Ring {
-        double[][] at(double s);
-    }
+    /** All pieces that share a picture: the blade, or everything else. */
+    static final class Sheet {
+        int width;
+        int height;
+        byte[] stuff;
+        byte[] tone;
+        /** Left, top, width and height in the picture of each surface. */
+        int[] places;
+        /** For each pixel where it is on the straightened blade. Only the blade has it. */
+        float[] straight;
+        final float[][] corners;
+        /** The surfaces that can shine by themselves: a ground edge stays bare steel. */
+        final float[][] lit;
 
-    /** Where on the picture of the blade a point belongs: x and y as if the blade was straight. */
-    interface Unrolled {
-        double[] at(double s, int k, double[] point);
-    }
-
-    /** Set while a round bar is built: its surfaces look bent instead of flat. */
-    private boolean soft;
-    private final List<List<float[]>> parts = new ArrayList<>();
-    private float[][] ready;
-
-    KnifeMesh(int joints) {
-        for (int i = 0; i < joints; i++) {
-            parts.add(new ArrayList<>());
+        Sheet(int joints) {
+            corners = new float[joints][0];
+            lit = new float[joints][0];
         }
-    }
 
-    /** All corners of a part, four for each surface. */
-    public float[] part(int joint) {
-        return ready[joint];
-    }
-
-    KnifeMesh done() {
-        ready = new float[parts.size()][];
-        for (int j = 0; j < ready.length; j++) {
-            List<float[]> all = parts.get(j);
-            ready[j] = new float[all.size() * STRIDE];
-            for (int i = 0; i < all.size(); i++) {
-                System.arraycopy(all.get(i), 0, ready[j], i * STRIDE, STRIDE);
+        /** Every surface blurred on its own, for a knife that is seen from far away. */
+        int[] softened(int[] argb, int reach) {
+            int[] half = new int[argb.length];
+            int[] out = new int[argb.length];
+            for (int q = 0; q < places.length; q += 4) {
+                blur(argb, half, q, reach, 1, width);
+                blur(half, out, q, reach, width, 1);
             }
+            return out;
         }
-        return this;
-    }
 
-    /**
-     * A bar through rings at the given places. Sides are smooth along the bar and sharp around it. stuff has one entry for
-     * each side, or a single one for all.
-     */
-    void bar(int joint, double[] places, Ring shape, Unrolled unrolled, double shade, boolean caps, Stuff... stuff) {
-        int n = places.length;
-        double[][][] ring = new double[n][][];
-        for (int i = 0; i < n; i++) {
-            ring[i] = shape.at(places[i]);
-        }
-        int m = ring[0].length;
-        double[][][] face = new double[n - 1][m][];
-        double out = 0;
-        for (int i = 0; i < n - 1; i++) {
-            double[] middle = middle(ring[i]);
-            for (int k = 0; k < m; k++) {
-                double[] a = ring[i][k];
-                double[] b = ring[i][(k + 1) % m];
-                double[] c = ring[i + 1][(k + 1) % m];
-                double[] d = ring[i + 1][k];
-                double[] f = cross(minus(c, a), minus(d, b));
-                face[i][k] = f;
-                out += dot(f, minus(a, middle)) + dot(f, minus(b, middle));
-            }
-        }
-        double sign = out < 0 ? -1 : 1;
-        double[] around = new double[m + 1];
-        for (int k = 0; k < m; k++) {
-            around[k + 1] = around[k] + length(minus(ring[n / 2][(k + 1) % m], ring[n / 2][k]));
-        }
-        for (int i = 0; i < n - 1; i++) {
-            for (int k = 0; k < m; k++) {
-                if (length(face[i][k]) < 1e-9) {
-                    continue;
+        private void blur(int[] from, int[] to, int q, int reach, int step, int other) {
+            boolean across = step == 1;
+            int length = across ? places[q + 2] : places[q + 3];
+            int lines = across ? places[q + 3] : places[q + 2];
+            int first = places[q + 1] * width + places[q];
+            for (int line = 0; line < lines; line++) {
+                int at = first + line * other;
+                for (int i = 0; i < length; i++) {
+                    int a = 0;
+                    int r = 0;
+                    int g = 0;
+                    int b = 0;
+                    int count = 0;
+                    for (int k = Math.max(0, i - reach); k <= Math.min(length - 1, i + reach); k++) {
+                        int c = from[at + k * step];
+                        int alpha = c >>> 24;
+                        a += alpha;
+                        r += (c >> 16 & 255) * alpha;
+                        g += (c >> 8 & 255) * alpha;
+                        b += (c & 255) * alpha;
+                        count++;
+                    }
+                    to[at + i * step] = a == 0 ? 0 : a / count << 24 | r / a << 16 | g / a << 8 | b / a;
                 }
-                Stuff s = stuff[stuff.length == 1 ? 0 : k];
-                double[] own = unit(face[i][k], sign);
-                double[] start = i == 0 ? own : blended(own, unit(face[i - 1][k], sign));
-                double[] end = i == n - 2 ? own : blended(own, unit(face[i + 1][k], sign));
-                int next = (k + 1) % m;
-                float[][] corner = {
-                    corner(s, unrolled, places[i], k, k, ring[i][k], start, around, shade),
-                    corner(s, unrolled, places[i], next, k + 1, ring[i][next], start, around, shade),
-                    corner(s, unrolled, places[i + 1], next, k + 1, ring[i + 1][next], end, around, shade),
-                    corner(s, unrolled, places[i + 1], k, k, ring[i + 1][k], end, around, shade)};
-                lift(corner[0], face, i, k, sign);
-                lift(corner[1], face, i, next, sign);
-                lift(corner[2], face, i + 1, next, sign);
-                lift(corner[3], face, i + 1, k, sign);
-                for (int c = 0; soft && c < 4; c++) {
-                    System.arraycopy(corner[c], 10, corner[c], 3, 3);
-                }
-                add(joint, corner, sign);
             }
         }
-        if (caps) {
-            cap(joint, ring[0], minus(middle(ring[0]), middle(ring[1])), stuff[0], shade);
-            cap(joint, ring[n - 1], minus(middle(ring[n - 1]), middle(ring[n - 2])), stuff[0], shade);
+    }
+
+    /** What a file holds. rows has four points, four normals, the place in the picture, the main stuff and four mirrors. */
+    private record Raw(int width, int height, float[][] points, float[][] normals, float[][] up, int[] rows, byte[] stuff,
+                       byte[] tone, boolean blade) {
+        static final int ROW = 17;
+    }
+
+    final Sheet blade;
+    final Sheet body;
+
+    KnifeMesh(int joints, List<Piece> pieces) {
+        List<String> files = pieces.stream().map(Piece::file).distinct().toList();
+        List<Raw> all = files.stream().map(KnifeMesh::read).toList();
+        blade = sheet(joints, pieces, files, all, true);
+        body = sheet(joints, pieces, files, all, false);
+    }
+
+    /** Corners of the blade on a joint, four for each surface. */
+    public float[] blade(int joint) {
+        return blade.corners[joint];
+    }
+
+    /** The same without the ground edge. */
+    public float[] lit(int joint) {
+        return blade.lit[joint];
+    }
+
+    /** Corners of all other parts on a joint. */
+    public float[] body(int joint) {
+        return body.corners[joint];
+    }
+
+    /** Puts the pictures of all files below each other. */
+    private static Sheet sheet(int joints, List<Piece> pieces, List<String> files, List<Raw> all, boolean blade) {
+        Sheet out = new Sheet(joints);
+        int[] top = new int[all.size()];
+        int quads = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Raw r = all.get(i);
+            top[i] = out.height;
+            if (r.blade == blade) {
+                out.width = Math.max(out.width, r.width);
+                out.height += r.height;
+                quads += r.rows.length / Raw.ROW;
+            }
         }
-    }
-
-    /** A bar without flat sides, such as a wooden handle. */
-    void round(int joint, double[] places, Ring shape, Stuff stuff, boolean caps) {
-        soft = true;
-        bar(joint, places, shape, null, 1, caps, stuff);
-        soft = false;
-    }
-
-    private void cap(int joint, double[][] ring, double[] direction, Stuff s, double shade) {
-        double[] middle = middle(ring);
-        double[] normal = unit(direction, 1);
-        double[] none = new double[ring.length + 1];
-        for (int k = 0; k < ring.length; k++) {
-            double[] a = ring[k];
-            double[] b = ring[(k + 1) % ring.length];
-            double[] f = cross(minus(a, middle), minus(b, middle));
-            if (length(f) < 1e-9) {
+        out.stuff = new byte[out.width * out.height];
+        out.tone = new byte[out.stuff.length];
+        out.places = new int[quads * 4];
+        out.straight = blade ? new float[out.stuff.length * 2] : null;
+        int place = 0;
+        for (int i = 0; i < all.size(); i++) {
+            Raw r = all.get(i);
+            if (r.blade != blade) {
                 continue;
             }
-            float[][] corner = {corner(s, null, 0.5, 0, 0, middle, normal, none, shade),
-                corner(s, null, 0.5, 0, 0, a, normal, none, shade), corner(s, null, 0.5, 0, 0, b, normal, none, shade),
-                corner(s, null, 0.5, 0, 0, middle, normal, none, shade)};
-            add(joint, corner, dot(f, normal));
-        }
-    }
-
-    private void add(int joint, float[][] corner, double sign) {
-        for (int k = 0; k < 4; k++) {
-            parts.get(joint).add(corner[sign < 0 ? 3 - k : k]);
-        }
-    }
-
-    private static float[] corner(Stuff s, Unrolled unrolled, double place, int k, int step, double[] p, double[] n,
-                                  double[] around, double shade) {
-        double u;
-        double v;
-        if (s == Stuff.BLADE) {
-            double[] flat = unrolled == null ? p : unrolled.at(place, k, p);
-            u = Math.clamp(FinishKnife.column(flat[0]), 0.1, 63.9);
-            v = Math.clamp(FinishKnife.row(flat[1]), 0.1, 127.9);
-        } else {
-            double all = around[around.length - 1];
-            u = 64.5 + 63 * Math.clamp(place, 0, 1);
-            v = s.row + 0.2 + (s.rows - 0.4) * (all == 0 ? 0.4 : around[step] / all);
-        }
-        return new float[] {(float) p[0], (float) p[1], (float) p[2], (float) n[0], (float) n[1], (float) n[2],
-            (float) (u / FinishKnife.SIZE), (float) (v / FinishKnife.SIZE), (float) shade, (float) s.mirror, (float) n[0],
-            (float) n[1], (float) n[2]};
-    }
-
-    /** The middle between all surfaces around the corner k of ring i. */
-    private static void lift(float[] corner, double[][][] face, int i, int k, double sign) {
-        double[] sum = new double[3];
-        int m = face[0].length;
-        for (int a = Math.max(0, i - 1); a <= Math.min(face.length - 1, i); a++) {
-            for (int b : new int[] {k, (k + m - 1) % m}) {
-                if (length(face[a][b]) > 1e-9) {
-                    double[] n = unit(face[a][b], sign);
-                    sum = new double[] {sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]};
+            for (int y = 0; y < r.height; y++) {
+                System.arraycopy(r.stuff, y * r.width, out.stuff, (top[i] + y) * out.width, r.width);
+                System.arraycopy(r.tone, y * r.width, out.tone, (top[i] + y) * out.width, r.width);
+            }
+            for (int q = 0; q < r.rows.length; q += Raw.ROW) {
+                out.places[place++] = r.rows[q + 8];
+                out.places[place++] = top[i] + r.rows[q + 9];
+                out.places[place++] = r.rows[q + 10];
+                out.places[place++] = r.rows[q + 11];
+                if (blade) {
+                    straighten(out, r, q, top[i]);
                 }
             }
         }
-        double[] up = unit(sum, 1);
-        for (int j = 0; j < 3; j++) {
-            corner[10 + j] = (float) up[j];
+        List<List<float[]>> corners = new ArrayList<>();
+        List<List<float[]>> lit = new ArrayList<>();
+        for (int j = 0; j < joints; j++) {
+            corners.add(new ArrayList<>());
+            lit.add(new ArrayList<>());
         }
-    }
-
-    /** Neighbours that nearly face the same way look round, others keep a crease between them. */
-    private static double[] blended(double[] own, double[] other) {
-        return dot(own, other) < 0.72 ? own : unit(new double[] {own[0] + other[0], own[1] + other[1], own[2] + other[2]}, 1);
-    }
-
-    private static double[] middle(double[][] ring) {
-        double[] m = new double[3];
-        for (double[] p : ring) {
-            for (int i = 0; i < 3; i++) {
-                m[i] += p[i] / ring.length;
+        for (Piece p : pieces) {
+            int i = files.indexOf(p.file);
+            Raw r = all.get(i);
+            for (int q = 0; r.blade == blade && q < r.rows.length; q += Raw.ROW) {
+                for (int k = 0; k < 4; k++) {
+                    float[] c = corner(out, r, q, k, top[i], p);
+                    corners.get(p.joint).add(c);
+                    if (r.rows[q + 12] == Stuff.BLADE.ordinal()) {
+                        lit.get(p.joint).add(c);
+                    }
+                }
             }
         }
-        return m;
+        for (int j = 0; j < joints; j++) {
+            out.corners[j] = flat(corners.get(j));
+            out.lit[j] = flat(lit.get(j));
+        }
+        return out;
     }
 
-    private static double[] minus(double[] a, double[] b) {
-        return new double[] {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    private static float[] flat(List<float[]> all) {
+        float[] out = new float[all.size() * STRIDE];
+        for (int i = 0; i < all.size(); i++) {
+            System.arraycopy(all.get(i), 0, out, i * STRIDE, STRIDE);
+        }
+        return out;
     }
 
-    private static double[] cross(double[] a, double[] b) {
-        return new double[] {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+    private static float[] corner(Sheet sheet, Raw r, int q, int k, int top, Piece piece) {
+        float way = piece.turned ? -1 : 1;
+        int p = r.rows[q + k];
+        int n = r.rows[q + 4 + k];
+        // Half a pixel inside its place, so that a neighbour never shows at the seams.
+        float u = r.rows[q + 8] + (k == 1 || k == 2 ? r.rows[q + 10] - 0.5F : 0.5F);
+        float v = top + r.rows[q + 9] + (k > 1 ? r.rows[q + 11] - 0.5F : 0.5F);
+        return new float[] {r.points[0][p] * way + (float) piece.x, r.points[1][p] + (float) piece.y, r.points[2][p] * way,
+            r.normals[0][n] * way, r.normals[1][n], r.normals[2][n] * way, u / sheet.width, v / sheet.height,
+            r.rows[q + 13 + k] / 255F, r.up[0][p] * way, r.up[1][p], r.up[2][p] * way};
     }
 
-    private static double dot(double[] a, double[] b) {
-        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    /** The game splits a surface from its first to its third corner, and so does this. */
+    private static void straighten(Sheet out, Raw r, int q, int top) {
+        int wide = r.rows[q + 10];
+        int high = r.rows[q + 11];
+        for (int j = 0; j < high; j++) {
+            for (int i = 0; i < wide; i++) {
+                float a = (i + 0.5F) / wide;
+                float b = (j + 0.5F) / high;
+                int at = ((top + r.rows[q + 9] + j) * out.width + r.rows[q + 8] + i) * 2;
+                for (int k = 0; k < 2; k++) {
+                    float[] s = r.points[3 + k];
+                    float c0 = s[r.rows[q]];
+                    float c1 = s[r.rows[q + 1]];
+                    float c2 = s[r.rows[q + 2]];
+                    float c3 = s[r.rows[q + 3]];
+                    out.straight[at + k] = a >= b ? c0 + a * (c1 - c0) + b * (c2 - c1) : c0 + b * (c3 - c0) + a * (c2 - c3);
+                }
+            }
+        }
     }
 
-    private static double length(double[] a) {
-        return Math.sqrt(dot(a, a));
+    private static Raw read(String name) {
+        String path = "/vista/knives/" + name + ".gz";
+        try (InputStream file = KnifeMesh.class.getResourceAsStream(path)) {
+            if (file == null) {
+                throw new IllegalStateException("There is no knife " + path);
+            }
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(new GZIPInputStream(file).readAllBytes()));
+            int width = in.readUnsignedShort();
+            int height = in.readUnsignedShort();
+            float[][] points = new float[5][in.readUnsignedShort()];
+            float[][] normals = new float[3][in.readUnsignedShort()];
+            int[] rows = new int[in.readUnsignedShort() * Raw.ROW];
+            for (float[] axis : points) {
+                for (int i = 0; i < axis.length; i++) {
+                    axis[i] = in.readShort() * SCALE;
+                }
+            }
+            for (float[] axis : normals) {
+                for (int i = 0; i < axis.length; i++) {
+                    axis[i] = in.readByte();
+                }
+            }
+            unit(normals);
+            boolean blade = false;
+            for (int i = 0; i < rows.length; i++) {
+                rows[i] = i % Raw.ROW < 10 ? in.readUnsignedShort() : in.readUnsignedByte();
+                blade |= i % Raw.ROW == 12 && rows[i] == Stuff.BLADE.ordinal();
+            }
+            float[][] up = new float[3][points[0].length];
+            for (int q = 0; q < rows.length; q += Raw.ROW) {
+                for (int k = 0; k < 4; k++) {
+                    for (int a = 0; a < 3; a++) {
+                        up[a][rows[q + k]] += normals[a][rows[q + 4 + k]];
+                    }
+                }
+            }
+            unit(up);
+            return new Raw(width, height, points, normals, up, rows, plane(in, width, height, rows), plane(in, width, height, rows), blade);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
-    private static double[] unit(double[] a, double sign) {
-        double l = length(a);
-        return l < 1e-9 ? new double[] {0, 0, 1} : new double[] {a[0] / l * sign, a[1] / l * sign, a[2] / l * sign};
+    private static void unit(float[][] v) {
+        for (int i = 0; i < v[0].length; i++) {
+            float l = (float) Math.sqrt(v[0][i] * v[0][i] + v[1][i] * v[1][i] + v[2][i] * v[2][i]);
+            for (int a = 0; a < 3; a++) {
+                v[a][i] = l < 1e-6F ? a == 2 ? 1 : 0 : v[a][i] / l;
+            }
+        }
+    }
+
+    /** One number for each pixel, saved surface by surface as the difference to what its neighbours let expect. */
+    private static byte[] plane(DataInputStream in, int width, int height, int[] rows) throws IOException {
+        byte[] out = new byte[width * height];
+        for (int q = 8; q < rows.length; q += Raw.ROW) {
+            int wide = rows[q + 2];
+            byte[] bytes = in.readNBytes(wide * rows[q + 3]);
+            for (int i = 0; i < bytes.length; i++) {
+                int x = i % wide;
+                int y = i / wide;
+                int at = (rows[q + 1] + y) * width + rows[q] + x;
+                int left = x > 0 ? out[at - 1] : 0;
+                int above = y > 0 ? out[at - width] : 0;
+                int both = x > 0 && y > 0 ? out[at - width - 1] : 0;
+                int guess = x == 0 ? above : y == 0 ? left
+                        : Math.max(Math.min(left, above), Math.min(Math.max(left, above), left + above - both));
+                out[at] = (byte) (guess + bytes[i]);
+            }
+        }
+        return out;
     }
 }

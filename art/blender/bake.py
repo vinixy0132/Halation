@@ -161,6 +161,10 @@ class Emit:
                     e.inputs[0].default_value = source.default_value
             elif what == 'surface':
                 e.inputs[0].default_value = (b.inputs["Metallic"].default_value, m.get("gloss", .1), m.get("wear", .15), 1)
+            elif what == 'kind':
+                e.inputs[0].default_value = (m.get("stuff", 0) / 10, m.get("wear", .15), m.get("gloss", .1), 1)
+            elif what == 'tone':
+                t.links.new(t.nodes["tone"].outputs[0], e.inputs[0])
             elif what == 'marks':
                 e.inputs[0].default_value = (m.get("dye", 0), m.get("shade", 1), 0, 1)
             elif what == 'glow':
@@ -184,8 +188,9 @@ class Emit:
 
 
 def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crease=48, reach=.35, contrast=1.0, glows=False,
-         shape=None, samples=12):
-    """objects: the detailed parts. shape: other parts to take the outline from, if the detail is too thin to weld."""
+         shape=None, samples=12, steel=None):
+    """objects: the detailed parts. shape: other parts to take the outline from, if the detail is too thin to weld.
+    steel: for the knives, where each point of the straightened blade is, see steel_picture()."""
     start = time.time()
     scene = bpy.context.scene
     high = joined(objects, name + " high")
@@ -259,6 +264,16 @@ def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crea
     ao = shot('AO', samples)[..., 0]
     emit = Emit(high.data.materials)
     passes = {}
+    if steel:
+        for what in ('kind', 'tone', 'edge'):
+            emit.show(what)
+            passes[what] = shot('EMIT', 1)[..., :3]
+        emit.back()
+        steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, nor, ao, passes, contrast, steel)
+        for o in (low, high):
+            bpy.data.objects.remove(o)
+        print(f"  {time.time() - start:.0f} s", flush=True)
+        return
     for what in ['color', 'surface', 'marks', 'edge'] + (['glow'] if glows else []):
         emit.show(what)
         passes[what] = shot('EMIT', 1)[..., :3]
@@ -371,3 +386,88 @@ def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow):
                 guess[:, 0] = above[:, 0]
                 out.append(((a - guess) & 255).astype(np.uint8).tobytes())
     return gzip.compress(b"".join(out), 9, mtime=0)
+
+
+# ---- knives
+
+# How strongly each stuff of steel.py throws back the room around it.
+MIRROR = (.62, 1, .78, .14, .62, .95, .1)
+
+
+def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, nor, ao, passes, contrast, flat):
+    """A knife gets its colours in the game, from the skin. The file only says for every pixel what it is made of and how
+    light it is, 0.5 being the plain colour. x is Blender's x, y its z and z its -y, as in KnifeModel.java."""
+    n = 2
+    long = np.linalg.norm(nor, axis=2)
+    missed = np.abs(long - 1) > .4
+    nor = nor / np.maximum(long, 1e-6)[..., None]
+    kind = np.round(passes['kind'][..., 0] * 10).astype(int)
+    wear = passes['kind'][..., 1]
+    metal = np.isin(kind, (0, 1, 2, 5))
+    free = np.clip(ao, 0, 1)
+    edge = np.clip((passes['edge'][..., 0] - .505) * 9, 0, 1)
+    # Light comes from the back of the blade and from the tip, so every ground surface has a tone of its own.
+    lean = nor[..., 0] * .66 + nor[..., 2] * .36
+    tone = .5 + np.tanh(2.3 * lean) * np.where(metal, .40, .30) * contrast
+    tone = tone * passes['tone'][..., 0] * 2
+    tone = tone * (.22 + .78 * free ** .9) * 1.06
+    tone = np.clip(tone + (1 - tone) * wear * edge * .55 * free, 0, 1)
+
+    good = (~missed).reshape(tall, n, wide, n).sum((1, 3))
+    level = np.where(missed, 0, tone).reshape(tall, n, wide, n).sum((1, 3)) / np.maximum(good, 1)
+    dim = np.where(missed, 0, free).reshape(tall, n, wide, n).sum((1, 3)) / np.maximum(good, 1)
+    votes = np.stack([((kind == k) & ~missed).reshape(tall, n, wide, n).sum((1, 3)) for k in range(len(MIRROR))])
+    kinds = votes.argmax(0)
+    main, shine, lost = [], [], 0
+    for (v, _), (w, h), (x, y) in zip(faces, sizes, at):
+        part = np.s_[y:y + h, x:x + w]
+        ok = good[part] > 0
+        if v[2] == v[3]:
+            # The empty half of a triangle's place shows its nearest row again.
+            j, i = np.mgrid[0:h, 0:w]
+            under = (i + .5) / w < (j + .5) / h
+            j2 = np.minimum(j, ((i + .5) / w * h).astype(int))
+            for r in (level, kinds, dim):
+                r[part] = np.where(under, r[part][j2, i], r[part])
+            ok = np.where(under, ok[j2, i], ok)
+        if not ok.all():
+            lost += int((~ok).sum())
+            level[part][~ok] = level[part][ok].mean() * .8 if ok.any() else .1
+            kinds[part][~ok] = np.bincount(kinds[part][ok]).argmax() if ok.any() else len(MIRROR) - 1
+        main.append(int(np.bincount(kinds[part].ravel()).argmax()))
+        m = np.array(MIRROR)[kinds[part]] * np.clip(dim[part] * 1.15 - .1, 0, 1)
+        a, b = max(1, h // 2), max(1, w // 2)
+        shine.append([m[:a, :b].mean(), m[:a, -b:].mean(), m[-a:, -b:].mean(), m[-a:, :b].mean()])
+
+    p = np.array(points)
+    p = np.column_stack([p[:, 0], p[:, 2], -p[:, 1]])
+    normal = np.zeros((normals, 3))
+    for v, k in faces:
+        c = np.cross(p[v[2]] - p[v[0]], p[v[3]] - p[v[1]])
+        for i in set(k):
+            normal[i] += c
+    normal /= np.maximum(1e-9, np.linalg.norm(normal, axis=1, keepdims=True))
+    straight = flat(p) if callable(flat) else p[:, :2]
+    out = [struct.pack('>HHHHH', wide, tall, len(p), normals, len(faces))]
+    for a in (p[:, 0], p[:, 1], p[:, 2], straight[:, 0], straight[:, 1]):
+        out.append(np.round(np.clip(a, -136, 136) * 240).astype('>i2').tobytes())
+    out.append(np.round(normal * 127).astype('i1').T.tobytes())
+    for (v, k), (w, h), (x, y), m, s in zip(faces, sizes, at, main, shine):
+        out.append(struct.pack('>10H7B', *v, *k, x, y, w, h, m, *(int(round(255 * min(1, max(0, q)))) for q in s)))
+    for plane in (kinds.astype(int), np.round(level * 127).astype(int)):
+        for (w, h), (x, y) in zip(sizes, at):
+            a = plane[y:y + h, x:x + w]
+            left, above, both = np.zeros_like(a), np.zeros_like(a), np.zeros_like(a)
+            left[:, 1:] = a[:, :-1]
+            above[1:] = a[:-1]
+            both[1:, 1:] = a[:-1, :-1]
+            guess = np.maximum(np.minimum(left, above), np.minimum(np.maximum(left, above), left + above - both))
+            guess[0] = left[0]
+            guess[:, 0] = above[:, 0]
+            out.append(((a - guess) & 255).astype(np.uint8).tobytes())
+    raw = gzip.compress(b"".join(out), 9, mtime=0)
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name + ".gz"), "wb") as f:
+        f.write(raw)
+    print(f"BAKED {name}: {len(faces)} quads ({sum(v[2] == v[3] for v, _ in faces)} half), picture {wide} x {tall}, {len(raw) // 1024} kB, "
+          f"unseen {100 * lost / (wide * tall):.1f}%, from {p.min(0).round(1).tolist()} to {p.max(0).round(1).tolist()}", flush=True)

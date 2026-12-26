@@ -4,8 +4,16 @@ import com.vinixy.vista.core.Weapons.Kind;
 
 /** Paints finishes onto items, pixel by pixel. The same input always gives the same picture. */
 public final class FinishPaint {
-    /** A painted item. glow holds only the pixels that shine by themselves and is see-through everywhere else. */
+    /**
+     * A painted item with size pixels in each row. glow holds only the pixels that shine by themselves and is see-through
+     * everywhere else.
+     */
     public record Picture(int size, int[] color, int[] glow) {
+        /** How many rows it has: as many as pixels in a row, except for knives. */
+        public int rows() {
+            return color.length / size;
+        }
+
         public boolean glows() {
             for (int argb : glow) {
                 if (argb != 0) {
@@ -44,9 +52,12 @@ public final class FinishPaint {
         return new FinishPaint(model.shape(), model, finish, seed, wear);
     }
 
-    /** The picture for {@link KnifeModel}. */
-    public static FinishPaint knife(Knife knife, Finish finish, int seed, double wear) {
-        FinishKnife model = new FinishKnife(knife, finish, seed, wear);
+    /**
+     * The colours for {@link KnifeModel}. Its pictures over time only hold the pattern, see {@link #dressed} and
+     * {@link #body}. soft: for a knife that is seen from far away.
+     */
+    public static FinishPaint knife(Knife knife, Finish finish, int seed, double wear, boolean soft) {
+        FinishKnife model = new FinishKnife(knife, finish, seed, wear, soft);
         return new FinishPaint(model.shape(), model, finish, seed, wear);
     }
 
@@ -93,6 +104,16 @@ public final class FinishPaint {
             }
         }
         return model == null ? new Picture(shape.size, color, glow) : model.wrap(color, glow);
+    }
+
+    /** What is shown of a picture from {@link #at}: for a knife its blade with that pattern, otherwise the same. */
+    public Picture dressed(Picture painted) {
+        return model == null ? painted : model.dressed(painted);
+    }
+
+    /** The picture for the parts of a knife that have no pattern, or null for everything else. */
+    public Picture body() {
+        return model == null ? null : model.body();
     }
 
     /** Pixels along one side of the pictures. */

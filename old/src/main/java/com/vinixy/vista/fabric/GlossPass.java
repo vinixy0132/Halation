@@ -23,10 +23,26 @@ final class GlossPass {
     private static final RenderPipeline PLAIN = pipeline("gloss", false);
     private static final RenderPipeline WATER = pipeline("gloss_water", true);
 
+    private static final RenderPipeline MIRROR = RenderPipeline.builder()
+            .withLocation(VistaClient.id("pipeline/world_mirror"))
+            .withVertexShader(VistaClient.id("core/mirror"))
+            .withFragmentShader(VistaClient.id("core/mirror"))
+            .withSampler("Sampler0")
+            .withoutBlend()
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false)
+            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+            .withCull(false)
+            .build();
+    /** As in mirror.fsh. */
+    private static final int MIRROR_SIZE = 512;
+
     /** The finished picture before the mode changes it. */
     private static RenderTarget seen;
     /** How far away everything is without water and glass. */
     private static RenderTarget dry;
+    /** The world as polished steel shows it. */
+    private static RenderTarget mirror;
     private static boolean kept;
     private static boolean broken;
 
@@ -77,6 +93,28 @@ final class GlossPass {
         }
     }
 
+    static boolean mirrored() {
+        return mirror != null;
+    }
+
+    /** Keeps a small copy of the finished picture for steel. */
+    static void mirror() {
+        if (!RenderSystem.getDevice().precompilePipeline(MIRROR).isValid()) {
+            return;
+        }
+        if (mirror == null) {
+            mirror = new TextureTarget("Vista mirror", MIRROR_SIZE, MIRROR_SIZE, false);
+            Minecraft.getInstance().getTextureManager().register(MirrorTexture.ID, new MirrorTexture(mirror));
+        }
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista mirror",
+                mirror.getColorTextureView(), OptionalInt.empty())) {
+            pass.setPipeline(MIRROR);
+            pass.bindTexture("Sampler0", Minecraft.getInstance().getMainRenderTarget().getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(0, 3);
+        }
+    }
+
     static void close() {
         if (seen != null) {
             seen.destroyBuffers();
@@ -86,6 +124,10 @@ final class GlossPass {
             dry.destroyBuffers();
             dry = null;
             kept = false;
+        }
+        if (mirror != null) {
+            mirror.destroyBuffers();
+            mirror = null;
         }
     }
 
