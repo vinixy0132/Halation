@@ -8,7 +8,8 @@ val loader_version: String by project
 val fabric_api_version: String by project
 
 base {
-    archivesName = "halation"
+    // Updates look for a file with this name.
+    archivesName = "halation-mc$minecraft_version"
 }
 
 repositories {

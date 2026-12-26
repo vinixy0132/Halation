@@ -18,8 +18,8 @@ For Minecraft 26.3 and 1.21.11 with Fabric. Press **Right Shift** in the game to
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: `halation-mc1.21.11-0.6.1.jar` for Minecraft 1.21.11, `halation-0.6.1.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
-   `vista-client-0.1.0.jar` if you had it; your settings stay.
+2. Take the jar for your version: `halation-mc1.21.11-0.7.0.jar` for Minecraft 1.21.11, `halation-mc26.3-0.7.0.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+   an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.3 and 0.8.15 on 1.21.11. On 1.21.11 it also works with VulkanMod 0.6.8.
 
@@ -67,6 +67,9 @@ Change them under Options, Controls.
   TNT timer, particle amounts, sword block, steady hand.
 - **HUD:** FPS, ping, coordinates, WASD with LMB and RMB and their clicks per second, a compass with the real time, signal, wifi and a make-believe battery beside it, clock, armour, potions and the music that is playing (Spotify,
   YouTube, YouTube Music, Amazon Music, SoundCloud, Apple Music, Deezer, TIDAL and more). Drag it with "Move HUD".
+- **Updates:** Halation looks for a newer version once when the game starts and asks before it gets one. It checks the file,
+  puts it into your mods folder after you close the game and keeps the version before in `config/vista/updates`. Under Themes,
+  Updates you can let it happen by itself or switch it off. Nothing about you is sent.
 - **Lyrics:** one line below the compass whose words fill with the theme's colour as they are sung, and if you like the same
   words in the sky, on the floor or in the air of your world. Under HUD, Lyrics. Off until you switch them on.
 - **Texture packs:** popular packs for ten ways of playing, under PvP, Packs. "Get" fetches one from Modrinth.

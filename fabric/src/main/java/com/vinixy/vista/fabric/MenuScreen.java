@@ -286,6 +286,9 @@ public final class MenuScreen extends Screen {
         if (t.name().equals("Menu")) {
             return "Your way in";
         }
+        if (t.name().equals("Updates")) {
+            return "Version " + Updates.installed();
+        }
         if (t.name().equals("Presets")) {
             Preset preset = VistaClient.settings().preset();
             return preset == null ? "My own setup" : preset.title;

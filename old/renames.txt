@@ -33,7 +33,7 @@ Items\.(BED|WOOL)\.red\(\) => Items.RED_$1
 VanillaHudElements\.MOB_EFFECTS => VanillaHudElements.STATUS_EFFECTS
 
 # Screens and the HUD were drawn straight away and had other names for it.
-[MenuBase MenuScreen HudEditorScreen QuickWheel HudLayer ToolKit]
+[MenuBase MenuScreen MenuNotice HudEditorScreen QuickWheel HudLayer ToolKit]
 extractRenderState => render
 extractBackground => renderBackground
 [GuiCanvas MenuPreview]

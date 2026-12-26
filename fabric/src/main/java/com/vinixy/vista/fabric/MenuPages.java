@@ -18,6 +18,7 @@ import com.vinixy.vista.core.Quick;
 import com.vinixy.vista.core.SkyPreset;
 import com.vinixy.vista.core.Supply;
 import com.vinixy.vista.core.Tools;
+import com.vinixy.vista.core.Updating;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.core.Wardrobe.Shot;
@@ -76,7 +77,7 @@ final class MenuPages {
         VistaSettings s = VistaClient.settings();
         Visuals v = s.visuals;
         return List.of(
-                new Page(MenuIcon.THEMES, "Themes", List.of(themes(s, v), presets(), menus(s))),
+                new Page(MenuIcon.THEMES, "Themes", List.of(themes(s, v), presets(), menus(s), updates(s))),
                 new Page(MenuIcon.SKY, "Sky", List.of(sky(v))),
                 new Page(MenuIcon.WEAR, "Wear", wear(v)),
                 new Page(MenuIcon.EFFECTS, "Effects", effects(v)),
@@ -117,6 +118,18 @@ final class MenuPages {
                 new Note("Hold " + ToolKit.key("wheel") + ", move to a favourite and let go. It works next to every menu. The key "
                         + "can be changed in the game's controls."),
                 new Chips("On the wheel, " + Quick.LEAST + " to " + Quick.MOST, chips)), List.of());
+    }
+
+    private static Tab updates(VistaSettings s) {
+        List<Chip> modes = new ArrayList<>();
+        for (Updating mode : Updating.values()) {
+            modes.add(new Chip(mode.title, () -> s.updates == mode, () -> Updates.mode(mode)));
+        }
+        return new Tab("Updates", Show.FRONT, null, List.of(
+                new MenuUpdate(), new Chips("Get new versions", modes),
+                new Note("A new version comes from Halation's page on GitHub, is checked, and goes into your mods folder after "
+                        + "you close the game. Your settings and other mods stay as they are."),
+                new Note("The version before stays in config/vista/updates.")), List.of());
     }
 
     /** Takes everything off. */

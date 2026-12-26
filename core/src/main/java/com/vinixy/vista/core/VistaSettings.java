@@ -49,6 +49,8 @@ public final class VistaSettings {
     public double zoomStrength = 4;
     /** Which menu the settings open in. */
     public MenuStyle menu = MenuStyle.STAGE;
+    /** What happens when there is a newer version. */
+    public Updating updates = Updating.ASK;
     /** Whether the quick wheel opens at all, and what lies on it. */
     public boolean wheel = true;
     private Set<Quick> quick = Quick.usual();
@@ -297,6 +299,7 @@ public final class VistaSettings {
         }));
         whole(all, "client.presetSum", Integer.MIN_VALUE, Integer.MAX_VALUE, () -> presetSum, i -> presetSum = i);
         choice(all, "menu.style", MenuStyle.class, () -> menu, e -> menu = e);
+        choice(all, "menu.updates", Updating.class, () -> updates, e -> updates = e);
         flag(all, "menu.wheel", () -> wheel, b -> wheel = b);
         all.add(new Entry("menu.quick", () -> Quick.write(quick), text -> {
             Set<Quick> read = Quick.read(text);

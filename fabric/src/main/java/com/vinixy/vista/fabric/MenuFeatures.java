@@ -216,7 +216,8 @@ final class MenuFeatures {
                 value(MenuIcon.SEARCH, "Zoom", () -> number(s.zoomStrength) + "x", take("View", "Zoom", "Stretch"), null,
                         tabs.get("View").preview()),
                 toggle(MenuIcon.CUBE, "Block outline", "View", "Own outline", "Outline width", "Outline colour"),
-                value(MenuIcon.MENU, "Menu", () -> s.menu.title, whole("Themes/Menu"), null, null));
+                value(MenuIcon.MENU, "Menu", () -> s.menu.title, whole("Themes/Menu"), null, null),
+                value(MenuIcon.GET, "Updates", Updates::brief, whole("Themes/Updates"), null, null));
     }
 
     private static String number(double value) {

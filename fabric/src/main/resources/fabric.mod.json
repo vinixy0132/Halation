@@ -19,5 +19,8 @@
   },
   "suggests": {
     "sodium": "*"
+  },
+  "custom": {
+    "vista:game": "${minecraft}"
   }
 }

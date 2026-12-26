@@ -12,6 +12,7 @@ val old_fabric_api_version: String by project
 val loader_version: String by project
 
 base {
+    // Updates look for a file with this name.
     archivesName = "halation-mc$old_minecraft_version"
 }
 

@@ -61,6 +61,7 @@ public final class VistaClient implements ClientModInitializer {
         ToolKit.register(CATEGORY);
         QuickWheel.register(CATEGORY);
         WeaponLook.register(CATEGORY);
+        Updates.register();
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> VistaTexture.upload());
         ClientTickEvents.END_CLIENT_TICK.register(VistaClient::handleKeys);
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> saveChanges());
@@ -88,7 +89,7 @@ public final class VistaClient implements ClientModInitializer {
         return settings;
     }
 
-    private static boolean ours(Screen screen) {
+    static boolean ours(Screen screen) {
         return screen instanceof MenuBase || screen instanceof MenuScreen || screen instanceof HudEditorScreen;
     }
 
