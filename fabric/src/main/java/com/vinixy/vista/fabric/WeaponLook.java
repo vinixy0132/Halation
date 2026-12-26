@@ -149,6 +149,7 @@ public final class WeaponLook {
         } else if (clicked && w.enabled && kind != null && minecraft.gui.screen() == null) {
             MOTION.press(w.inspect, kind, knife(), ThreadLocalRandom.current().nextDouble());
         }
+        MOTION.inHand(knife() != Knife.NONE && w.hand);
         pose = MOTION.advance(seconds * w.inspectSpeed, inspect.isDown(), WeaponLook::swish);
         Knife knife = knife();
         if (knife != Knife.NONE) {
@@ -161,10 +162,14 @@ public final class WeaponLook {
                 hands.mainHandHeight = 1;
                 hands.oldMainHandHeight = 1;
             }
-            pose = pose.plus(KnifeMoves.rest(knife), 1);
+            double moving = MOTION.moving();
+            InspectPose still = pose.plus(KnifeMoves.held(knife, w.hand, moving), 1);
             InspectPose slash = KnifeMoves.slash(knife, lastSwing, back);
             boolean pair = knife == Knife.DAGGERS && WeaponSkins.kind(hands.offHandItem) == Kind.SWORD;
-            otherPose = pair && back ? pose.plus(slash, 1) : pose;
+            InspectPose strike = pose.plus(KnifeMoves.held(knife, w.hand, Math.max(moving, KnifeMoves.reach(lastSwing))), 1)
+                    .plus(slash, 1);
+            otherPose = pair && back ? strike : still;
+            pose = pair && back ? still : strike;
             if (pair) {
                 hands.offHandHeight = 1;
                 hands.oldOffHandHeight = 1;
@@ -172,15 +177,17 @@ public final class WeaponLook {
                     hands.attackHand = InteractionHand.OFF_HAND;
                 }
             }
-            if (!pair || !back) {
-                pose = pose.plus(slash, 1);
-            }
         }
     }
 
     /** The knife that is shown in place of the weapon in the hand. */
     static Knife knife() {
         return kind == Kind.SWORD && weapons().enabled ? weapons().knife : Knife.NONE;
+    }
+
+    /** How far the hand has let go of the knife. */
+    static double loose() {
+        return MOTION.loose();
     }
 
     static double[] hinges() {
@@ -211,11 +218,28 @@ public final class WeaponLook {
     /** Moves an item, which is about to be drawn, into its pose. */
     public static void pose(PoseStack stack, InteractionHand hand) {
         boolean main = hand == InteractionHand.MAIN_HAND;
+        WeaponHand.nothing();
         InspectPose p = main ? pose : otherPose;
         if (p.equals(InspectPose.REST) || kind == null || !main && knife() != Knife.DAGGERS) {
             return;
         }
         float side = Minecraft.getInstance().options.mainHand().get() == HumanoidArm.RIGHT == main ? 1 : -1;
+        boolean held = knife() != Knife.NONE && weapons().hand;
+        InspectPose air = main ? MOTION.air() : InspectPose.REST;
+        Matrix4f thrower = null;
+        if (held && !air.equals(InspectPose.REST)) {
+            stack.pushPose();
+            turn(stack, side, p.plus(air, -1));
+            thrower = new Matrix4f(stack.last().pose());
+            stack.popPose();
+        }
+        turn(stack, side, p);
+        if (held) {
+            WeaponHand.wanted(side < 0, thrower == null ? null : thrower.mul(stack.last().pose().invert(new Matrix4f())));
+        }
+    }
+
+    private static void turn(PoseStack stack, float side, InspectPose p) {
         double[] grip = WeaponPivot.of(kind);
         double[] m = p.matrix();
         stack.translate((float) (side * (p.x() + grip[0])), (float) (p.y() + grip[1]), (float) (p.z() + grip[2]));

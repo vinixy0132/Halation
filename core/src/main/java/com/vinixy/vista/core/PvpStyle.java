@@ -47,7 +47,6 @@ public enum PvpStyle {
         p.popSize = 0.3;
         p.popParticles = 30;
         p.heldTotem = 0.7;
-        p.lowHealth = true;
         p.explosionPercent = 40;
         p.crystalSize = 1;
         p.crystalStill = false;

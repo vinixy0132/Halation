@@ -2,6 +2,7 @@ package com.vinixy.vista.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -112,5 +113,40 @@ class PresetTest {
         VistaSettings s = new VistaSettings();
         ParticleSet.NONE.apply(s);
         assertEquals(0, s.explosions() + s.totemSparks());
+    }
+
+    @Test
+    void onlyThePlayerTurnsTheRedEdgeOn(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve("vista.properties");
+        Path setup = folder.resolve("1.properties");
+        new VistaSettings().save(setup);
+        for (boolean wanted : new boolean[] {false, true}) {
+            VistaSettings s = new VistaSettings();
+            s.pvp.lowHealth = wanted;
+            for (Preset preset : Preset.values()) {
+                s.preset(preset);
+                assertEquals(wanted, s.pvp.lowHealth, preset.name());
+                assertSame(preset, s.preset());
+            }
+            for (PvpStyle style : PvpStyle.values()) {
+                s.style(style);
+                assertEquals(wanted, s.pvp.lowHealth, style.name());
+            }
+            s.style(PvpStyle.OWN);
+            assertEquals(wanted, s.pvp.lowHealth);
+            s.restore(setup);
+            assertEquals(wanted, s.pvp.lowHealth);
+            s.save(file);
+            assertEquals(wanted, VistaSettings.load(file).pvp.lowHealth);
+        }
+    }
+
+    @Test
+    void theStateChangesWithEverySetting() {
+        VistaSettings s = new VistaSettings();
+        int before = s.state();
+        assertEquals(before, new VistaSettings().state());
+        s.pvp.lowHealth = false;
+        assertNotEquals(before, s.state());
     }
 }

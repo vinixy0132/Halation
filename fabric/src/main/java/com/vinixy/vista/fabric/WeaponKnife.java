@@ -31,7 +31,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     record Plate(Identifier color, Identifier glow, int width, int height) {
     }
 
-    private static final Identifier ROOM = VistaClient.id("weapon/room");
+    static final Identifier ROOM = VistaClient.id("weapon/room");
     /** How much of the world shows on bare steel seen from the front, on a painted blade and on everything else. */
     private static final float ON_STEEL = 0.62F;
     private static final float ON_PAINT = 0.36F;
@@ -56,6 +56,10 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         Eye eye = where == Where.ICON ? Eye.FLAT : OutfitWear.inPicture() ? Eye.ANYWHERE : Eye.HERE;
         pose.pushPose();
         pose.mulPose(place());
+        if (where == Where.HAND) {
+            WeaponHand.reach(pose, knife);
+            WeaponHand.submit(pose, collector, knife, light, world, bright, sun);
+        }
         for (int j = 0; j < placed.length; j++) {
             int joint = j;
             KnifeMesh.Part blade = mesh.blade(j);
@@ -128,7 +132,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     }
 
     /** Adds a reflection of the room to all surfaces. */
-    private static void light(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
+    static void light(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
         KnifeCast cast = KnifeCast.of(p, pose, eye, true);
         float[] at = cast.at;
         float[] uv = new float[2];
@@ -143,11 +147,12 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
                 cast.light(c, strength * cast.mirrors(c), 0xFFFFFF, uv[0], uv[1]);
             }
         }
-        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, true);
+        // A glove is mostly cloth, which mirrors nothing.
+        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, eye != Eye.OWN);
     }
 
     /** The world around the player on everything that is polished. */
-    private static void mirror(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength, float front) {
+    static void mirror(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength, float front) {
         // The game draws around the eye, but not yet turned to where it looks.
         Quaternionf turned = Minecraft.getInstance().gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
         KnifeCast cast = KnifeCast.of(p, pose, eye, true);
@@ -163,11 +168,11 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
                 cast.light(c, strength * cast.mirrors(c) * (front + (0.95F - front) * side), 0xFFFFFF, uv[0], uv[1]);
             }
         }
-        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, true);
+        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, eye != Eye.OWN);
     }
 
     /** The light in the sky gleams where the steel is turned towards it. */
-    private static void sun(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
+    static void sun(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
         Vector3fc to = WorldGloss.light();
         KnifeCast cast = KnifeCast.of(p, pose, eye, true);
         Vector3f at = new Vector3f();

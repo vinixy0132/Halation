@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.vinixy.vista.core.HandView;
 import com.vinixy.vista.core.Pvp;
 import com.vinixy.vista.fabric.VistaClient;
+import com.vinixy.vista.fabric.WeaponHand;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.world.InteractionHand;
@@ -37,6 +38,7 @@ abstract class HandsRendererMixin {
             // Around a higher point, or a small totem would sink below the screen.
             vista$scale(pose, side, -0.38F, (float) pvp.heldTotem);
         }
+        WeaponHand.from(pose);
     }
 
     /** Scales around where the game rests the hand. Scaling around the eye would not change its size on screen. */

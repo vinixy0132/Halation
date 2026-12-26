@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,11 @@ public final class VistaClient implements ClientModInitializer {
     /** Stays close without holding the key, until the key is pressed. */
     static boolean zoomed;
     private static VistaSettings settings = new VistaSettings();
+    /** Ticks between looks at whether something was changed in an open menu. */
+    private static final int SAVE_EVERY = 20;
+    private static int ticks;
+    /** What the settings were when they were last written. */
+    private static int written;
 
     @Override
     public void onInitializeClient() {
@@ -40,6 +46,7 @@ public final class VistaClient implements ClientModInitializer {
         } catch (IOException e) {
             LOGGER.warn("Could not read {}, using default settings", FILE, e);
         }
+        written = settings.state();
         KeyMappingHelper.registerKeyMapping(MENU);
         KeyMappingHelper.registerKeyMapping(ZOOM_KEY);
         KeyMappingHelper.registerKeyMapping(HUD_KEY);
@@ -56,6 +63,7 @@ public final class VistaClient implements ClientModInitializer {
         WeaponLook.register(CATEGORY);
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> VistaTexture.upload());
         ClientTickEvents.END_CLIENT_TICK.register(VistaClient::handleKeys);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> saveChanges());
     }
 
     private static void handleKeys(Minecraft minecraft) {
@@ -68,6 +76,10 @@ public final class VistaClient implements ClientModInitializer {
                 minecraft.gui.setScreen(MenuChoice.open());
             }
         }
+        // A game that crashes or is closed with the menu open keeps what was set.
+        if (++ticks % SAVE_EVERY == 0 && ours(minecraft.gui.screen())) {
+            saveChanges();
+        }
         QuickWheel.tick(minecraft);
         zoomed &= minecraft.player != null;
     }
@@ -76,9 +88,20 @@ public final class VistaClient implements ClientModInitializer {
         return settings;
     }
 
+    private static boolean ours(Screen screen) {
+        return screen instanceof MenuBase || screen instanceof MenuScreen || screen instanceof HudEditorScreen;
+    }
+
+    private static void saveChanges() {
+        if (settings.state() != written) {
+            save();
+        }
+    }
+
     public static void save() {
         try {
             settings.save(FILE);
+            written = settings.state();
         } catch (IOException e) {
             LOGGER.warn("Could not save {}", FILE, e);
         }

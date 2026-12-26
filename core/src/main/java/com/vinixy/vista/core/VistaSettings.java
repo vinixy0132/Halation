@@ -25,6 +25,8 @@ import java.util.function.Supplier;
 /** All client state that is kept between runs, stored as a plain properties file. */
 public final class VistaSettings {
     private static final String BRAND = "client.look";
+    /** Only the player turns this on or off: no preset, fighting style or saved setup does. */
+    private static final String RED_EDGE = "pvp.lowHealth";
 
     /** Which of its names and colours the client shows. */
     public Brand brand = Brand.HALATION;
@@ -243,8 +245,10 @@ public final class VistaSettings {
     private int sum() {
         StringBuilder all = new StringBuilder();
         Map<String, String> own = pvp.style == PvpStyle.OWN ? Map.of() : own();
-        entries().stream().filter(VistaSettings::decided).forEach(e ->
-                all.append(own.getOrDefault(e.key, e.write.get())).append(';'));
+        // The red edge was counted once, and files from then should still know their preset.
+        String edge = String.valueOf(preset != Preset.PLAIN);
+        entries().stream().filter(e -> decided(e) || e.key.equals(RED_EDGE)).forEach(e ->
+                all.append(e.key.equals(RED_EDGE) ? edge : own.getOrDefault(e.key, e.write.get())).append(';'));
         return all.toString().hashCode();
     }
 
@@ -254,6 +258,7 @@ public final class VistaSettings {
         return key.startsWith("theme.") || key.startsWith("sky.") || key.startsWith("effects.")
                 || key.startsWith("cosmetics.") || key.startsWith("performance.") || key.startsWith("outline.")
                 || key.startsWith("pvp.") && !key.equals("pvp.own") && !key.equals("pvp.style") && !key.startsWith("pvp.count.")
+                && !key.equals(RED_EDGE)
                 || key.startsWith("tools.particles.")
                 || key.startsWith("tools.removed.") || key.equals("tools.tntTimer") || key.equals("hud.visible")
                 || key.startsWith("hud.") && key.endsWith(".enabled");
@@ -271,7 +276,7 @@ public final class VistaSettings {
 
     /** Whether a style may change this value. */
     private static boolean styled(Entry e) {
-        return e.key.startsWith("pvp.") && !e.key.equals("pvp.style") && !e.key.equals("pvp.own")
+        return e.key.startsWith("pvp.") && !e.key.equals("pvp.style") && !e.key.equals("pvp.own") && !e.key.equals(RED_EDGE)
                 || e.key.startsWith("tools.particles.") || e.key.equals("tools.tntTimer")
                 || PvpStyle.PARTS.stream().anyMatch(part -> e.key.equals("hud." + part + ".enabled"));
     }
@@ -376,7 +381,7 @@ public final class VistaSettings {
         color(all, "pvp.hitColor", () -> pvp.hitColor, i -> pvp.hitColor = i);
         number(all, "pvp.crystalSize", 0.3, 1, () -> pvp.crystalSize, d -> pvp.crystalSize = d);
         whole(all, "pvp.explosionPercent", 0, 100, () -> pvp.explosionPercent, i -> pvp.explosionPercent = i);
-        flag(all, "pvp.lowHealth", () -> pvp.lowHealth, b -> pvp.lowHealth = b);
+        flag(all, RED_EDGE, () -> pvp.lowHealth, b -> pvp.lowHealth = b);
         flag(all, "pvp.crystalStill", () -> pvp.crystalStill, b -> pvp.crystalStill = b);
         for (Supply supply : Supply.values()) {
             flag(all, "pvp.count." + supply.name().toLowerCase(Locale.ROOT), () -> pvp.supplies.contains(supply),
@@ -423,6 +428,7 @@ public final class VistaSettings {
             whole(all, "weapons.kills." + key, 0, Integer.MAX_VALUE, () -> w.kills(kind), i -> w.kills(kind, i));
         }
         choice(all, "weapons.knife", Knife.class, () -> w.knife, e -> w.knife = e);
+        flag(all, "weapons.hand", () -> w.hand, b -> w.hand = b);
         whole(all, "weapons.seed", 0, Weapons.SEEDS - 1, () -> w.seed, i -> w.seed = i);
         number(all, "weapons.wear", 0, 1, () -> w.wear, d -> w.wear = d);
         flag(all, "weapons.shine", () -> w.shine, b -> w.shine = b);
@@ -460,7 +466,17 @@ public final class VistaSettings {
         Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** Takes over a saved setup. Kills are counted, not set up, so they stay, and so does the menu. Returns whether there was one. */
+    /** One number for everything that is saved. It changes when any setting does. */
+    public int state() {
+        StringBuilder all = new StringBuilder();
+        entries().forEach(e -> all.append(e.write.get()).append(';'));
+        return all.toString().hashCode();
+    }
+
+    /**
+     * Takes over a saved setup. Kills are counted, not set up, so they stay, and so do the menu and the red edge. Returns
+     * whether there was one.
+     */
     public boolean restore(Path file) throws IOException {
         Properties p = new Properties();
         if (!Files.exists(file)) {
@@ -476,7 +492,7 @@ public final class VistaSettings {
         }
         for (Entry e : entries()) {
             String text = p.getProperty(e.key);
-            if (text != null && !e.key.startsWith("weapons.kills.") && !e.key.startsWith("menu.")) {
+            if (text != null && !e.key.startsWith("weapons.kills.") && !e.key.startsWith("menu.") && !e.key.equals(RED_EDGE)) {
                 e.read.accept(text.strip());
             }
         }

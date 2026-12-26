@@ -22,6 +22,8 @@ public final class Weapons {
     public Finish sword = Finish.EVENGLOW;
     /** What a sword looks like when you hold it. */
     public Knife knife = Knife.BUTTERFLY;
+    /** A hand in a glove around the knife when you look through your eyes. */
+    public boolean hand = true;
     public Finish axe = Finish.NONE;
     public Finish mace = Finish.NONE;
     public Finish trident = Finish.NONE;

@@ -13,6 +13,13 @@ public final class InspectMotion {
     /** Seconds within which a second press starts over. */
     private static final double QUICK = 0.4;
     private static final double BLEND = 0.16;
+    /** Seconds in which a move takes over from the usual hold, and in which it gives way to it again. */
+    private static final double LEAVE = 0.22;
+    private static final double RETURN = 0.32;
+    /** Seconds in which the hand lets go, and the degrees and degrees a second from which it does. */
+    private static final double LET_GO = 0.12;
+    private static final double TURNED = 20;
+    private static final double TURNING = 200;
 
     private Style style;
     private Kind kind = Kind.SWORD;
@@ -33,6 +40,16 @@ public final class InspectMotion {
     private InspectPose pose = InspectPose.REST;
     private double[] hinges = new double[2];
     private double[] restHinges = new double[2];
+    /** How far the weapon has left the way it is usually held, now and when the earlier pose began to fade. */
+    private double moving;
+    private double restMoving;
+    /** How far the hand has let go of the handle because the knife turns in it. */
+    private double loose;
+    /** What a thrown weapon is away from the hand, now and when the earlier pose began to fade. */
+    private InspectPose air = InspectPose.REST;
+    private InspectPose restAir = InspectPose.REST;
+    /** Whether a hand holds the weapon, which can not turn in circles like a weapon alone. */
+    private boolean heldInHand;
 
     /** The key was pressed. random is a number from 0 to 1 for the style RANDOM. */
     public void press(Style wanted, Kind weapon, double random) {
@@ -62,6 +79,8 @@ public final class InspectMotion {
         // It comes from below the screen, so there is nothing to blend with.
         restAge = 10;
         rest = InspectPose.REST;
+        restMoving = 0;
+        moving = 1;
         pose = Inspect.draw(weapon, shape, 0);
         hinges = Inspect.drawHinges(shape, 0);
     }
@@ -81,6 +100,8 @@ public final class InspectMotion {
     private void leave(double seconds) {
         rest = pose.unwound();
         restHinges = new double[] {Math.IEEEremainder(hinges[0], 360), Math.IEEEremainder(hinges[1], 360)};
+        restMoving = moving;
+        restAir = air.unwound();
         restAge = 0;
         restLength = seconds;
     }
@@ -100,11 +121,33 @@ public final class InspectMotion {
         rest = InspectPose.REST;
         pose = InspectPose.REST;
         hinges = new double[2];
+        moving = 0;
+        loose = 0;
+        air = InspectPose.REST;
+    }
+
+    public void inHand(boolean hand) {
+        heldInHand = hand;
+    }
+
+    /** How far the weapon is from the hand that threw it. All zeros while it is held. */
+    public InspectPose air() {
+        return air;
     }
 
     /** How far the hinges of the knife are turned now, for {@link Knife#placed}. */
     public double[] hinges() {
         return hinges;
+    }
+
+    /** From 0, held as usual, to 1, in the middle of a move. For {@link KnifeMoves#held}. */
+    public double moving() {
+        return moving;
+    }
+
+    /** From 0, all fingers around the handle, to 1, the knife turns freely. */
+    public double loose() {
+        return KnifeModel.soft(loose);
     }
 
     public boolean playing() {
@@ -131,6 +174,8 @@ public final class InspectMotion {
         restAge += seconds;
         InspectPose now = InspectPose.REST;
         double[] turned = new double[2];
+        InspectPose thrown = InspectPose.REST;
+        double busy = 0;
         if (playing) {
             double hold = drawing ? -1 : Inspect.hold(style, kind, knife);
             boolean holding = keyDown && hold >= 0 && at <= hold;
@@ -146,10 +191,16 @@ public final class InspectMotion {
             while (nextSwish < swishes.size() && swishes.get(nextSwish).at() <= at) {
                 sound.accept(swishes.get(nextSwish++));
             }
-            if (at >= (drawing ? Inspect.drawSeconds(kind, knife) : Inspect.seconds(style, kind, knife))) {
+            double end = drawing ? Inspect.drawSeconds(kind, knife) : Inspect.seconds(style, kind, knife);
+            if (at >= end) {
                 playing = false;
             } else {
+                busy = KnifeModel.soft(Math.min(drawing ? 1 : at / LEAVE, (end - at) / RETURN));
                 now = drawing ? Inspect.draw(kind, knife, at) : Inspect.pose(style, kind, knife, at);
+                thrown = drawing ? thrown : Inspect.air(style, kind, knife, at);
+                if (heldInHand && !drawing) {
+                    now = KnifeMoves.wrist(knife, style, now);
+                }
                 turned = drawing ? Inspect.drawHinges(knife, at) : Inspect.hinges(style, knife, at);
                 if (sway > 0) {
                     double s = sway * sway * (3 - 2 * sway);
@@ -162,10 +213,17 @@ public final class InspectMotion {
             double t = restAge / restLength;
             double left = (1 - t) * (1 - t) * (1 + 2 * t);
             now = now.plus(rest, left);
+            thrown = thrown.plus(restAir, left);
+            busy = Math.max(busy, restMoving * left);
             turned = new double[] {turned[0] + restHinges[0] * left, turned[1] + restHinges[1] * left};
         }
+        boolean turns = Math.abs(Math.IEEEremainder(turned[0], 360)) > TURNED
+                || Math.abs(Math.IEEEremainder(turned[0] - hinges[0], 360)) > TURNING * seconds;
+        loose = Math.clamp(loose + (turns ? seconds : -seconds) / LET_GO, 0, 1);
         hinges = turned;
         pose = now;
+        air = thrown;
+        moving = busy;
         return now;
     }
 }

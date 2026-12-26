@@ -439,7 +439,7 @@ def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow, polish
 MIRROR = (.62, 1, .78, .14, .62, .95, .1)
 
 
-def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, nor, ao, passes, contrast, flat):
+def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, nor, ao, passes, contrast, flat, soft=None):
     """A knife gets its colours in the game, from the skin. The file only says for every pixel what it is made of and how
     light it is, 0.5 being the plain colour. x is Blender's x, y its z and z its -y, as in KnifeModel.java."""
     n = 2
@@ -492,6 +492,15 @@ def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, n
         for i in set(k):
             normal[i] += c
     normal /= np.maximum(1e-9, np.linalg.norm(normal, axis=1, keepdims=True))
+    if soft:
+        # The true direction of a round surface, where the light model is not cut into an edge.
+        owner = np.zeros(normals, int)
+        for v, k in faces:
+            owner[list(k)] = v
+        true = soft(p[owner])
+        true /= np.maximum(1e-9, np.linalg.norm(true, axis=1, keepdims=True))
+        near = ((true * normal).sum(1) > .8)[:, None]
+        normal = np.where(near, true, normal)
     straight = flat(p) if callable(flat) else p[:, :2]
     out = [struct.pack('>HHHHH', wide, tall, len(p), normals, len(faces))]
     for a in (p[:, 0], p[:, 1], p[:, 2], straight[:, 0], straight[:, 1]):

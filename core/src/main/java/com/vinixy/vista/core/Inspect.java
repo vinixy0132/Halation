@@ -128,6 +128,9 @@ public final class Inspect {
     /** How much of the way back in the plans is really made: raised weapons stay close to the eye. */
     private static final double NEAR = 0.3;
 
+    /** How far the hand goes down while the weapon it threw is in the air. */
+    private static final double DIP = 0.2;
+
     private Inspect() {
     }
 
@@ -216,6 +219,26 @@ public final class Inspect {
                 : new double[] {channel(plan.keys, 7, t), channel(plan.keys, 8, t)};
     }
 
+    /** How far a weapon that flies on its own is from the hand, which goes down and waits for it. */
+    static InspectPose air(Style style, Kind kind, Knife knife, double seconds) {
+        double t = seconds / weight(kind);
+        InspectPose out = InspectPose.REST;
+        for (Flight f : plan(style, knife).flights) {
+            double s = (t - f.from) / (f.to - f.from);
+            if (s > 0 && s < 1) {
+                double turn = turned(s);
+                double height = f.height * (heavy(kind) ? 0.55 : 1) + DIP;
+                out = out.plus(new InspectPose(0, 4 * height * s * (1 - s), 0, 0, f.pitch * turn,
+                        f.roll * turn * (heavy(kind) ? 0.5 : 1)), 1);
+            }
+        }
+        return out;
+    }
+
+    private static double turned(double s) {
+        return 0.75 * s + 0.25 * s * s * (3 - 2 * s);
+    }
+
     private static InspectPose pose(Plan plan, Kind kind, double t) {
         if (t >= plan.length() - 1e-9 || t < 0 || t == 0 && plan.hold >= 0) {
             return InspectPose.REST;
@@ -231,7 +254,7 @@ public final class Inspect {
             double s = Math.clamp((t - f.from) / (f.to - f.from), 0, 1);
             double height = f.height * (heavy(kind) ? 0.55 : 1);
             v[1] += 4 * height * s * (1 - s);
-            double turn = 0.75 * s + 0.25 * s * s * (3 - 2 * s);
+            double turn = turned(s);
             v[4] += f.pitch * turn;
             v[5] += f.roll * turn * (heavy(kind) ? 0.5 : 1);
         }

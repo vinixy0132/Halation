@@ -6,8 +6,10 @@ import com.vinixy.vista.core.KnifeMesh;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
@@ -19,6 +21,8 @@ final class KnifeCast {
     enum Eye {
         /** The game's camera, which everything is drawn around. */
         HERE,
+        /** The same for an arm of your own, most of which lies beside the screen and is left out. */
+        OWN,
         /** Straight ahead, as for icons. */
         FLAT,
         ANYWHERE
@@ -26,6 +30,8 @@ final class KnifeCast {
 
     /** Lifts light off the surface it lies on. */
     private static final float ABOVE = 0.012F;
+    /** How far you can see up and down at a distance of 1. The game shows 0.7 of it, and other mods can make it wider. */
+    private static final float VIEW = 1.5F;
     /** Numbers for each corner: where it is and the direction its surface faces there. */
     static final int CORNER = 6;
 
@@ -43,6 +49,9 @@ final class KnifeCast {
     private final int[] firsts;
     private final Matrix4f place = new Matrix4f();
     private Eye eye;
+    /** The shape of the screen, and the directions to its inside from each of its four sides. */
+    private float wide;
+    private final Vector3f[] sides = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
     /** Which corners belong to a surface that can be seen, and those surfaces. */
     final boolean[] seen;
     private final int[] shown;
@@ -62,8 +71,11 @@ final class KnifeCast {
     /** The part itself, or the light on it. */
     static KnifeCast of(KnifeMesh.Part part, PoseStack.Pose pose, Eye eye, boolean light) {
         KnifeCast cast = KNOWN.computeIfAbsent(part, p -> new KnifeCast[] {new KnifeCast(p, 0), new KnifeCast(p, ABOVE)})[light ? 1 : 0];
-        if (cast.eye != eye || !cast.place.equals(pose.pose())) {
+        float wide = eye == Eye.OWN ? (float) Minecraft.getInstance().getWindow().getWidth()
+                / Math.max(1, Minecraft.getInstance().getWindow().getHeight()) : 0;
+        if (cast.eye != eye || cast.wide != wide || !cast.place.equals(pose.pose())) {
             cast.eye = eye;
+            cast.wide = wide;
             cast.place.set(pose.pose());
             cast.move(pose.normal());
         }
@@ -87,6 +99,13 @@ final class KnifeCast {
         }
         Arrays.fill(seen, false);
         showing = 0;
+        if (eye == Eye.OWN) {
+            Quaternionf looks = Minecraft.getInstance().gameRenderer.mainCamera().rotation();
+            for (int s = 0; s < 4; s++) {
+                float way = s % 2 * 2 - 1;
+                sides[s].set(s < 2 ? way : 0, s < 2 ? 0 : way, s < 2 ? -VIEW * wide : -VIEW).rotate(looks);
+            }
+        }
         // Turning something inside out also turns the way its corners go around.
         float hand = place.determinant3x3() < 0 ? -1 : 1;
         for (int q = 0; q < shown.length; q++) {
@@ -94,7 +113,8 @@ final class KnifeCast {
             int b = quads[q * 4 + 1];
             int c = quads[q * 4 + 2];
             int d = quads[q * 4 + 3];
-            if (eye == Eye.ANYWHERE || towards(a, b, c) * hand > 0 || towards(c, d, a) * hand > 0) {
+            if (eye == Eye.ANYWHERE || (towards(a, b, c) * hand > 0 || towards(c, d, a) * hand > 0)
+                    && (eye != Eye.OWN || !beside(a, b, c, d))) {
                 shown[showing++] = q;
                 seen[a] = true;
                 seen[b] = true;
@@ -130,6 +150,21 @@ final class KnifeCast {
         float flat = ax * by - ay * bx;
         return eye == Eye.FLAT ? flat
                 : -((ay * bz - az * by) * at[a] + (az * bx - ax * bz) * at[a + 1] + flat * at[a + 2]);
+    }
+
+    /** Whether a whole surface lies beyond one side of the screen. */
+    private boolean beside(int a, int b, int c, int d) {
+        for (Vector3f side : sides) {
+            if (inside(side, a) < 0 && inside(side, b) < 0 && inside(side, c) < 0 && inside(side, d) < 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float inside(Vector3f side, int corner) {
+        int i = corner * CORNER;
+        return side.x * at[i] + side.y * at[i + 1] + side.z * at[i + 2];
     }
 
     int corners() {

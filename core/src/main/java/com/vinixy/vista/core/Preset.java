@@ -82,7 +82,6 @@ public enum Preset {
                 p.hurtShake = 1;
                 p.popSize = 1;
                 p.heldTotem = 1;
-                p.lowHealth = false;
                 p.hitTint = false;
                 s.outline.enabled = false;
                 s.performance.unfocusedFps = 0;
