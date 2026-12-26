@@ -203,7 +203,7 @@ public final class WeaponSkins {
             layer.setFoilType(ItemStackRenderState.FoilType.NONE);
         }
         state.appendModelIdentityElement(skin);
-        if (texture.moves()) {
+        if (texture.fresh()) {
             state.setAnimated();
         }
         if (texture.glows()) {
@@ -400,7 +400,7 @@ public final class WeaponSkins {
             name = text.isEmpty() ? null : engraved(new Engraving(skin, text, -1));
         }
         state.appendModelIdentityElement(skin);
-        if (texture.moves()) {
+        if (texture.fresh()) {
             state.setAnimated();
         }
         layer.setupSpecialModel(new WeaponKnife(knife, texture, where, skin.finish == Finish.NONE, weapons.shine,

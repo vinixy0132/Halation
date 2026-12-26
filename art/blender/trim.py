@@ -215,3 +215,42 @@ def brooch(at, turn, down, wide, high, metal, stone, name="brooch"):
     for p in flat:
         p.matrix_world = whole @ p.matrix_world
     return flat
+
+
+def inset(poly, by):
+    """The outline moved inwards on all sides by the same distance."""
+    p = np.asarray(poly, float)
+    a, b = p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p
+    a, b = a / np.linalg.norm(a, axis=1, keepdims=True), b / np.linalg.norm(b, axis=1, keepdims=True)
+    turn = np.sign(np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1]))
+    na, nb = turn * np.column_stack([-a[:, 1], a[:, 0]]), turn * np.column_stack([-b[:, 1], b[:, 0]])
+    m = na + nb
+    m /= np.maximum(.35, np.sum(m * na, 1))[:, None]
+    return p + m * by
+
+
+def panel(name, poly, low, high, mat, bevel=.16):
+    """A flat plate with bevelled edges on its upper side. low and high: from where to where it reaches along z."""
+    p = np.asarray(poly, float)
+    s = 1 if high > low else -1
+    rows = [(0, low), (0, high - s * bevel), (bevel * .45, high - s * bevel * .4), (bevel, high)]
+    pts = np.concatenate([np.column_stack([inset(p, i), np.full(len(p), z)]) for i, z in rows])
+    return mesh(name, pts, grid(len(rows), len(p), wrap_c=True, caps=True), mat, 20)
+
+
+def box(x0, y0, x1, y1, cut=0):
+    if not cut:
+        return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return [(x0 + cut, y0), (x1 - cut, y0), (x1, y0 + cut), (x1, y1 - cut), (x1 - cut, y1), (x0 + cut, y1), (x0, y1 - cut), (x0, y0 + cut)]
+
+
+def turned(name, at, prof, mat, seg=48, axis=(0, 0, 1), bump=None, angle=30):
+    """prof: how far along the axis, and the radius there. bump(angle) raises it."""
+    n = np.asarray(axis, float) / np.linalg.norm(axis)
+    u = np.cross(n, (0, 1, .01) if abs(n[1]) < .9 else (1, 0, 0))
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    a = np.linspace(0, TAU, seg, False)
+    h = bump(a) if bump else 0 * a
+    pts = [np.asarray(at) + n * z + (r + h * (r > .1))[:, None] * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * v) for z, r in prof]
+    return mesh(name, np.concatenate(pts), grid(len(prof), seg, wrap_c=True, caps=True), mat, angle)

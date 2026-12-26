@@ -13,6 +13,18 @@ public final class Brush {
         default void vertex(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
             vertex(x, y, z, u, v, argb);
         }
+
+        /** The next corner throws back this much of the world, from 0 to 1, in this colour. */
+        default void polished(float much, int color) {
+        }
+
+        /**
+         * A whole model at once, white or with a colour for each point. Returns false without drawing when it has to come
+         * corner by corner.
+         */
+        default boolean mould(Mould model, int[] tint) {
+            return false;
+        }
     }
 
     /** Corners of plain pieces that are as thin as paper have this u. */
@@ -83,6 +95,14 @@ public final class Brush {
     /** A corner of something round, with the direction it faces. */
     void smooth(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
         sink.vertex(x, y, z, u, v, argb, nx, ny, nz);
+    }
+
+    void polished(float much, int color) {
+        sink.polished(much, color);
+    }
+
+    boolean mould(Mould model, int[] tint) {
+        return sink.mould(model, tint);
     }
 
     public void point(Region s, double x, double y, double z, double u, double v, int argb) {
@@ -266,10 +286,25 @@ public final class Brush {
         double n = Math.sin(turn);
         double lc = Math.cos(lean);
         double ln = Math.sin(lean);
-        return new Brush((px, py, pz, u, v, argb) -> {
-            double ax = px * c - pz * n;
-            double az = px * n + pz * c;
-            sink.vertex(x + ax * lc - py * ln, y + ax * ln + py * lc, z + az, u, v, argb);
+        return new Brush(new Sink() {
+            @Override
+            public void vertex(double px, double py, double pz, float u, float v, int argb) {
+                double ax = px * c - pz * n;
+                sink.vertex(x + ax * lc - py * ln, y + ax * ln + py * lc, z + px * n + pz * c, u, v, argb);
+            }
+
+            @Override
+            public void vertex(double px, double py, double pz, float u, float v, int argb, double nx, double ny, double nz) {
+                double ax = px * c - pz * n;
+                double anx = nx * c - nz * n;
+                sink.vertex(x + ax * lc - py * ln, y + ax * ln + py * lc, z + px * n + pz * c, u, v, argb,
+                        anx * lc - ny * ln, anx * ln + ny * lc, nx * n + nz * c);
+            }
+
+            @Override
+            public void polished(float much, int color) {
+                sink.polished(much, color);
+            }
         }, plain);
     }
 

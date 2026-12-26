@@ -28,6 +28,9 @@ public final class WorldGloss {
     private static long lastMillis;
     /** When something that reflects the world was drawn last. */
     private static long steelMillis = -1000;
+    /** The same for polished things the player wears, and which part of the view the player covers. */
+    private static long wornMillis = -1000;
+    private static final Vector4f body = new Vector4f();
     private static final Vector3f light = new Vector3f(0, 1, 0);
     private static float day;
     private static boolean warm;
@@ -113,9 +116,20 @@ public final class WorldGloss {
         return active() && GlossPass.mirrored() ? (float) VistaClient.settings().gloss.reflections : 0;
     }
 
+    /** The same for what the player wears. covered: left, bottom, right and top of the player, one block in front of the eye. */
+    static float worn(Vector4f covered) {
+        wornMillis = Util.getMillis();
+        body.set(covered);
+        return active() && GlossPass.worn() ? (float) VistaClient.settings().gloss.reflections : 0;
+    }
+
     private static void mirror(long now) {
-        if (now - steelMillis < 1000) {
+        boolean wearing = now - wornMillis < 1000;
+        if (wearing || now - steelMillis < 1000) {
             GlossPass.mirror();
+        }
+        if (wearing) {
+            GlossPass.worn(body);
         }
     }
 

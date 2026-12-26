@@ -5,6 +5,7 @@ in the picture follows the same rule as art/sculpt/Baker.java, so new and old pi
 """
 import bmesh, bpy, gzip, math, os, struct, time
 import numpy as np
+from settle import settle
 
 SCALE = 480
 
@@ -187,7 +188,7 @@ class Emit:
             t.links.new(old, out.inputs[0])
 
 
-def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crease=48, reach=.35, contrast=1.0, glows=False,
+def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crease=48, reach=.35, contrast=1.0, glows=False, soft=False,
          shape=None, samples=12, steel=None):
     """objects: the detailed parts. shape: other parts to take the outline from, if the detail is too thin to weld.
     steel: for the knives, where each point of the straightened blade is, see steel_picture()."""
@@ -346,7 +347,10 @@ def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crea
     if np.isnan(art).any():
         art[np.isnan(art).any(2)] = np.nanmedian(art.reshape(-1, 3), 0)
 
-    raw = write(points, faces, normals, sizes, at, wide, tall, art, mark, lit)
+    mirrors = polish(points, faces, high)
+    if soft:
+        faces, _ = settle(np.array(points) * 1.0, faces)
+    raw = write(points, faces, normals, sizes, at, wide, tall, art, mark, lit, mirrors)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, name + ".gz"), "wb") as f:
         f.write(raw)
@@ -360,8 +364,47 @@ def bake(name, objects, folder, quads=1300, sharp=9.0, voxel=.2, longest=0, crea
           f"({', '.join(f'{k.lower()} {v:.0f}' for k, v in spent.items())})", flush=True)
 
 
-def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow):
-    if len(points) > 0xFFFF or normals > 0xFFFF:
+def reflects(m):
+    """How much of the world a material throws back seen from the front, and how much of its own colour is in that."""
+    b = principled(m)
+    metal, rough, coat = (b.inputs[k].default_value for k in ("Metallic", "Roughness", "Coat Weight"))
+    gloss = m.get("gloss", .1)
+    clear = .05 + .22 * gloss * (1 - 2 * rough) + .05 * coat if gloss >= .5 and rough <= .35 else 0
+    return metal * .8 * (1 - rough) + (1 - metal) * clear, metal
+
+
+def polish(points, faces, high):
+    """Five bytes for each quad: how much of its own colour is in what it reflects, and how much it reflects at each corner.
+    None if nothing on the model is polished."""
+    from mathutils.bvhtree import BVHTree
+    table = [reflects(m) for m in high.data.materials]
+    if max(a for a, _ in table) < .08:
+        return None
+    me = high.data
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    stuff = [p.material_index for p in me.polygons]
+    out = np.zeros((len(faces), 5))
+    for q, (v, _) in enumerate(faces):
+        a, b, c, d = (points[i] for i in v)
+        own = []
+        for corner, (cu, cv) in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+            much = []
+            for i in (.08, .34):
+                for j in (.08, .34):
+                    s, t = abs(cu - i), abs(cv - j)
+                    p = (a * (1 - s) + b * s) * (1 - t) + (d * (1 - s) + c * s) * t
+                    hit = tree.find_nearest(p)[2]
+                    m, metal = table[stuff[hit]]
+                    much.append(m)
+                    own.append((m, metal))
+            out[q, 1 + corner] = sum(much) / 4
+        full = sum(m for m, _ in own)
+        out[q, 0] = sum(m * k for m, k in own) / full if full else 0
+    return np.round(np.clip(out, 0, 1) * 255).astype(np.uint8)
+
+
+def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow, polished=None):
+    if len(points) > 0xFFFF or normals > 0x7FFF:
         raise ValueError("too many points")
     out = [struct.pack('>HHHHHb', wide, tall, len(points), normals, len(faces), 0 if glow is None else 1)]
     p = np.array(points)
@@ -385,6 +428,8 @@ def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow):
                 guess[0] = left[0]
                 guess[:, 0] = above[:, 0]
                 out.append(((a - guess) & 255).astype(np.uint8).tobytes())
+    if polished is not None:
+        out.append(polished.T.tobytes())
     return gzip.compress(b"".join(out), 9, mtime=0)
 
 

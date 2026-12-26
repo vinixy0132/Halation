@@ -316,18 +316,23 @@ final class Headgear {
     private static void streamers(Motion.Pose pose, Piece.Layers on, Sculpt[] ends, double length, double y, double z) {
         for (int i = -1; i <= 1; i += 2) {
             int hand = i;
-            double late = i > 0 ? 0 : 1.1;
+            double wave = pose.time * 2.6 + pose.run * 9 + (i > 0 ? 0 : 1.9);
+            // Even at a sprint their weight keeps them below the height of the knot. Only a fall lifts them above it.
+            double wind = 0.34 + 0.78 * pose.speed * pose.speed + 0.6 * pose.swayZ + 0.9 * pose.fall;
+            // They hang from a head that nods, but never into it.
+            double angle = Math.clamp(wind - pose.nod, 0.3, 2.3);
+            double sin = Math.sin(angle);
+            double cos = Math.cos(angle);
+            double high = 0.012 + 0.034 * pose.speed + 0.02 * pose.air;
             ends[i > 0 ? 0 : 1].draw(on.solid(), p -> {
                 double t = p[1] / length;
-                double wind = 0.35 * pose.speed + Math.abs(pose.swayZ) * 1.3 + pose.fall * 0.6;
-                double flutter = (0.012 + 0.03 * pose.speed + 0.02 * pose.air)
-                        * Math.sin(pose.time * (3 + 7 * pose.speed) - t * 4.5 + late);
-                double angle = 0.42 + Math.min(1.2, wind) * (0.4 + 0.8 * t);
+                double twist = (0.1 + 0.35 * pose.speed) * t * Math.sin(wave * 0.7 - t * 2.6);
+                double wide = p[0] * Math.cos(twist) - p[2] * Math.sin(twist);
+                double off = p[0] * Math.sin(twist) + p[2] * Math.cos(twist) + high * t * Math.sin(wave - t * 4.5);
                 double down = p[1];
-                double depth = p[2];
-                p[0] = hand * (0.05 + 0.09 * t) + p[0] + pose.swayX * 1.1 * t + flutter * 0.6 * t;
-                p[1] = y + down * Math.cos(angle) + pose.swayY * 0.5 * t + depth * Math.sin(angle);
-                p[2] = z + down * Math.sin(angle) + flutter * t * 1.4 + depth * Math.cos(angle);
+                p[0] = hand * (0.05 + 0.09 * t) + wide + pose.swayX * 1.1 * t + high * 0.5 * t * Math.sin(wave * 0.8 - t * 3);
+                p[1] = y + down * cos - off * sin + pose.swayY * 0.5 * t;
+                p[2] = z + down * sin + off * cos;
             });
         }
     }
@@ -415,7 +420,7 @@ final class Headgear {
             Place root = new Place(10.4 * U * LOOSE, -19 * U, 2 * U);
             plume.draw(on.solid(), p -> {
                 double far = Math.hypot(p[1], p[2]) / 0.7;
-                double wave = 0.02 * Math.sin(pose.time * (2 + 6 * pose.speed) - far * 3);
+                double wave = 0.02 * Math.sin(pose.time * 2 + pose.run * 6 - far * 3);
                 p[0] += (pose.swayX * 0.8 + wave) * far * far;
                 p[1] += (pose.swayY * 0.5 + wave) * far * far;
                 p[2] += Math.max(-0.1, pose.swayZ) * 0.6 * far * far;

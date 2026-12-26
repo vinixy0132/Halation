@@ -41,26 +41,31 @@ public final class VistaTexture {
             .build());
 
     /** The world on polished steel: it covers what is below it, whatever the light around it. */
-    static final RenderType MIRROR = RenderType.create("vista_mirror", RenderSetup.builder(RenderPipelines.register(
-                    RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-                            .withLocation(VistaClient.id("pipeline/mirror"))
-                            .withVertexShader("core/entity")
-                            .withFragmentShader("core/entity")
-                            .withShaderDefine("EMISSIVE")
-                            .withShaderDefine("NO_OVERLAY")
-                            .withShaderDefine("NO_CARDINAL_LIGHTING")
-                            .withSampler("Sampler0")
-                            .withBlend(BlendFunction.TRANSLUCENT)
-                            .withDepthWrite(false)
-                            .withCull(false)
-                            .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS)
-                            .build()))
-            .withTexture("Sampler0", MirrorTexture.ID)
-            .createRenderSetup());
+    private static final RenderPipeline REFLECTION = RenderPipelines.register(RenderPipeline
+            .builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(VistaClient.id("pipeline/mirror"))
+            .withVertexShader("core/entity")
+            .withFragmentShader("core/entity")
+            .withShaderDefine("EMISSIVE")
+            .withShaderDefine("NO_OVERLAY")
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withSampler("Sampler0")
+            .withBlend(BlendFunction.TRANSLUCENT)
+            .withDepthWrite(false)
+            .withCull(false)
+            .withVertexFormat(DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS)
+            .build());
+    static final RenderType MIRROR = mirror("vista_mirror", MirrorTexture.ID);
+    /** The same on what the player wears. */
+    static final RenderType WORN = mirror("vista_worn_mirror", MirrorTexture.WORN);
 
     private static final Map<Identifier, RenderType> LIGHTS = new HashMap<>();
 
     private VistaTexture() {
+    }
+
+    private static RenderType mirror(String name, Identifier world) {
+        return RenderType.create(name, RenderSetup.builder(REFLECTION).withTexture("Sampler0", world).createRenderSetup());
     }
 
     static void upload() {
@@ -77,6 +82,6 @@ public final class VistaTexture {
     /** Solid things are drawn first, then what glitters or is mirrored on them, then what can be seen through, then light. */
     static OrderedSubmitNodeCollector queue(SubmitNodeCollector collector, RenderType type) {
         return collector.order(LIGHTS.containsValue(type) ? 3 : type.sortOnUpload() ? 2
-                : type == RenderTypes.entityGlint() || type == MIRROR ? 1 : 0);
+                : type == RenderTypes.entityGlint() || type == MIRROR || type == WORN ? 1 : 0);
     }
 }

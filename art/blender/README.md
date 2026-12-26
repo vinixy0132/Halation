@@ -1,11 +1,15 @@
 # Models from Blender
 
-These scripts build 64 of the mod's models and the seven knives in Blender 5.3 and turn them into the mod's own format.
+These scripts build all 125 of the mod's models and the seven knives in Blender 5.3 and turn them into the mod's own format.
 
 - `kit.py`: shared tools for shapes, fur, feathers and materials
 - `bake.py`: makes a light model and puts the detail into its picture
-- `trim.py`: ornaments, woven cloth and stitches
-- `katana.py`, `noir.py`, `heads.py`, `rings.py`, `plumes.py`, `tails.py`, `hats.py`, `wings.py`: the models
+- `settle.py`: keeps tiny steps on feathers and fur from flashing white in the sun
+- `trim.py`: ornaments, woven cloth, stitches and plates
+- `katana.py`, `noir.py`, `heads.py`, `rings.py`, `tails.py`, `hats.py`, `crowns.py`, `garden.py`: katanas, masks, hats, flowers and
+  other things for the head, tails and bows
+- `plumes.py`, `wings.py`, `dragons.py`, `ice.py`, `butterfly.py`, `mecha.py`: wings, the scythe, the dragon's tail and the small dragon
+- `pals.py`: the other companions
 - `steel.py`: tools for blades, handles and small metal parts
 - `knives.py`: the knives, each part that moves on its own
 - `studio.py`: lights and camera for pictures of a model
@@ -21,5 +25,6 @@ Look at the result:
 Then copy the `.gz` file to `core/src/main/resources/vista/sculpts`, or to `vista/knives` for a part of a knife. Knives have no
 colours of their own: `FinishKnife` paints them for every weapon skin, and `preview.py` does not show them.
 
-The program in `art/sculpt` made all models before and still makes the others. Running it over the whole folder
-would bring back the old versions of the 35 that were rebuilt here.
+Metal and polished surfaces get a mirror value for every quad on their own, for the reflections of the high quality mode.
+
+The program in `art/sculpt` made the models before. Running it over the folder would bring back the old versions.

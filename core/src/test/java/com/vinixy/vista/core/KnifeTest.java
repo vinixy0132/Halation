@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.vinixy.vista.core.Weapons.Kind;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class KnifeTest {
@@ -17,8 +19,16 @@ class KnifeTest {
         for (Knife knife : SHAPES) {
             for (int j = 0; j < knife.joints; j++) {
                 KnifeMesh mesh = KnifeModel.of(knife);
-                assertTrue(mesh.blade(j).length + mesh.body(j).length > 0);
-                for (float[] part : List.of(mesh.blade(j), mesh.body(j), mesh.lit(j))) {
+                assertTrue(mesh.blade(j).all().length + mesh.body(j).all().length > 0);
+                for (KnifeMesh.Part all : List.of(mesh.blade(j), mesh.body(j), mesh.lit(j))) {
+                    float[] part = all.all();
+                    for (int c = 0; c < all.same().length; c++) {
+                        int first = all.firsts()[all.same()[c]];
+                        for (int k = 0; k < KnifeMesh.STRIDE; k++) {
+                            // u and v belong to the surface.
+                            assertTrue(k == 6 || k == 7 || part[first + k] == part[c * KnifeMesh.STRIDE + k]);
+                        }
+                    }
                     assertEquals(0, part.length % (4 * KnifeMesh.STRIDE));
                     for (int i = 0; i < part.length; i += KnifeMesh.STRIDE) {
                         for (int k : new int[] {i + 3, i + 9}) {
@@ -84,6 +94,16 @@ class KnifeTest {
                 for (double hinge : Inspect.hinges(style, knife, end - 1e-6)) {
                     assertEquals(0, Math.IEEEremainder(hinge, 360), 0.5);
                 }
+            }
+        }
+    }
+
+    @Test
+    void noKnifeBorrowsTheTricksOfAnother() {
+        for (Inspect.Style style : List.of(Inspect.Style.CLASSIC, Inspect.Style.SPIN, Inspect.Style.FLIP)) {
+            Set<Inspect.Plan> seen = new HashSet<>();
+            for (Knife knife : SHAPES) {
+                assertTrue(seen.add(KnifeMoves.plan(knife, style)), knife + " " + style);
             }
         }
     }

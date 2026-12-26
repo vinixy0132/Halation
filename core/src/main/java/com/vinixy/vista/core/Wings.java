@@ -16,8 +16,8 @@ final class Wings {
             case PHOENIX_WINGS -> new Burning(dye, paper);
             case VOID_WINGS -> new Ragged(dye, paper);
             case CRYSTAL_WINGS -> new Frozen(dye, paper);
-            case DRAGON_WINGS -> new Leathery("dragon", new double[] {31, 36, 41, 45}, dye, paper);
-            case BAT_WINGS -> new Leathery("bat", new double[] {32, 37.5, 42, 46}, dye, paper);
+            case DRAGON_WINGS -> new Leathery("dragon", new double[] {33.5, 39, 44, 48.5}, true, dye, paper);
+            case BAT_WINGS -> new Leathery("bat", new double[] {32, 37.5, 42, 46}, false, dye, paper);
             case BUTTERFLY_WINGS -> new Fluttering("butterfly", 0x7FE6FF, dye, paper);
             case MOTH_WINGS -> new Fluttering("moth", 0xA8FFCB, dye, paper);
             case SERAPH_WINGS -> new Seraphic(dye, paper);
@@ -969,7 +969,7 @@ final class Wings {
                 core.draw(on.solid(), p -> {
                     p[0] = x + p[0] * 0.95;
                     p[1] = y + p[1] * 0.95;
-                    p[2] = z + p[2] * 2;
+                    p[2] = z + p[2] * 0.95;
                 });
                 core.glow(on.shine(), (argb, px, py, pz) -> Colors.fade(Colors.WHITE, 0.6 + 0.4 * Math.sin(pose.time * 2)));
                 glow(on.soft(), x, y, z, 0.5, Colors.fade(light, 0.25));
@@ -988,8 +988,11 @@ final class Wings {
         private final Skin arm;
         private final Plume[] fingers = new Plume[FINGERS.length];
         private final Plume thumb;
+        /** The hem of the membrane still glows from a fire. */
+        private final boolean embers;
 
-        Leathery(String name, double[] lengths, Dye dye, Paper paper) {
+        Leathery(String name, double[] lengths, boolean embers, Dye dye, Paper paper) {
+            this.embers = embers;
             membrane = new Skin(rig, Sculpt.of(name + "-membrane", dye, paper), -4, -42, 70, 75, 3);
             arm = new Skin(rig, Sculpt.of(name + "-arm", dye, paper), -4, -24, 30, 30, 3);
             Sculpt bone = Sculpt.of(name + "-finger", dye, paper);
@@ -1026,8 +1029,14 @@ final class Wings {
                 double puff = 0.05 + 0.03 * Math.sin(pose.time * 1.7 + side) + 0.05 * pose.fall + 0.05 * pose.speed;
                 membrane.puff = puff - 0.13 * rig.rising(0.7);
                 membrane.ripple = 0.012 + 0.02 * pose.speed + 0.012 * pose.air;
-                membrane.wave = pose.time * (5 + 6 * pose.speed);
+                membrane.wave = pose.time * 5 + pose.run * 6;
                 membrane.draw(rig, on.solid());
+                if (embers) {
+                    // They flare up here and there, more so in the wind.
+                    double wind = 0.25 * Math.max(pose.air, pose.speed);
+                    membrane.model.glow(on.shine(), (argb, x, y, z) -> Colors.fade(Colors.WHITE, Math.min(1, 0.55 + wind
+                            + 0.3 * Math.sin(x * 5 - pose.time * 1.3) * Math.sin(y * 6 + pose.time * 0.9))));
+                }
                 arm.draw(rig, on.solid());
                 for (Plume p : fingers) {
                     quill.on(rig, p).draw(on.solid(), quill);

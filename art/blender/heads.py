@@ -258,7 +258,7 @@ PIECES = [
     ("shard-middle", middle, dict(shape=middle_shape, voxel=0, quads=300, sharp=9, crease=8, reach=.3, glows=True)),
     ("shard-small", small, dict(shape=small_shape, voxel=0, quads=100, sharp=9, crease=8, reach=.3, glows=True)),
     ("santa-band", santa_band, dict(shape=santa_band_shape, voxel=0, quads=1200, sharp=7, reach=1.1)),
-    ("santa-pom", pom, dict(voxel=.32, quads=460, sharp=7, reach=.55)),
+    ("santa-pom", pom, dict(voxel=.32, quads=460, sharp=7, reach=.55, soft=True)),
     ("fox-ear", fox, dict(shape=fox_shape, voxel=0, quads=1100, sharp=8, reach=.75)),
     ("bunny-ear", bunny, dict(shape=bunny_shape, voxel=0, quads=900, sharp=7.5, longest=2.2, reach=.6)),
     ("rose", rose, dict(voxel=.13, quads=1000, sharp=9, reach=.3)),

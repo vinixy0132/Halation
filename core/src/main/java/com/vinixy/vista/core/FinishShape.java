@@ -1,6 +1,7 @@
 package com.vinixy.vista.core;
 
 import com.vinixy.vista.core.Weapons.Kind;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -267,30 +268,45 @@ final class FinishShape {
         // On a very fine grid every other pixel around one is near enough.
         int step = scale > 4 ? 2 : 1;
         int reach = (int) Math.ceil(REACH * scale) / step * step;
+        // With a margin all around, looking as far as that never leads out of the picture.
+        int wide = size + 2 * reach;
+        boolean[] clear = new boolean[wide * wide];
+        Arrays.fill(clear, true);
+        for (int i = 0; i < part.length; i++) {
+            clear[(i / size + reach) * wide + i % size + reach] = part[i] == EMPTY;
+        }
         int count = 2 * reach / step + 1;
-        double[] far = new double[count * count];
-        double[] weight = new double[far.length];
-        for (int k = 0; k < far.length; k++) {
-            double d = Math.hypot(k % count * step - reach, k / count * step - reach) / scale;
-            far[k] = d;
-            weight[k] = d < 4.6 ? 1 / (1 + d * d) / Math.max(0.5, d) / scale : 0;
+        int[] offset = new int[count * count];
+        double[] far = new double[offset.length];
+        double[] pullX = new double[offset.length];
+        double[] pullY = new double[offset.length];
+        int near = 0;
+        for (int k = 0; k < offset.length; k++) {
+            int ox = k % count * step - reach;
+            int oy = k / count * step - reach;
+            double d = Math.hypot(ox, oy) / scale;
+            if (d < REACH) {
+                double weight = d < 4.6 ? 1 / (1 + d * d) / Math.max(0.5, d) / scale : 0;
+                offset[near] = oy * wide + ox;
+                far[near] = d;
+                pullX[near] = ox * weight;
+                pullY[near] = oy * weight;
+                near++;
+            }
         }
         for (int i = 0; i < item.length; i++) {
             if (part[i] == EMPTY) {
                 continue;
             }
-            int x = i % size;
-            int y = i / size;
+            int at = (i / size + reach) * wide + i % size + reach;
             double nearest = REACH;
             double sx = 0;
             double sy = 0;
-            for (int k = 0; k < far.length; k++) {
-                int ox = k % count * step - reach;
-                int oy = k / count * step - reach;
-                if (far[k] < REACH && empty(x + ox, y + oy)) {
+            for (int k = 0; k < near; k++) {
+                if (clear[at + offset[k]]) {
                     nearest = Math.min(nearest, far[k]);
-                    sx += ox * weight[k];
-                    sy += oy * weight[k];
+                    sx += pullX[k];
+                    sy += pullY[k];
                 }
             }
             edge[i] = nearest;

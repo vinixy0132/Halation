@@ -110,7 +110,7 @@ public final class KnifeModel {
     private static double[] measured(Knife knife) {
         double[] out = {1e9, 1e9, 1e9, -1e9, -1e9, -1e9};
         for (int j = 0; j < knife.joints; j++) {
-            for (float[] all : new float[][] {of(knife).blade(j), of(knife).body(j)}) {
+            for (float[] all : new float[][] {of(knife).blade(j).all(), of(knife).body(j).all()}) {
                 for (int i = 0; i < all.length; i++) {
                     int axis = i % KnifeMesh.STRIDE;
                     if (axis < 3) {

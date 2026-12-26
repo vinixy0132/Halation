@@ -38,22 +38,30 @@ public final class VistaTexture {
                     .withCull(false)).build());
 
     /** The world on polished steel: it covers what is below it, whatever the light around it. */
-    static final RenderType MIRROR = RenderType.create("vista_mirror", RenderSetup.builder(RenderPipelines.register(
-                    RenderPipeline.builder(RenderPipelines.ENTITY_NO_LIGHTMAP_SNIPPET, RenderPipelines.EYES_SNIPPET)
-                            .withLocation(VistaClient.id("pipeline/mirror"))
-                            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
-                            .withCull(false)
-                            .build()))
-            .setOitPipelines(RenderPipelines.register(OitPipelineSet.builder("vista_mirror",
-                    RenderPipeline.builder(RenderPipelines.OIT_ENTITY_SNIPPET, RenderPipelines.EYES_SNIPPET)
-                            .withCull(false)).build()))
-            .withTexture("Sampler0", MirrorTexture.ID)
-            .createRenderSetup());
+    private static final RenderPipeline REFLECTION = RenderPipelines.register(RenderPipeline
+            .builder(RenderPipelines.ENTITY_NO_LIGHTMAP_SNIPPET, RenderPipelines.EYES_SNIPPET)
+            .withLocation(VistaClient.id("pipeline/mirror"))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+            .withCull(false)
+            .build());
+    private static final OitPipelineSet REFLECTION_IN_STEPS = RenderPipelines.register(OitPipelineSet.builder("vista_mirror",
+            RenderPipeline.builder(RenderPipelines.OIT_ENTITY_SNIPPET, RenderPipelines.EYES_SNIPPET)
+                    .withCull(false)).build());
+    static final RenderType MIRROR = mirror("vista_mirror", MirrorTexture.ID);
+    /** The same on what the player wears. */
+    static final RenderType WORN = mirror("vista_worn_mirror", MirrorTexture.WORN);
 
     private static final Map<Identifier, RenderType> LIGHTS = new HashMap<>();
 
     private VistaTexture() {
+    }
+
+    private static RenderType mirror(String name, Identifier world) {
+        return RenderType.create(name, RenderSetup.builder(REFLECTION)
+                .setOitPipelines(REFLECTION_IN_STEPS)
+                .withTexture("Sampler0", world)
+                .createRenderSetup());
     }
 
     static void upload() {

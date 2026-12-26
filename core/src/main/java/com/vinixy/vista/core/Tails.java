@@ -255,6 +255,10 @@ final class Tails {
             spine.follow(pose, 0.07);
             spine.carry(pose, bulk);
             tail.draw(on.solid(), spine::wrap);
+            // The hem of the blade still glows from a fire and flares up in the wind.
+            double wind = 0.25 * pose.speed;
+            tail.glow(on.shine(), (argb, x, y, z) -> Colors.fade(Colors.WHITE,
+                    Math.min(1, 0.6 + wind + 0.3 * Math.sin(x * 9 - pose.time * 1.7) * Math.sin(z * 7 + pose.time))));
             // Now and then light runs over the scales.
             tail.gleam(on.shine(), (argb, x, y, z) -> Headgear.sun(0.5 - z * 1.1 + x * 2, pose.time, 5.3));
         };

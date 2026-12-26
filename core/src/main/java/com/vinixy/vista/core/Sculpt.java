@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.ref.SoftReference;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.GZIPInputStream;
@@ -18,9 +20,16 @@ final class Sculpt {
     private static final float SCALE = 1 / (480F * 32);
     private static final Map<String, SoftReference<Raw>> LOADED = new ConcurrentHashMap<>();
 
-    /** What the file holds. corners has four points, four normals and the place in the picture for each quad. */
-    private record Raw(int w, int h, float[] points, int normals, int[] corners, int[] art, Glow glow) {
+    /**
+     * What the file holds. corners has four points, four normals and the place in the picture for each quad. faces has only
+     * the first eight, as places in the lists of numbers, and shared and fours are what a {@link Mould} has. polish is null
+     * or has, for each quad, how much of its own colour is in what it reflects and how much each corner reflects. borrows
+     * marks the slivers that take the light of the surface they lie in, and so must not turn it.
+     */
+    private record Raw(int w, int h, float[] points, int normals, int[] corners, int[] faces, int[] shared, int[] fours,
+            boolean[] borrows, int[] art, Glow glow, byte[] polish) {
         static final int ROW = 12;
+        static final int BORROWS = 0x8000;
 
         int quads() {
             return corners.length / ROW;
@@ -36,10 +45,12 @@ final class Sculpt {
     private final int top;
     private final int glowLeft;
     private final int glowTop;
+    /** The colour of what each quad reflects, or null when nothing on the model is polished. */
+    private final int[] metal;
     private final double[] moved;
     private final double[] normal;
-    /** 1, or -1 for the left one of a pair, which is turned inside out by its bend. */
-    private int hand = 1;
+    private final Mould mould;
+    private final int[] tints;
 
     private Sculpt(Raw raw, int[] art, Glow glow, Paper paper) {
         this.raw = raw;
@@ -49,8 +60,24 @@ final class Sculpt {
         at = glow == null ? at : paper.place(glow.art, glow.w, glow.h);
         glowLeft = at[0];
         glowTop = at[1];
+        metal = raw.polish == null ? null : metal(raw, art);
         moved = new double[raw.points.length];
         normal = new double[raw.normals * 3];
+        tints = new int[raw.points.length / 3];
+        float[] places = new float[raw.fours.length];
+        for (int q = 0; q < raw.quads(); q++) {
+            place(left, top, raw.corners, q * Raw.ROW + 8, places, q * 4);
+        }
+        mould = new Mould(moved, normal, raw.shared, raw.fours, places, raw.polish, metal);
+    }
+
+    /** Where a quad finds its part of the picture. A hair inside it, so that no neighbour ever shows at the seams. */
+    private static void place(int x0, int y0, int[] from, int at, float[] out, int to) {
+        final double in = 0.03;
+        out[to] = (float) ((x0 + from[at] + in) / Outfit.SIZE);
+        out[to + 1] = (float) ((y0 + from[at + 1] + in) / Outfit.HEIGHT);
+        out[to + 2] = (float) ((x0 + from[at] + from[at + 2] - in) / Outfit.SIZE);
+        out[to + 3] = (float) ((y0 + from[at + 1] + from[at + 3] - in) / Outfit.HEIGHT);
     }
 
     static Sculpt of(String name, Dye dye, Paper paper) {
@@ -78,6 +105,34 @@ final class Sculpt {
         return new Sculpt(raw, art, glow, paper);
     }
 
+    /** Gold throws back a golden world and dark iron a dim one, while lacquer and glass leave its colours alone. */
+    private static int[] metal(Raw raw, int[] art) {
+        int[] out = new int[raw.quads()];
+        for (int q = 0; q < out.length; q++) {
+            int c = q * Raw.ROW + 8;
+            double red = 0;
+            double green = 0;
+            double blue = 0;
+            for (int i = 0; i < 16; i++) {
+                int x = raw.corners[c] + raw.corners[c + 2] * (2 * (i & 3) + 1) / 8;
+                int y = raw.corners[c + 1] + raw.corners[c + 3] * (2 * (i >> 2) + 1) / 8;
+                int color = art[y * raw.w + x];
+                red += color >> 16 & 255;
+                green += color >> 8 & 255;
+                blue += color & 255;
+            }
+            double most = Math.max(1, Math.max(red, Math.max(green, blue)));
+            double own = (raw.polish[q] & 255) / 255.0;
+            double dim = 1 - own * 0.4 * (1 - most / (16 * 255));
+            out[q] = tone(red / most, own, dim) << 16 | tone(green / most, own, dim) << 8 | tone(blue / most, own, dim);
+        }
+        return out;
+    }
+
+    private static int tone(double pure, double own, double dim) {
+        return (int) Math.round(255 * dim * (1 - own * 0.8 * (1 - pure)));
+    }
+
     private static Raw read(String path) {
         try (InputStream file = Sculpt.class.getResourceAsStream(path)) {
             if (file == null) {
@@ -100,11 +155,42 @@ final class Sculpt {
             for (int i = 0; i < corners.length; i++) {
                 corners[i] = i % Raw.ROW < 10 ? in.readUnsignedShort() : in.readUnsignedByte();
             }
+            boolean[] borrows = new boolean[quads];
+            for (int q = 0; q < quads; q++) {
+                borrows[q] = (corners[q * Raw.ROW + 4] & Raw.BORROWS) != 0;
+                corners[q * Raw.ROW + 4] &= ~Raw.BORROWS;
+            }
             int[] art = picture(in, w, h, corners, true);
-            return new Raw(w, h, p, normals, corners, art, glows ? glow(picture(in, w, h, corners, false), w, corners) : null);
+            Glow glow = glows ? glow(picture(in, w, h, corners, false), w, corners) : null;
+            byte[] polish = in.readAllBytes();
+            int[] faces = new int[quads * 8];
+            for (int i = 0; i < faces.length; i++) {
+                faces[i] = corners[i / 8 * Raw.ROW + i % 8] * 3;
+            }
+            int[] each = new int[quads * 4];
+            return new Raw(w, h, p, normals, corners, faces, shared(faces, each), each, borrows, art, glow,
+                    polish.length == quads * 5 ? polish : null);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Lists every pair of a point and a direction once, and writes for each quad which four of them it has. */
+    private static int[] shared(int[] faces, int[] quads) {
+        Map<Long, Integer> known = new HashMap<>();
+        int[] out = new int[faces.length];
+        for (int i = 0; i < quads.length; i++) {
+            int point = faces[i / 4 * 8 + i % 4];
+            int normal = faces[i / 4 * 8 + 4 + i % 4];
+            int number = known.size();
+            Integer before = known.putIfAbsent((long) point << 32 | normal, number);
+            if (before == null) {
+                out[number * 2] = point;
+                out[number * 2 + 1] = normal;
+            }
+            quads[i] = before == null ? number : before;
+        }
+        return Arrays.copyOf(out, known.size() * 2);
     }
 
     /** Leaves out what stays dark, and halves the rest, as light is soft anyway. */
@@ -145,7 +231,7 @@ final class Sculpt {
         }
         int high = Math.max(1, y + row);
         int[] out = new int[wide * high];
-        java.util.Arrays.fill(out, 0xFF000000);
+        Arrays.fill(out, 0xFF000000);
         for (int q : lit) {
             int c = q * Raw.ROW + 8;
             for (int j = 0; j < at[q * 4 + 3]; j++) {
@@ -208,7 +294,7 @@ final class Sculpt {
 
     /** Tells that the bend turns the model into its mirror image from now on. */
     Sculpt mirrored(boolean yes) {
-        hand = yes ? -1 : 1;
+        mould.hand = yes ? -1 : 1;
         return this;
     }
 
@@ -227,13 +313,16 @@ final class Sculpt {
             moved[i + 1] = p[1];
             moved[i + 2] = p[2];
         }
-        java.util.Arrays.fill(normal, 0);
-        int[] c = raw.corners;
-        for (int q = 0; q < c.length; q += Raw.ROW) {
-            int a = c[q] * 3;
-            int b = c[q + 1] * 3;
-            int d = c[q + 2] * 3;
-            int e = c[q + 3] * 3;
+        Arrays.fill(normal, 0);
+        int[] c = raw.faces;
+        for (int q = 0; q < c.length; q += 8) {
+            if (raw.borrows[q / 8]) {
+                continue;
+            }
+            int a = c[q];
+            int b = c[q + 1];
+            int d = c[q + 2];
+            int e = c[q + 3];
             double ax = moved[d] - moved[a];
             double ay = moved[d + 1] - moved[a + 1];
             double az = moved[d + 2] - moved[a + 2];
@@ -244,7 +333,7 @@ final class Sculpt {
             double ny = az * bx - ax * bz;
             double nz = ax * by - ay * bx;
             for (int i = 4; i < 8; i++) {
-                int n = c[q + i] * 3;
+                int n = c[q + i];
                 normal[n] += nx;
                 normal[n + 1] += ny;
                 normal[n + 2] += nz;
@@ -252,7 +341,7 @@ final class Sculpt {
         }
         for (int i = 0; i < normal.length; i += 3) {
             double l = Math.sqrt(normal[i] * normal[i] + normal[i + 1] * normal[i + 1] + normal[i + 2] * normal[i + 2]);
-            double k = l < 1e-30 ? 0 : hand / l;
+            double k = l < 1e-30 ? 0 : mould.hand / l;
             normal[i] *= k;
             normal[i + 1] *= k;
             normal[i + 2] *= k;
@@ -283,36 +372,42 @@ final class Sculpt {
 
     /** parts has its own places in the picture for each quad, or is null for the usual ones. */
     private void show(Brush brush, int x0, int y0, Voxels.Light light, int[] parts) {
-        int[] c = raw.corners;
         float[] rest = raw.points;
+        for (int p = 0; light != null && p < tints.length; p++) {
+            tints[p] = light.at(Colors.WHITE, rest[p * 3], rest[p * 3 + 1], rest[p * 3 + 2]);
+        }
+        if (parts == null && brush.mould(mould, light == null ? null : tints)) {
+            return;
+        }
+        int[] c = raw.faces;
         int[] tint = new int[4];
-        // A hair inside the picture's part, so that no neighbour ever shows at the seams.
-        final double in = 0.03;
-        for (int q = 0; q < c.length; q += Raw.ROW) {
-            int[] from = parts == null ? c : parts;
-            int at = parts == null ? q + 8 : q / Raw.ROW * 4;
-            if (from[at + 2] == 0) {
+        float[] place = new float[4];
+        for (int q = 0; q < raw.quads(); q++) {
+            if (parts != null && parts[q * 4 + 2] == 0) {
                 continue;
             }
             int seen = 0;
             for (int i = 0; i < 4; i++) {
-                int p = c[q + i] * 3;
-                tint[i] = light == null ? Colors.WHITE : light.at(Colors.WHITE, rest[p], rest[p + 1], rest[p + 2]);
+                tint[i] = light == null ? Colors.WHITE : tints[c[q * 8 + i] / 3];
                 seen = Math.max(seen, tint[i] >>> 24);
             }
             if (seen < 3) {
                 continue;
             }
-            double u0 = (x0 + from[at] + in) / Outfit.SIZE;
-            double v0 = (y0 + from[at + 1] + in) / Outfit.HEIGHT;
-            double u1 = (x0 + from[at] + from[at + 2] - in) / Outfit.SIZE;
-            double v1 = (y0 + from[at + 1] + from[at + 3] - in) / Outfit.HEIGHT;
+            if (parts == null) {
+                System.arraycopy(mould.places, q * 4, place, 0, 4);
+            } else {
+                place(x0, y0, parts, q * 4, place, 0);
+            }
             for (int k = 0; k < 4; k++) {
-                int i = k * hand & 3;
-                int p = c[q + i] * 3;
-                int n = c[q + 4 + i] * 3;
-                brush.smooth(moved[p], moved[p + 1], moved[p + 2], (float) (i == 1 || i == 2 ? u1 : u0), (float) (i >= 2 ? v1 : v0),
-                        tint[i], normal[n], normal[n + 1], normal[n + 2]);
+                int i = k * mould.hand & 3;
+                int p = c[q * 8 + i];
+                int n = c[q * 8 + 4 + i];
+                if (metal != null) {
+                    brush.polished(mould.polished(q, i), metal[q]);
+                }
+                brush.smooth(moved[p], moved[p + 1], moved[p + 2], place[i == 1 || i == 2 ? 2 : 0], place[i >= 2 ? 3 : 1], tint[i],
+                        normal[n], normal[n + 1], normal[n + 2]);
             }
         }
     }

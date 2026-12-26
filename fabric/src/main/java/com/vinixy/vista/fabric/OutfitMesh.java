@@ -2,16 +2,21 @@ package com.vinixy.vista.fabric;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.vinixy.vista.core.Atlas;
 import com.vinixy.vista.core.Brush;
+import com.vinixy.vista.core.KnifeShine;
+import com.vinixy.vista.core.Mould;
 import com.vinixy.vista.core.Region;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.joml.Vector4f;
 
 /**
  * Catches quads while something is drawn once and hands them to the game later, one batch per material. Everything
@@ -28,9 +33,10 @@ final class OutfitMesh {
         boolean covers(float u0, float v0, float u1, float v1);
     }
 
-    private static final int FULL_BRIGHT = 0xF000F0;
+    static final int FULL_BRIGHT = 0xF000F0;
     private static final List<OutfitMesh> POOL = new ArrayList<>();
     private static final int POOL_SIZE = 8;
+    static final int SUN = 0xFFF1D6;
     private static long frame;
 
     /** Matter that hides what is behind it, matter to look through, and light on the texture of each kind. */
@@ -38,7 +44,15 @@ final class OutfitMesh {
     final Batch sheer = new Batch();
     final Batch shine = new Batch();
     final Batch soft = new Batch();
+    /** The world around the player on metal, lacquer and glass. */
+    final Batch world = new Batch();
+    /** Whole models, which are solid too. */
+    final OutfitCasts casts = new OutfitCasts();
 
+    /** Which solid quads are polished: their numbers and colours, and how much each corner reflects. */
+    private int[] steel = new int[128];
+    private float[] steelMuch = new float[256];
+    private int steelCount;
     private final Matrix4f place = new Matrix4f();
     /** Turning something inside out also turns the direction its sides face. */
     private float facing = 1;
@@ -53,6 +67,10 @@ final class OutfitMesh {
 
     static void nextFrame() {
         frame++;
+    }
+
+    static long frame() {
+        return frame;
     }
 
     /** An empty one. What was drawn into it this frame and the last one is left alone, as it may still be waiting. */
@@ -75,6 +93,9 @@ final class OutfitMesh {
         oldest.sheer.count = 0;
         oldest.shine.count = 0;
         oldest.soft.count = 0;
+        oldest.world.count = 0;
+        oldest.casts.clear(light);
+        oldest.steelCount = 0;
         return oldest;
     }
 
@@ -107,26 +128,21 @@ final class OutfitMesh {
     void polish(float strength, Vector3fc to, Vector3fc look) {
         float[] f = solid.floats;
         float[] much = new float[4];
+        casts.polish(strength, to, look);
         for (int q = 0; q < solid.count; q++) {
+            if (away(q * Batch.FLOATS, look)) {
+                continue;
+            }
             float most = 0;
             for (int c = 0; c < 4; c++) {
                 int at = q * Batch.FLOATS + c * 8;
                 float x = look == null ? f[at] : look.x();
                 float y = look == null ? f[at + 1] : look.y();
                 float z = look == null ? f[at + 2] : look.z();
-                float length = (float) Math.sqrt(x * x + y * y + z * z);
                 float nx = f[at + 5];
                 float ny = f[at + 6];
                 float nz = f[at + 7];
-                float straight = (x * nx + y * ny + z * nz) / length;
-                float glance = 2 * straight;
-                float mirror = (x / length - glance * nx) * to.x() + (y / length - glance * ny) * to.y()
-                        + (z / length - glance * nz) * to.z();
-                float spot = Math.max(0, mirror);
-                spot *= spot;
-                spot *= spot;
-                float rim = 1 - Math.abs(straight);
-                much[c] = strength * (0.35F * spot + 0.75F * spot * spot * spot * spot + 0.30F * rim * rim * rim);
+                much[c] = OutfitCasts.glide(strength, x, y, z, nx, ny, nz, x * nx + y * ny + z * nz, to.x(), to.y(), to.z());
                 most = Math.max(most, much[c]);
             }
             if (most < 0.03F) {
@@ -142,27 +158,140 @@ final class OutfitMesh {
         }
     }
 
+    /** Whether a solid quad faces away from the eye. Nobody sees light on the far side of a thing, and half of all quads are there. */
+    private boolean away(int quad, Vector3fc look) {
+        float[] f = solid.floats;
+        for (int at = quad; at < quad + Batch.FLOATS; at += 8) {
+            float x = look == null ? f[at] : look.x();
+            float y = look == null ? f[at + 1] : look.y();
+            float z = look == null ? f[at + 2] : look.z();
+            if (x * f[at + 5] + y * f[at + 6] + z * f[at + 7] < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    boolean polished() {
+        return steelCount > 0 || casts.polished();
+    }
+
+    /** Makes the box larger until everything solid is in it. It is left, bottom, right and top, one block in front of the eye. */
+    void cover(Vector4f box, Quaternionfc turned) {
+        Vector3f at = new Vector3f();
+        // One corner of every third quad is close enough.
+        for (int i = 0; i < solid.count * Batch.FLOATS; i += 3 * Batch.FLOATS) {
+            cover(box, turned.transform(at.set(solid.floats[i], solid.floats[i + 1], solid.floats[i + 2])));
+        }
+        casts.cover(box, turned);
+    }
+
+    static void cover(Vector4f box, Vector3f at) {
+        float far = Math.max(0.2F, -at.z);
+        box.x = Math.min(box.x, at.x / far);
+        box.y = Math.min(box.y, at.y / far);
+        box.z = Math.max(box.z, at.x / far);
+        box.w = Math.max(box.w, at.y / far);
+    }
+
+    /**
+     * Shows the world on everything polished and lets the sun gleam there.
+     *
+     * @param strength how much of the world shows
+     * @param sun how bright the light in the sky is
+     * @param turned from how the game draws the world, around the eye, to how the player looks at it
+     */
+    void mirror(float strength, float sun, Vector3fc to, Quaternionfc turned) {
+        float[] f = solid.floats;
+        Vector3f at = new Vector3f();
+        Vector3f face = new Vector3f();
+        float[] uv = new float[2];
+        float[] gleam = new float[4];
+        float u = Atlas.Sprite.SOLID.u(0.5);
+        float v = Atlas.Sprite.SOLID.v(0.5);
+        casts.mirror(strength, sun, to, turned, world, soft);
+        for (int k = 0; k < steelCount; k++) {
+            int from = steel[k * 2] * Batch.FLOATS;
+            if (away(from, null)) {
+                continue;
+            }
+            int into = world.next();
+            float most = 0;
+            for (int c = 0; c < 4; c++) {
+                int i = from + c * 8;
+                int o = into * Batch.FLOATS + c * 8;
+                float much = steelMuch[k * 4 + c];
+                gleam[c] = sun * much * KnifeShine.sun(f[i], f[i + 1], f[i + 2], f[i + 5], f[i + 6], f[i + 7], to.x(), to.y(),
+                        to.z());
+                most = Math.max(most, gleam[c]);
+                turned.transform(at.set(f[i], f[i + 1], f[i + 2]));
+                turned.transform(face.set(f[i + 5], f[i + 6], f[i + 7]));
+                float side = KnifeShine.world(at.x, at.y, at.z, face.x, face.y, face.z, uv);
+                System.arraycopy(f, i, world.floats, o, 8);
+                world.floats[o + 3] = uv[0];
+                world.floats[o + 4] = uv[1];
+                world.ints[into * Batch.INTS + c] = reflected(strength, much, side) | steel[k * 2 + 1];
+            }
+            world.ints[into * Batch.INTS + 4] = FULL_BRIGHT;
+            if (most < 0.02F) {
+                continue;
+            }
+            int lit = soft.next();
+            System.arraycopy(f, from, soft.floats, lit * Batch.FLOATS, Batch.FLOATS);
+            for (int c = 0; c < 4; c++) {
+                soft.floats[lit * Batch.FLOATS + c * 8 + 3] = u;
+                soft.floats[lit * Batch.FLOATS + c * 8 + 4] = v;
+                soft.ints[lit * Batch.INTS + c] = Math.round(Math.min(1, gleam[c]) * 255) << 24 | SUN;
+            }
+            soft.ints[lit * Batch.INTS + 4] = FULL_BRIGHT;
+        }
+    }
+
+    /** How much of the world a corner shows, as the highest byte of a colour. */
+    static int reflected(float strength, float much, float side) {
+        // Even lacquer is a mirror when seen from the side, but cloth next to it never is.
+        float full = strength * Math.min(1, much * 8) * (much + (0.9F - much) * side);
+        return Math.round(Math.clamp(full, 0, 1) * 255) << 24;
+    }
+
+    private void steel(int quad, int color, float[] much) {
+        if ((steelCount + 1) * 2 > steel.length) {
+            steel = Arrays.copyOf(steel, steel.length * 2);
+            steelMuch = Arrays.copyOf(steelMuch, steelMuch.length * 2);
+        }
+        steel[steelCount * 2] = quad;
+        steel[steelCount * 2 + 1] = color;
+        System.arraycopy(much, 0, steelMuch, steelCount * 4, 4);
+        steelCount++;
+    }
+
     void submit(PoseStack pose, SubmitNodeCollector collector, Batch batch, RenderType type) {
         if (batch.count > 0) {
             collector.submitCustomGeometry(pose, type, batch);
         }
     }
 
+    void submit(PoseStack pose, SubmitNodeCollector collector, SubmitNodeCollector.CustomGeometryRenderer models, RenderType type) {
+        if (!casts.isEmpty()) {
+            collector.submitCustomGeometry(pose, type, models);
+        }
+    }
+
     static final class Batch implements SubmitNodeCollector.CustomGeometryRenderer {
         /** Four times x, y, z, u, v and the direction the surface faces there. */
-        private static final int FLOATS = 32;
+        static final int FLOATS = 32;
         /** Four colours and the light. */
-        private static final int INTS = 5;
+        static final int INTS = 5;
 
-        private float[] floats = new float[FLOATS * 64];
-        private int[] ints = new int[INTS * 64];
+        float[] floats = new float[FLOATS * 64];
+        int[] ints = new int[INTS * 64];
         private int count;
 
         int size() {
             return count;
         }
 
-        private int next() {
+        int next() {
             if ((count + 1) * FLOATS > floats.length) {
                 floats = Arrays.copyOf(floats, floats.length * 2);
                 ints = Arrays.copyOf(ints, ints.length * 2);
@@ -177,8 +306,8 @@ final class OutfitMesh {
                 int i = q * INTS;
                 for (int c = 0; c < 4; c++) {
                     int at = f + c * 8;
-                    out.addVertex(floats[at], floats[at + 1], floats[at + 2], ints[i + c], floats[at + 3], floats[at + 4],
-                            OverlayTexture.NO_OVERLAY, ints[i + 4], floats[at + 5], floats[at + 6], floats[at + 7]);
+                    Corner.put(out, floats[at], floats[at + 1], floats[at + 2], ints[i + c], floats[at + 3], floats[at + 4],
+                            ints[i + 4], floats[at + 5], floats[at + 6], floats[at + 7]);
                 }
             }
         }
@@ -198,12 +327,39 @@ final class OutfitMesh {
         /** The directions at the corners of round things. */
         private final float[] turned = new float[12];
         private boolean round;
+        /** How much of the world the corners reflect, and in which colour. */
+        private final float[] much = new float[4];
+        private int metal;
+        private boolean polished;
         private int next;
 
         Pen(Batch opaque, Batch clear, Veil veil) {
             this.opaque = opaque;
             this.clear = clear;
             this.veil = veil;
+        }
+
+        @Override
+        public boolean mould(Mould model, int[] tint) {
+            if (veil == null || lamp != null || seat != Double.MAX_VALUE) {
+                return false;
+            }
+            if (model.sheer == null) {
+                model.sheer = new boolean[model.quads.length / 4];
+                for (int q = 0; q < model.sheer.length; q++) {
+                    model.sheer[q] = veil.covers(model.places[q * 4], model.places[q * 4 + 1], model.places[q * 4 + 2],
+                            model.places[q * 4 + 3]);
+                }
+            }
+            casts.add(model, tint, place, clear);
+            return true;
+        }
+
+        @Override
+        public void polished(float corner, int tint) {
+            much[next] = corner;
+            metal = tint;
+            polished |= corner > 0.03F;
         }
 
         @Override
@@ -236,6 +392,7 @@ final class OutfitMesh {
                 next = 0;
                 finish();
                 round = false;
+                polished = false;
             }
         }
 
@@ -300,6 +457,9 @@ final class OutfitMesh {
                     }
                 }
                 n[q * Batch.INTS + i] = color[i];
+            }
+            if (polished && into == solid) {
+                steel(q, metal, much);
             }
             n[q * Batch.INTS + 4] = opaque == clear ? FULL_BRIGHT : lamp == null ? light
                     : lamp.at((x[0] + x[2]) / 2, (y[0] + y[2]) / 2, (z[0] + z[2]) / 2);

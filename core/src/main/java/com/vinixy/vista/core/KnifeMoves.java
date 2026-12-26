@@ -1,5 +1,6 @@
 package com.vinixy.vista.core;
 
+import com.vinixy.vista.core.Inspect.Flight;
 import com.vinixy.vista.core.Inspect.Plan;
 import com.vinixy.vista.core.Inspect.Style;
 import com.vinixy.vista.core.Inspect.Swish;
@@ -324,6 +325,50 @@ public final class KnifeMoves {
         {4.10, 0, 0, 0, 0, 0, 0}}, 1.44, List.of(), List.of(new Swish(0.24, 0.9, 0.6), new Swish(1.6, 0.9, 0.4),
             new Swish(2.4, 1, 0.5), new Swish(3.46, 1, 0.6)));
 
+    /** Too heavy for a finger: it rolls about itself between both palms, then goes once over the back of the hand. */
+    private static final Plan HUNTING_SPIN = new Plan(new double[][] {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0.16, 0.01, -0.05, 0.01, -5, -5, -6, 0, 0},
+        {0.52, -0.36, 0.27, 0.34, 62, 2, 26, 0, 0},
+        {0.70, -0.36, 0.28, 0.34, 34, 0, 10, 0, 0},
+        {1.02, -0.36, 0.31, 0.34, 330, 0, 5, 0, 0},
+        {1.34, -0.36, 0.31, 0.34, 640, 0, 6, 0, 0},
+        {1.62, -0.36, 0.29, 0.34, 778, 0, 22, 26, 0},
+        {1.76, -0.36, 0.28, 0.33, 782, 0, 30, 34, 0},
+        {2.12, -0.39, 0.39, 0.15, 782, -5, 18, -190, 0},
+        {2.36, -0.36, 0.32, 0.29, 780, 0, 48, -376, 0},
+        {2.52, -0.36, 0.29, 0.36, 776, 4, 60, -360, 0},
+        {2.96, -0.36, 0.30, 0.36, 770, 6, 58, -360, 0},
+        {3.04, -0.36, 0.30, 0.36, 770, 6, 58, -360, 0},
+        {3.40, -0.22, 0.21, 0.21, 728, -8, 10, -360, 0},
+        {3.68, 0.005, -0.05, 0.01, 716, 3, -4, -360, 0},
+        {3.94, 0, 0, 0, 720, 0, 0, -360, 0}}, 3.0, List.of(), List.of(new Swish(0.24, 0.9, 0.5), new Swish(0.86, 1.1, 0.5),
+            new Swish(1.18, 1.2, 0.6), new Swish(1.92, 0.9, 0.8), new Swish(2.4, 0.8, 0.6), new Swish(3.36, 1, 0.5)));
+
+    /** Thrown up, turned over once and a half and caught blade down; the hand gives way under its weight. Then back. */
+    private static final Plan HUNTING_FLIP = new Plan(new double[][] {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0.14, 0.01, -0.05, 0, -4, -6, -8, 0, 0},
+        {0.44, -0.35, 0.27, 0.34, 60, 0, 44, 0, 0},
+        {0.58, -0.35, 0.18, 0.32, 60, 0, 52, 14, 0},
+        {0.70, -0.36, 0.28, 0.24, 62, 0, 40, -40, 0},
+        {1.22, -0.36, 0.34, 0.20, 62, 0, 30, -530, 0},
+        {1.34, -0.36, 0.26, 0.20, 62, 0, 34, -552, 0},
+        {1.52, -0.36, 0.41, 0.16, 66, 0, 26, -540, 0},
+        {1.92, -0.36, 0.42, 0.16, 76, 4, 24, -540, 0},
+        {2.06, -0.36, 0.30, 0.20, 74, 0, 20, -556, 0},
+        {2.16, -0.36, 0.32, 0.26, 70, 0, 26, -520, 0},
+        {2.50, -0.36, 0.30, 0.32, 62, 0, 48, -368, 0},
+        {2.60, -0.36, 0.22, 0.34, 60, 0, 62, -352, 0},
+        {2.78, -0.36, 0.30, 0.36, 56, 4, 58, -360, 0},
+        {3.16, -0.36, 0.30, 0.36, 50, 6, 57, -360, 0},
+        {3.24, -0.36, 0.30, 0.36, 50, 6, 57, -360, 0},
+        {3.58, -0.22, 0.21, 0.21, 8, -8, 12, -360, 0},
+        {3.84, 0.01, -0.05, 0.01, -4, 3, -4, -360, 0},
+        {4.08, 0, 0, 0, 0, 0, 0, -360, 0}}, 3.2, List.of(new Flight(0.70, 1.22, 0.26, 0, 0), new Flight(2.16, 2.50, 0.13, 0, 0)),
+            List.of(new Swish(0.2, 0.9, 0.5), new Swish(0.66, 0.9, 0.8), new Swish(0.94, 1.1, 0.6), new Swish(1.26, 0.7, 0.8),
+                    new Swish(2.14, 1, 0.7), new Swish(2.54, 0.7, 0.7), new Swish(3.54, 1, 0.5)));
+
     private static final Plan KUNAI_DRAW = new Plan(new double[][] {
         {0, 0.06, -0.50, 0.05, 30, -10, -20, 720, 0},
         {0.14, -0.30, 0.17, 0.16, 46, 0, 0, 600, 0},
@@ -353,6 +398,53 @@ public final class KnifeMoves {
         {3.56, 0.005, -0.04, 0.01, 4, 2, 4, -360, 0},
         {3.76, 0, 0, 0, 0, 0, 0, -360, 0}}, 1.02, List.of(), List.of(new Swish(0.2, 1.4, 0.5), new Swish(1.16, 1.5, 0.6),
             new Swish(1.78, 1.9, 0.7), new Swish(2.04, 1.7, 0.6), new Swish(3.2, 1.3, 0.5)));
+
+    /** Round the finger and tipped over until it whirls like a propeller, then a dead stop and all the way back. */
+    private static final Plan KUNAI_SPIN = new Plan(new double[][] {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0.12, 0.01, -0.04, 0, -4, -5, -8, 0, 0},
+        {0.38, -0.34, 0.30, 0.40, 62, 0, 40, 26, 0},
+        {0.60, -0.47, 0.56, -0.20, 62, 0, 10, -200, 0},
+        {0.84, -0.52, 0.56, -0.50, 56, -24, 0, -700, 0},
+        {1.10, -0.53, 0.56, -0.60, 50, -46, 0, -1330, 0},
+        {1.32, -0.53, 0.60, -0.55, 54, -28, 0, -1610, 0},
+        {1.42, -0.52, 0.60, -0.50, 58, -10, 0, -1624, 0},
+        {1.60, -0.51, 0.57, -0.45, 62, 0, 0, -1400, 0},
+        {1.84, -0.46, 0.52, -0.15, 62, 0, 10, -900, 0},
+        {1.98, -0.35, 0.36, 0.34, 62, 0, 44, -712, 0},
+        {2.08, -0.34, 0.32, 0.40, 58, 3, 48, -722, 0},
+        {2.18, -0.34, 0.32, 0.40, 56, 4, 46, -720, 0},
+        {2.56, -0.34, 0.32, 0.40, 50, 6, 46, -720, 0},
+        {2.64, -0.34, 0.32, 0.40, 50, 6, 46, -720, 0},
+        {2.94, -0.22, 0.23, 0.23, 8, -8, 12, -720, 0},
+        {3.18, 0.01, -0.04, 0.01, -4, 3, -4, -720, 0},
+        {3.38, 0, 0, 0, 0, 0, 0, -720, 0}}, 2.60, List.of(), List.of(new Swish(0.48, 1.6, 0.6), new Swish(0.72, 1.8, 0.7),
+            new Swish(0.92, 2, 0.7), new Swish(1.1, 2, 0.8), new Swish(1.5, 1.8, 0.7), new Swish(1.72, 1.7, 0.7),
+            new Swish(1.96, 1.4, 0.6), new Swish(2.9, 1.2, 0.4)));
+
+    /** Blade down with a flick, then let go: it turns over in the air and lands with its ring on the finger again. */
+    private static final Plan KUNAI_FLIP = new Plan(new double[][] {
+        {0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {0.10, 0.01, -0.04, 0, -4, -6, -8, 0, 0},
+        {0.34, -0.34, 0.31, 0.40, 60, 0, 42, -14, 0},
+        {0.54, -0.40, 0.66, 0.12, 62, 0, 10, 192, 0},
+        {0.64, -0.40, 0.66, 0.12, 62, 0, 10, 180, 0},
+        {0.76, -0.40, 0.60, 0.14, 62, 0, 14, 172, 0},
+        {0.84, -0.39, 0.64, 0.14, 62, 0, 14, 190, 0},
+        {1.32, -0.36, 0.38, 0.28, 62, 0, 34, 360, 720},
+        {1.42, -0.35, 0.27, 0.38, 62, 0, 54, 368, 720},
+        {1.54, -0.35, 0.32, 0.40, 66, 0, 46, 360, 720},
+        {1.74, -0.36, 0.34, 0.38, 160, 0, 40, 330, 720},
+        {1.96, -0.36, 0.34, 0.36, 240, 0, 40, 160, 720},
+        {2.14, -0.35, 0.33, 0.40, 248, 0, 56, -10, 720},
+        {2.24, -0.35, 0.32, 0.40, 246, 2, 52, 0, 720},
+        {2.62, -0.35, 0.33, 0.40, 252, 4, 50, 0, 720},
+        {2.70, -0.35, 0.33, 0.40, 252, 4, 50, 0, 720},
+        {3.00, -0.22, 0.23, 0.23, 302, -8, 12, 0, 720},
+        {3.24, 0.01, -0.04, 0.01, 362, 3, -4, 0, 720},
+        {3.44, 0, 0, 0, 360, 0, 0, 0, 720}}, 2.66, List.of(new Flight(0.84, 1.32, 0.20, 0, 0)), List.of(
+            new Swish(0.4, 1.7, 0.7), new Swish(0.86, 1.6, 0.7), new Swish(1.04, 1.9, 0.6), new Swish(1.34, 1.3, 0.6),
+            new Swish(1.98, 1.9, 0.7), new Swish(2.12, 1.5, 0.5), new Swish(2.96, 1.2, 0.4)));
 
     /** Both fists come up and turn their blades over. The other fist always does the same mirrored. */
     private static final Plan DAGGERS_DRAW = new Plan(new double[][] {
@@ -440,16 +532,22 @@ public final class KnifeMoves {
                 case FLIP -> FLIP_FLIP;
                 case TOSS, SHOWCASE -> null;
             };
-            case BAYONET, HUNTING -> switch (style) {
-                case CLASSIC, RANDOM -> knife == Knife.BAYONET ? BAYONET_CLASSIC : HUNTING_CLASSIC;
+            case BAYONET -> switch (style) {
+                case CLASSIC, RANDOM -> BAYONET_CLASSIC;
                 case SPIN -> BAYONET_SPIN;
                 case FLIP -> BAYONET_FLIP;
                 case TOSS, SHOWCASE -> null;
             };
+            case HUNTING -> switch (style) {
+                case CLASSIC, RANDOM -> HUNTING_CLASSIC;
+                case SPIN -> HUNTING_SPIN;
+                case FLIP -> HUNTING_FLIP;
+                case TOSS, SHOWCASE -> null;
+            };
             case KUNAI -> switch (style) {
                 case CLASSIC, RANDOM -> KUNAI_CLASSIC;
-                case SPIN -> KARAMBIT_SPIN;
-                case FLIP -> KARAMBIT_FLIP;
+                case SPIN -> KUNAI_SPIN;
+                case FLIP -> KUNAI_FLIP;
                 case TOSS, SHOWCASE -> null;
             };
             // The common ones are made for one hand.

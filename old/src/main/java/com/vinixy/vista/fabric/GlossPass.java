@@ -34,8 +34,20 @@ final class GlossPass {
             .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
             .withCull(false)
             .build();
-    /** As in mirror.fsh. */
+    private static final RenderPipeline WORN = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+            .withLocation(VistaClient.id("pipeline/world_worn"))
+            .withVertexShader(VistaClient.id("core/worn"))
+            .withFragmentShader(VistaClient.id("core/worn"))
+            .withSampler("Sampler0")
+            .withoutBlend()
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false)
+            .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+            .withCull(false)
+            .build();
+    /** As in mirror.fsh and worn.fsh. */
     private static final int MIRROR_SIZE = 512;
+    private static final int WORN_SIZE = 160;
 
     /** The finished picture before the mode changes it. */
     private static RenderTarget seen;
@@ -43,6 +55,8 @@ final class GlossPass {
     private static RenderTarget dry;
     /** The world as polished steel shows it. */
     private static RenderTarget mirror;
+    /** The same without the player, for what they wear. */
+    private static RenderTarget worn;
     private static boolean kept;
     private static boolean broken;
 
@@ -115,6 +129,33 @@ final class GlossPass {
         }
     }
 
+    static boolean worn() {
+        return worn != null;
+    }
+
+    /** Takes the player out of that copy. body says where they are: left, bottom, right and top, one block in front of the eye. */
+    static void worn(Vector4f body) {
+        if (mirror == null || !RenderSystem.getDevice().precompilePipeline(WORN).isValid()) {
+            return;
+        }
+        if (worn == null) {
+            worn = new TextureTarget("Vista worn mirror", WORN_SIZE, WORN_SIZE, false);
+            Minecraft.getInstance().getTextureManager().register(MirrorTexture.WORN, new MirrorTexture(worn));
+        }
+        // Has to be written before the drawing begins.
+        var values = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrix(), body, new Vector3f(),
+                new Matrix4f());
+        try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista worn mirror",
+                worn.getColorTextureView(), OptionalInt.empty())) {
+            pass.setPipeline(WORN);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.bindTexture("Sampler0", mirror.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.setUniform("DynamicTransforms", values);
+            pass.draw(0, 3);
+        }
+    }
+
     static void close() {
         if (seen != null) {
             seen.destroyBuffers();
@@ -128,6 +169,10 @@ final class GlossPass {
         if (mirror != null) {
             mirror.destroyBuffers();
             mirror = null;
+        }
+        if (worn != null) {
+            worn.destroyBuffers();
+            worn = null;
         }
     }
 

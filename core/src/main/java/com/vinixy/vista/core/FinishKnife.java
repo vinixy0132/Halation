@@ -3,6 +3,10 @@ package com.vinixy.vista.core;
 import com.vinixy.vista.core.KnifeMesh.Sheet;
 import com.vinixy.vista.core.KnifeMesh.Stuff;
 import com.vinixy.vista.core.Weapons.Kind;
+import java.lang.ref.SoftReference;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The colours of a knife. The pattern of a finish is painted on a strip in which the blade is straight, and then laid onto
@@ -22,6 +26,8 @@ final class FinishKnife implements FinishModel {
     private static final int SHADOW = 0xFF07060E;
     private static final int LIGHT = 0xFFF6F8FF;
     private static final int TONES = 128;
+    /** The outlines of the knives at each number of pixels for one unit. */
+    private static final Map<List<Object>, SoftReference<FinishShape>> SHAPES = new ConcurrentHashMap<>();
 
     private final Knife knife;
     private final KnifeMesh mesh;
@@ -71,8 +77,22 @@ final class FinishKnife implements FinishModel {
         return UNITS * fine;
     }
 
-    /** Bare steel in the outline of the blade, a little larger than the blade itself. */
+    /** All skins of a knife share this one, because measuring it takes longer than painting. Nobody writes into it. */
     FinishShape shape() {
+        FinishShape[] found = new FinishShape[1];
+        SHAPES.compute(List.of(knife, fine), (k, known) -> {
+            found[0] = known == null ? null : known.get();
+            if (found[0] != null) {
+                return known;
+            }
+            found[0] = outline();
+            return new SoftReference<>(found[0]);
+        });
+        return found[0];
+    }
+
+    /** Bare steel in the outline of the blade, a little larger than the blade itself. */
+    private FinishShape outline() {
         int size = size();
         int[] item = new int[size * size];
         byte[] parts = new byte[item.length];
@@ -131,7 +151,7 @@ final class FinishKnife implements FinishModel {
                 glow[i] = alpha == 0 ? 0 : alpha << 24 | g & 0xFFFFFF;
             }
         }
-        return picture(s, color, glow);
+        return picture(s, color, glow, shines);
     }
 
     @Override
@@ -141,11 +161,11 @@ final class FinishKnife implements FinishModel {
         for (int i = 0; i < color.length; i++) {
             color[i] = plain(s, i);
         }
-        return picture(s, color, new int[color.length]);
+        return picture(s, color, new int[color.length], false);
     }
 
-    private FinishPaint.Picture picture(Sheet s, int[] color, int[] glow) {
-        return new FinishPaint.Picture(s.width, soft ? s.softened(color, 5) : color, soft ? s.softened(glow, 5) : glow);
+    private FinishPaint.Picture picture(Sheet s, int[] color, int[] glow, boolean shines) {
+        return new FinishPaint.Picture(s.width, soft ? s.softened(color, 5) : color, soft && shines ? s.softened(glow, 5) : glow);
     }
 
     private int plain(Sheet s, int i) {
@@ -154,8 +174,11 @@ final class FinishKnife implements FinishModel {
         int c = colors[stuff][tone];
         if (wear > 0 && (stuff == Stuff.METAL.ordinal() || stuff == Stuff.ACCENT.ordinal())) {
             // The colour comes off at the rims first, where the light catches them.
-            double rub = 0.6 * Noise.cloud(i % s.width / 9.0, i / s.width / 9.0, 900 + seed) + 0.5 * Math.max(0, tone / 127.0 - 0.4);
-            if (rub > 0.9 - wear * 0.45) {
+            double rim = 0.5 * Math.max(0, tone / 127.0 - 0.4);
+            double needed = 0.9 - wear * 0.45;
+            // The clouds go up to 1, and most places are too dark to get there even then.
+            if (rim + 0.601 > needed
+                    && 0.6 * Noise.cloud(i % s.width / 9.0, i / s.width / 9.0, 900 + seed) + rim > needed) {
                 c = colors[Stuff.STEEL.ordinal()][tone];
             }
         }

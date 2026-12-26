@@ -132,11 +132,6 @@ getWindow\(\)\.isFocused\(\) => isWindowActive()
 [all]
 ([\w.]+(?:\(\))?)\.submitCustomGeometry\(pose, (type|\w+\.(?:\w+\([\w.]*\)|[A-Z]+)) => VistaTexture.queue($1, $2).submitCustomGeometry(pose, $2
 
-# VulkanMod swaps red and blue when everything about a corner is given at once.
-[OutfitMesh]
-floats\[at \+ 2\], ints\[i \+ c\], floats\[at \+ 3\], floats\[at \+ 4\],$ => floats[at + 2]).setColor(ints[i + c]).setUv(floats[at + 3], floats[at + 4])
-^ +OverlayTexture\.NO_OVERLAY, ints\[i \+ 4\], (.*)\);$ => .setOverlay(OverlayTexture.NO_OVERLAY).setLight(ints[i + 4]).setNormal($1);
-
 # The tests.
 [all]
 world\.getConnection\(\)\.waitForChunksRender\(\) => Look.ready(context, world)

@@ -6,6 +6,7 @@ import com.vinixy.vista.core.Knife;
 import com.vinixy.vista.core.KnifeMesh;
 import com.vinixy.vista.core.KnifeModel;
 import com.vinixy.vista.core.KnifeShine;
+import com.vinixy.vista.fabric.KnifeCast.Eye;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -31,8 +32,6 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     }
 
     private static final Identifier ROOM = VistaClient.id("weapon/room");
-    /** Lifts light off the surface it lies on. */
-    private static final float ABOVE = 0.012F;
     /** How much of the world shows on bare steel seen from the front, on a painted blade and on everything else. */
     private static final float ON_STEEL = 0.62F;
     private static final float ON_PAINT = 0.36F;
@@ -53,12 +52,14 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         // The lamps of a room would hide the world.
         float bright = shine ? brightness(light) * (1 - 0.4F * world) : 0;
         float sun = world > 0 ? 1.4F * WorldGloss.shine(light) : 0;
+        // In the interface a player is drawn without an eye that everything is seen from.
+        Eye eye = where == Where.ICON ? Eye.FLAT : OutfitWear.inPicture() ? Eye.ANYWHERE : Eye.HERE;
         pose.pushPose();
         pose.mulPose(place());
         for (int j = 0; j < placed.length; j++) {
             int joint = j;
-            float[] blade = mesh.blade(j);
-            float[] body = mesh.body(j);
+            KnifeMesh.Part blade = mesh.blade(j);
+            KnifeMesh.Part body = mesh.body(j);
             double[] m = placed[j];
             pose.pushPose();
             pose.mulPose(new Matrix4f((float) m[0], (float) m[1], 0, 0, (float) -m[1], (float) m[0], 0, 0, 0, 0, 1, 0,
@@ -67,24 +68,25 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
             solid(pose, collector, texture.body, body, light, foil);
             if (world > 0) {
                 collector.submitCustomGeometry(pose, VistaTexture.MIRROR, (last, out) -> {
-                    mirror(last, out, blade, world, bare ? ON_STEEL : ON_PAINT);
-                    mirror(last, out, body, world, ON_BODY);
+                    mirror(last, out, blade, eye, world, bare ? ON_STEEL : ON_PAINT);
+                    mirror(last, out, body, eye, world, ON_BODY);
                 });
             }
-            if (texture.glows() && blade.length > 0) {
+            if (texture.glows() && blade.all().length > 0) {
                 collector.submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(texture.glow),
-                        (last, out) -> light(last, out, mesh.lit(joint), 0));
+                        (last, out) -> KnifeCast.of(mesh.lit(joint), last, eye, true)
+                                .picture(out, LightCoordsUtil.FULL_BRIGHT));
             }
             if (bright > 0) {
                 collector.submitCustomGeometry(pose, VistaTexture.light(ROOM), (last, out) -> {
-                    light(last, out, blade, bright);
-                    light(last, out, body, bright);
+                    light(last, out, blade, eye, bright);
+                    light(last, out, body, eye, bright);
                 });
             }
             if (sun > 0.02F) {
                 collector.submitCustomGeometry(pose, VistaTexture.light(ROOM), (last, out) -> {
-                    sun(last, out, blade, sun);
-                    sun(last, out, body, sun);
+                    sun(last, out, blade, eye, sun);
+                    sun(last, out, body, eye, sun);
                 });
             }
             if (j == knife.plateJoint() && where != Where.ICON) {
@@ -96,13 +98,15 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         pose.popPose();
     }
 
-    private void solid(PoseStack pose, SubmitNodeCollector collector, Identifier picture, float[] part, int light,
+    private void solid(PoseStack pose, SubmitNodeCollector collector, Identifier picture, KnifeMesh.Part part, int light,
                        boolean foil) {
-        if (part.length == 0) {
+        if (part.all().length == 0) {
             return;
         }
+        // Seen from outside it also throws a shadow with some shaders, and the sun looks from somewhere else.
+        Eye eye = where == Where.HAND ? Eye.HERE : where == Where.ICON ? Eye.FLAT : Eye.ANYWHERE;
         collector.submitCustomGeometry(pose, foil && glint ? RenderTypes.entitySolidGlint(picture)
-                : RenderTypes.entitySolid(picture), (last, out) -> body(last, out, part, light));
+                : RenderTypes.entitySolid(picture), (last, out) -> KnifeCast.of(part, last, eye, false).picture(out, light));
     }
 
     /** The knife in the square of an item, leaning like a sword. */
@@ -123,85 +127,59 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         return 0.06F + 0.84F * Math.max(0, most) * Math.max(0, most);
     }
 
-    private static void body(PoseStack.Pose pose, VertexConsumer out, float[] p, int light) {
-        for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
-            out.addVertex(pose, p[i], p[i + 1], p[i + 2]).setColor(-1).setUv(p[i + 6], p[i + 7])
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
-        }
-    }
-
-    /** Adds light to all surfaces: with strength 0 what the finish itself gives off, otherwise a reflection. */
-    private void light(PoseStack.Pose pose, VertexConsumer out, float[] p, float strength) {
-        Vector3f at = new Vector3f();
-        Vector3f face = new Vector3f();
+    /** Adds a reflection of the room to all surfaces. */
+    private static void light(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
+        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
+        float[] at = cast.at;
         float[] uv = new float[2];
-        for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
-            float x = p[i] + p[i + 9] * ABOVE;
-            float y = p[i + 1] + p[i + 10] * ABOVE;
-            float z = p[i + 2] + p[i + 11] * ABOVE;
-            int color = -1;
-            uv[0] = p[i + 6];
-            uv[1] = p[i + 7];
-            if (strength > 0) {
-                pose.transformNormal(p[i + 3], p[i + 4], p[i + 5], face);
-                if (where == Where.ICON) {
-                    at.set(0, 0, -1);
+        for (int c = 0; c < cast.corners(); c++) {
+            if (cast.seen[c]) {
+                int i = c * KnifeCast.CORNER;
+                if (eye == Eye.FLAT) {
+                    KnifeShine.place(0, 0, -1, at[i + 3], at[i + 4], at[i + 5], uv);
                 } else {
-                    pose.pose().transformPosition(x, y, z, at);
+                    KnifeShine.place(at[i], at[i + 1], at[i + 2], at[i + 3], at[i + 4], at[i + 5], uv);
                 }
-                KnifeShine.place(at.x, at.y, at.z, face.x, face.y, face.z, uv);
-                color = Math.round(Math.min(1, strength * p[i + 8]) * 255) << 24 | 0xFFFFFF;
+                cast.light(c, strength * cast.mirrors(c), 0xFFFFFF, uv[0], uv[1]);
             }
-            out.addVertex(pose, x, y, z).setColor(color).setUv(uv[0], uv[1]).setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
         }
+        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, true);
     }
 
     /** The world around the player on everything that is polished. */
-    private static void mirror(PoseStack.Pose pose, VertexConsumer out, float[] p, float strength, float front) {
+    private static void mirror(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength, float front) {
         // The game draws around the eye, but not yet turned to where it looks.
         Quaternionf turned = Minecraft.getInstance().gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
+        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
         Vector3f at = new Vector3f();
         Vector3f face = new Vector3f();
         float[] uv = new float[2];
-        for (int i = 0; i < p.length; i += KnifeMesh.STRIDE) {
-            float x = p[i] + p[i + 9] * ABOVE;
-            float y = p[i + 1] + p[i + 10] * ABOVE;
-            float z = p[i + 2] + p[i + 11] * ABOVE;
-            turned.transform(pose.pose().transformPosition(x, y, z, at));
-            turned.transform(pose.transformNormal(p[i + 3], p[i + 4], p[i + 5], face));
-            float side = KnifeShine.world(at.x, at.y, at.z, face.x, face.y, face.z, uv);
-            float much = strength * p[i + 8] * (front + (0.95F - front) * side);
-            out.addVertex(pose, x, y, z).setColor(Math.round(Math.min(1, much) * 255) << 24 | 0xFFFFFF).setUv(uv[0], uv[1])
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightCoordsUtil.FULL_BRIGHT)
-                    .setNormal(pose, p[i + 3], p[i + 4], p[i + 5]);
+        for (int c = 0; c < cast.corners(); c++) {
+            if (cast.seen[c]) {
+                int i = c * KnifeCast.CORNER;
+                turned.transform(at.set(cast.at[i], cast.at[i + 1], cast.at[i + 2]));
+                turned.transform(face.set(cast.at[i + 3], cast.at[i + 4], cast.at[i + 5]));
+                float side = KnifeShine.world(at.x, at.y, at.z, face.x, face.y, face.z, uv);
+                cast.light(c, strength * cast.mirrors(c) * (front + (0.95F - front) * side), 0xFFFFFF, uv[0], uv[1]);
+            }
         }
+        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, true);
     }
 
     /** The light in the sky gleams where the steel is turned towards it. */
-    private static void sun(PoseStack.Pose pose, VertexConsumer out, float[] p, float strength) {
+    private static void sun(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
         Vector3fc to = WorldGloss.light();
+        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
         Vector3f at = new Vector3f();
-        Vector3f face = new Vector3f();
-        float[] much = new float[4];
-        for (int i = 0; i < p.length; i += 4 * KnifeMesh.STRIDE) {
-            float most = 0;
-            for (int c = 0; c < 4; c++) {
-                int k = i + c * KnifeMesh.STRIDE;
-                pose.pose().transformPosition(p[k], p[k + 1], p[k + 2], at);
-                pose.transformNormal(p[k + 3], p[k + 4], p[k + 5], face);
-                much[c] = strength * p[k + 8]
-                        * KnifeShine.sun(at.x, at.y, at.z, face.x, face.y, face.z, to.x(), to.y(), to.z());
-                most = Math.max(most, much[c]);
-            }
-            for (int c = 0; c < 4 && most > 0.02F; c++) {
-                int k = i + c * KnifeMesh.STRIDE;
-                out.addVertex(pose, p[k] + p[k + 9] * ABOVE, p[k + 1] + p[k + 10] * ABOVE, p[k + 2] + p[k + 11] * ABOVE)
-                        .setColor(Math.round(Math.min(1, much[c]) * 255) << 24 | SUN)
-                        .setUv(KnifeShine.BRIGHT_U, KnifeShine.BRIGHT_V).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(LightCoordsUtil.FULL_BRIGHT).setNormal(pose, p[k + 3], p[k + 4], p[k + 5]);
+        for (int c = 0; c < cast.corners(); c++) {
+            if (cast.seen[c]) {
+                int i = c * KnifeCast.CORNER;
+                cast.under(c, at);
+                cast.light(c, strength * cast.mirrors(c) * KnifeShine.sun(at.x, at.y, at.z, cast.at[i + 3], cast.at[i + 4],
+                        cast.at[i + 5], to.x(), to.y(), to.z()), SUN, KnifeShine.BRIGHT_U, KnifeShine.BRIGHT_V);
             }
         }
+        cast.lights(out, LightCoordsUtil.FULL_BRIGHT, false);
     }
 
     private void plate(PoseStack pose, SubmitNodeCollector collector, Plate plate, int side, int light) {

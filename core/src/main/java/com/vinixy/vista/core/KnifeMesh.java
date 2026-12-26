@@ -6,7 +6,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -21,6 +24,14 @@ public final class KnifeMesh {
      */
     public static final int STRIDE = 12;
     private static final float SCALE = 1 / 240F;
+
+    /**
+     * Surfaces with four corners each, one after another in all. Most corners belong to several surfaces, so whoever has work
+     * to do for each corner can go through firsts, which says where every different one begins. same says for the corners of
+     * all surfaces which of them they are. Only their places in the picture still differ.
+     */
+    public record Part(float[] all, int[] same, int[] firsts) {
+    }
 
     /** What a surface is made of, in the order of art/blender/steel.py. */
     enum Stuff {
@@ -44,13 +55,13 @@ public final class KnifeMesh {
         int[] places;
         /** For each pixel where it is on the straightened blade. Only the blade has it. */
         float[] straight;
-        final float[][] corners;
+        final Part[] corners;
         /** The surfaces that can shine by themselves: a ground edge stays bare steel. */
-        final float[][] lit;
+        final Part[] lit;
 
         Sheet(int joints) {
-            corners = new float[joints][0];
-            lit = new float[joints][0];
+            corners = new Part[joints];
+            lit = new Part[joints];
         }
 
         /** Every surface blurred on its own, for a knife that is seen from far away. */
@@ -71,22 +82,28 @@ public final class KnifeMesh {
             int first = places[q + 1] * width + places[q];
             for (int line = 0; line < lines; line++) {
                 int at = first + line * other;
-                for (int i = 0; i < length; i++) {
-                    int a = 0;
-                    int r = 0;
-                    int g = 0;
-                    int b = 0;
-                    int count = 0;
-                    for (int k = Math.max(0, i - reach); k <= Math.min(length - 1, i + reach); k++) {
-                        int c = from[at + k * step];
-                        int alpha = c >>> 24;
-                        a += alpha;
-                        r += (c >> 16 & 255) * alpha;
-                        g += (c >> 8 & 255) * alpha;
-                        b += (c & 255) * alpha;
-                        count++;
+                int a = 0;
+                int r = 0;
+                int g = 0;
+                int b = 0;
+                // The sums move along: one pixel comes in ahead and one goes out behind.
+                for (int k = 0; k < length + reach; k++) {
+                    for (int side = 0; side < 2; side++) {
+                        int j = side == 0 ? k : k - 2 * reach - 1;
+                        if (j >= 0 && j < length) {
+                            int c = from[at + j * step];
+                            int alpha = side == 0 ? c >>> 24 : -(c >>> 24);
+                            a += alpha;
+                            r += (c >> 16 & 255) * alpha;
+                            g += (c >> 8 & 255) * alpha;
+                            b += (c & 255) * alpha;
+                        }
                     }
-                    to[at + i * step] = a == 0 ? 0 : a / count << 24 | r / a << 16 | g / a << 8 | b / a;
+                    int i = k - reach;
+                    if (i >= 0) {
+                        int count = Math.min(length - 1, k) - Math.max(0, i - reach) + 1;
+                        to[at + i * step] = a == 0 ? 0 : a / count << 24 | r / a << 16 | g / a << 8 | b / a;
+                    }
                 }
             }
         }
@@ -108,18 +125,18 @@ public final class KnifeMesh {
         body = sheet(joints, pieces, files, all, false);
     }
 
-    /** Corners of the blade on a joint, four for each surface. */
-    public float[] blade(int joint) {
+    /** The blade on a joint. */
+    public Part blade(int joint) {
         return blade.corners[joint];
     }
 
     /** The same without the ground edge. */
-    public float[] lit(int joint) {
+    public Part lit(int joint) {
         return blade.lit[joint];
     }
 
-    /** Corners of all other parts on a joint. */
-    public float[] body(int joint) {
+    /** All other parts on a joint. */
+    public Part body(int joint) {
         return body.corners[joint];
     }
 
@@ -187,12 +204,25 @@ public final class KnifeMesh {
         return out;
     }
 
-    private static float[] flat(List<float[]> all) {
-        float[] out = new float[all.size() * STRIDE];
-        for (int i = 0; i < all.size(); i++) {
-            System.arraycopy(all.get(i), 0, out, i * STRIDE, STRIDE);
+    private static Part flat(List<float[]> all) {
+        // Everything but the place in the picture.
+        record Corner(float x, float y, float z, float nx, float ny, float nz, float mirror, float upX, float upY, float upZ) {
         }
-        return out;
+        Map<Corner, Integer> known = new HashMap<>();
+        float[] out = new float[all.size() * STRIDE];
+        int[] same = new int[all.size()];
+        int[] firsts = new int[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            float[] c = all.get(i);
+            System.arraycopy(c, 0, out, i * STRIDE, STRIDE);
+            int number = known.size();
+            Integer before = known.putIfAbsent(new Corner(c[0], c[1], c[2], c[3], c[4], c[5], c[8], c[9], c[10], c[11]), number);
+            if (before == null) {
+                firsts[number] = i * STRIDE;
+            }
+            same[i] = before == null ? number : before;
+        }
+        return new Part(out, same, Arrays.copyOf(firsts, known.size()));
     }
 
     private static float[] corner(Sheet sheet, Raw r, int q, int k, int top, Piece piece) {

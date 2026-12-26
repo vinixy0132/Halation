@@ -15,8 +15,12 @@ import com.vinixy.vista.fabric.Setting.Heading;
 import com.vinixy.vista.fabric.Setting.Note;
 import com.vinixy.vista.fabric.Setting.Slider;
 import com.vinixy.vista.fabric.Setting.Toggle;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.resources.Identifier;
 
 /** The Weapons page, with the chosen weapon being inspected next to it. */
@@ -34,12 +38,32 @@ final class MenuWeapons extends MenuPreview {
     private record Moment(Shape shape, Inspect.Style style, int frame) {
     }
 
-    private record Painted(Shape shape, KnifePicture.Paint picture) {
+    /** The paint of a knife. The first of several pictures of it makes it and the others wait for that. */
+    private static final class Coat {
+        private KnifePicture.Paint paint;
+
+        synchronized KnifePicture.Paint of(Shape s) {
+            if (paint == null) {
+                paint = KnifePicture.Paint.of(s.knife, s.finish, s.seed, s.wear / 100.0, false);
+            }
+            return paint;
+        }
     }
 
-    private static volatile Painted painted;
+    /** How many moments back the preview looks for a finished picture. */
+    private static final int BACK = 90;
+    /** The last few knives of the preview, so that going back to one is quick. */
+    private static final Map<Shape, Coat> COATS = new LinkedHashMap<>(8, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Shape, Coat> oldest) {
+            return size() > 4;
+        }
+    };
+    /** What the preview is about now. Pictures of anything else need not be painted any more. */
+    private static volatile Shape wanted;
 
-    /** The last finished picture of the preview. */
+    /** The moments the preview wanted to show, the newest first, and the last picture that was finished in time. */
+    private final Deque<Moment> asked = new ArrayDeque<>();
     private Identifier shown;
     private double clock;
     private long last;
@@ -89,14 +113,16 @@ final class MenuWeapons extends MenuPreview {
         return new Shape(knife, finish, w.seed, (int) Math.round(w.wear * 100), width, height);
     }
 
-    /** All moments of an inspect show the same paint. */
+    /** All moments of an inspect show the same paint. A small picture on a shelf needs its own only once. */
     private static KnifePicture.Paint paint(Shape s) {
-        Painted last = painted;
-        if (last == null || !last.shape.equals(s)) {
-            last = new Painted(s, KnifePicture.Paint.of(s.knife, s.finish, s.seed, s.wear / 100.0, s.height < SMALL));
-            painted = last;
+        if (s.height < SMALL) {
+            return KnifePicture.Paint.of(s.knife, s.finish, s.seed, s.wear / 100.0, true);
         }
-        return last.picture;
+        Coat coat;
+        synchronized (COATS) {
+            coat = COATS.computeIfAbsent(s, k -> new Coat());
+        }
+        return coat.of(s);
     }
 
     /** The skin of the weapon whose skins are on show. */
@@ -154,15 +180,31 @@ final class MenuWeapons extends MenuPreview {
         Inspect.Style style = w.inspect == Inspect.Style.RANDOM ? Inspect.Style.CLASSIC : w.inspect;
         int frames = (int) (Inspect.seconds(style, Kind.SWORD, w.knife) * RATE);
         int now = (int) (clock * RATE) % (frames + RATE / 2);
-        Identifier picture = moment(new Moment(s, style, Math.min(now, frames - 1)));
+        wanted = s;
+        Moment current = new Moment(s, style, Math.min(now, frames - 1));
+        Identifier picture = moment(current);
+        if (!current.equals(asked.peekFirst())) {
+            asked.addFirst(current);
+        }
         // The next ones are painted ahead. Until they are there the last finished one stays.
         for (int i = 1; i < 6; i++) {
             moment(new Moment(s, style, (now + i) % frames));
         }
-        if (picture != null) {
-            shown = picture;
-        } else {
+        if (picture == null) {
             clock -= 1.0 / RATE / 2;
+        }
+        // While a slider is dragged the newest picture is never there yet, but one from a moment ago is.
+        int back = 0;
+        for (Moment m : asked) {
+            Identifier done = Pictures.ready(m);
+            back++;
+            if (done != null) {
+                shown = done;
+                break;
+            }
+        }
+        while (asked.size() > Math.min(back, BACK)) {
+            asked.removeLast();
         }
         if (shown != null) {
             canvas.picture(shown, x, y, width, height, Colors.WHITE);
@@ -171,7 +213,7 @@ final class MenuWeapons extends MenuPreview {
 
     private static Identifier moment(Moment m) {
         Shape s = m.shape;
-        return Pictures.get(m, s.width, s.height, true,
-                () -> KnifePicture.inspect(s.knife, paint(s), m.style, (double) m.frame / RATE, s.width, s.height));
+        return Pictures.urgent(m, s.width, s.height, true, () -> KnifePicture.inspect(s.knife, paint(s), m.style,
+                (double) m.frame / RATE, s.width, s.height), () -> s.equals(wanted));
     }
 }

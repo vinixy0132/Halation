@@ -323,7 +323,8 @@ class Short(Feather):
         return (self.ragged * smooth(.45, 1.1, np.abs(u) / self.w) - np.minimum(k * 1.5, (1 - k) * .9)) * 1.6
 
 
-def coverts(arm, rows, base, long0, half0, point, ragged, mat, look, close, edge, filling, stars=0):
+def coverts(arm, rows, base, long0, half0, point, ragged, mat, look, close, edge, filling, fluff, soft, stars=0):
+    """fluff: colour of the tufts between the two sides, at the root, dark and light. soft: what they are made of."""
     rng = np.random.default_rng(210)
     all_ = []
     for row in range(rows):
@@ -351,6 +352,16 @@ def coverts(arm, rows, base, long0, half0, point, ragged, mat, look, close, edge
         # What lies below the barbs is filled.
         ob = volume("filling", lambda x, y, z: form(x, y, z) + .34, (-5, -25, -5.2), (41, 16, 5.2), .3, mat)
         paint(ob, np.repeat(ramp([0], (0, filling)), len(ob.data.vertices), 0))
+        p, out = surface(ob, 9000, 31)
+        # Only where the filling shows: not under the feathers and not through what covers the arm.
+        between = (np.abs(out[:, 2]) < .45) & (along(p[:, 0], p[:, 1], p[:, 2], chain) > .5)
+        p, out = p[between], out[between]
+        roots, ways = np.array([a[1:3] for a in all_]), np.array([(a[3], a[4], 0) for a in all_])
+        lie = ways[np.argmin(((p[:, None, :2] - roots[None]) ** 2).sum(2), 1)]
+        ob = fur("tufts", p, out, lie, 2.6, .62, soft, 33, .16, .26)
+        t = np.repeat(np.tile(np.linspace(0, 1, 5), len(p)), 5)
+        tone = np.repeat(np.random.default_rng(35).random(len(p)), 25)
+        paint(ob, over(ramp(tone, (0, fluff[1]), (1, fluff[2])), fluff[0], .75 * (1 - t) ** 1.4))
 
     def form(x, y, z):
         d = np.full(np.broadcast(x, y, z).shape, 9., 'f')
@@ -431,17 +442,17 @@ def shell(chain, crust, light, size, seed):
     volume("light", lambda x, y, z: along(x, y, z, chain) + .30, low, high, .2, light)
 
 
-a_build, a_shape, a_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 10, 11.6, 2.5, 5, 0, ANGEL, ivory_row, 5.0, (-1.3, 2.7, 1.1), 0xE9DDCB)
-s_build, s_shape, s_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 9, 11.6, 2.7, 5, 0, ANGEL, lilac_row, 5.0, (-1.3, 2.7, 1.1), 0xD9D0F0)
-p_build, p_shape, p_chain = coverts(Arm(.25, .30, .17, .6, 1.8), 3, 9, 12.6, 2.7, 2.6, .55, FIRE, fiery_row, 4.6, (-1.6, 2.5, .9), 0x8E1A18)
-v_build, v_shape, v_chain = coverts(Arm(.25, .30, .18, .56, 1.7), 3, 9, 13, 2.8, 2.2, .45, NIGHT, night_row, 4.6, (-1.7, 2.6, .9), 0x160D34)
+a_build, a_shape, a_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 10, 11.6, 2.5, 5, 0, ANGEL, ivory_row, 5.0, (-1.3, 2.7, 1.1), 0xE9DDCB, (0xD9C6AA, 0xF3EADD, 0xFFFFFF), DOWN)
+s_build, s_shape, s_chain = coverts(Arm(.24, .28, .16, .6, 1.9), 3, 9, 11.6, 2.7, 5, 0, ANGEL, lilac_row, 5.0, (-1.3, 2.7, 1.1), 0xD9D0F0, (0x9C8CD0, 0xE4DCF8, 0xFFFFFF), DOWN)
+p_build, p_shape, p_chain = coverts(Arm(.25, .30, .17, .6, 1.8), 3, 9, 12.6, 2.7, 2.6, .55, FIRE, fiery_row, 4.6, (-1.6, 2.5, .9), 0x8E1A18, (0x6E1210, 0xA82414, 0xD8581C), FIRE)
+v_build, v_shape, v_chain = coverts(Arm(.25, .30, .18, .56, 1.7), 3, 9, 13, 2.8, 2.2, .45, NIGHT, night_row, 4.6, (-1.7, 2.6, .9), 0x160D34, (0x080414, 0x20134A, 0x5230A8), NIGHT)
 
 
 def both(*steps):
     return lambda: [s() for s in steps]
 
 
-LONG = dict(voxel=0, longest=11, reach=.45, crease=28)
+LONG = dict(voxel=0, longest=11, reach=.45, crease=28, soft=True)
 WIDE = dict(voxel=0, longest=5, reach=.6, quads=1000)
 PIECES = (
     [("feather-" + "abcd"[i], lambda f=Angel(i): barbs(f, 6.5, ANGEL, ivory), dict(LONG, shape=outline(Angel(i), ANGEL), quads=88, sharp=5.6)) for i in range(4)]

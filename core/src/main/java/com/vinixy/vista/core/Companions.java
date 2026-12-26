@@ -325,7 +325,7 @@ final class Companions {
         Spine spine = new Spine(7);
         return (pose, on) -> {
             double t = pose.time;
-            double beat = t * (7.5 + 2 * pose.speed);
+            double beat = t * 7.5 + pose.run * 2;
             double look = look(t + 3);
             Place all = hover(pose, 0.018, 1.3).yaw(look).pitch(-0.12 - pose.swayZ).roll(pose.swayX * 1.4).size(fine);
             // Each downward beat lifts the body.

@@ -93,9 +93,9 @@ public final class KnifePicture {
             double[] q = placed[j];
             double[] m = times(view, new double[] {q[0], -q[1], 0, q[2], q[1], q[0], 0, q[3], 0, 0, 1, 0, 0, 0, 0, 1});
             skin = paint.blade;
-            draw(m, KnifeModel.of(knife).blade(j));
+            draw(m, KnifeModel.of(knife).blade(j).all());
             skin = paint.body;
-            draw(m, KnifeModel.of(knife).body(j));
+            draw(m, KnifeModel.of(knife).body(j).all());
         }
     }
 

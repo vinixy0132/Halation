@@ -387,7 +387,7 @@ final class Posters implements Piece {
         int last = pose.cape.length - 1;
         // Straight only works with nothing in the way.
         boolean bends = wavy || pose.bulk != null || pose.seat < 2;
-        double run = pose.time * (2.4 + 3 * pose.speed);
+        double run = pose.time * 2.4 + pose.run * 3;
         double swell = pose.seat < 2 ? 0 : bends ? wind * (0.022 + 0.03 * pose.speed + 0.03 * pose.air) : 0;
         double[] top = pose.cape[0];
         double[] end = pose.cape[last - 2];

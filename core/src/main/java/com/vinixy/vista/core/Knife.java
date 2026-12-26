@@ -48,7 +48,8 @@ public enum Knife {
             }
             // These go round a finger in their ring.
             case KARAMBIT -> out[0] = about(still, KnifeModel.RING_X, KnifeModel.RING_Y, a);
-            case KUNAI -> out[0] = about(still, 0, KnifeShapes.LOOP_Y, a);
+            // In the air the kunai turns around its middle instead, by b.
+            case KUNAI -> out[0] = about(about(still, 0, KnifeShapes.LOOP_Y, a), 0, -4, b);
             // And these over the back of the hand, close to where they are in balance.
             case BAYONET, HUNTING -> out[0] = about(still, 0, -8, a);
             case DAGGERS -> out[0] = about(still, 0, KnifeShapes.FIST_Y, a);

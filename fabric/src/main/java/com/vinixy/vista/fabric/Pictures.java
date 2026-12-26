@@ -7,8 +7,10 @@ import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -22,13 +24,29 @@ final class Pictures {
     private static final long KEEP_MILLIS = 20_000;
     private static final long STALE_MILLIS = 1_500;
     private static final Map<Object, Entry> ENTRIES = new HashMap<>();
-    private static final ExecutorService PAINTER = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "Vista painter");
-        t.setDaemon(true);
-        t.setPriority(Thread.MIN_PRIORITY);
-        return t;
-    });
+    /** A third of the processor, and only what the game leaves of it. */
+    private static final int PAINTERS = Math.clamp(Runtime.getRuntime().availableProcessors() / 3, 2, 4);
+    private static final ThreadPoolExecutor PAINTER = new ThreadPoolExecutor(PAINTERS, PAINTERS, 0, TimeUnit.SECONDS,
+            new PriorityBlockingQueue<>(), r -> {
+                Thread t = new Thread(r, "Vista painter");
+                t.setDaemon(true);
+                t.setPriority(Thread.MIN_PRIORITY);
+                return t;
+            });
     private static int next;
+
+    /** What waits to be painted: the urgent ones first, and otherwise in the order they were asked for. */
+    private record Job(boolean urgent, int number, Runnable work) implements Runnable, Comparable<Job> {
+        @Override
+        public void run() {
+            work.run();
+        }
+
+        @Override
+        public int compareTo(Job other) {
+            return urgent != other.urgent ? urgent ? -1 : 1 : Integer.compare(number, other.number);
+        }
+    }
 
     private static final class Entry {
         private final Identifier id = VistaClient.id("picture/" + next++);
@@ -44,6 +62,19 @@ final class Pictures {
      * Call it again every frame the picture is shown; one that is not asked for is thrown away after a while.
      */
     static Identifier get(Object key, int width, int height, boolean smooth, Supplier<int[]> paint) {
+        return get(key, width, height, smooth, paint, false, () -> true);
+    }
+
+    /**
+     * The same for something that was just clicked: it is painted before everything else that waits, unless it is no
+     * longer wanted by then.
+     */
+    static Identifier urgent(Object key, int width, int height, boolean smooth, Supplier<int[]> paint, BooleanSupplier wanted) {
+        return get(key, width, height, smooth, paint, true, wanted);
+    }
+
+    private static Identifier get(Object key, int width, int height, boolean smooth, Supplier<int[]> paint, boolean urgent,
+                                  BooleanSupplier wanted) {
         Entry known = ENTRIES.get(key);
         if (known != null) {
             known.lastUse = Util.getMillis();
@@ -53,9 +84,9 @@ final class Pictures {
         Entry entry = new Entry();
         entry.lastUse = Util.getMillis();
         ENTRIES.put(key, entry);
-        PAINTER.execute(() -> {
+        PAINTER.execute(new Job(urgent, next, () -> {
             // Nobody waits for it any more, for example after clicking through many pages. The ones on show go first.
-            if (Util.getMillis() - entry.lastUse > STALE_MILLIS) {
+            if (!wanted.getAsBoolean() || Util.getMillis() - entry.lastUse > STALE_MILLIS) {
                 Minecraft.getInstance().execute(() -> ENTRIES.remove(key, entry));
                 return;
             }
@@ -70,7 +101,7 @@ final class Pictures {
             } catch (RuntimeException e) {
                 LoggerFactory.getLogger("Vista").error("Could not paint {}", key, e);
             }
-        });
+        }));
         return null;
     }
 

@@ -45,6 +45,8 @@ final class WeaponTexture {
     private boolean dressing;
     private boolean glows;
     private int shown;
+    /** The frame in which another picture was put on it. */
+    private long changed;
     private volatile boolean closed;
     private volatile boolean dropped;
     volatile long lastUse = Util.getMillis();
@@ -128,12 +130,16 @@ final class WeaponTexture {
         return paint;
     }
 
-    boolean moves() {
-        return seconds > 0;
-    }
-
     boolean glows() {
         return glows;
+    }
+
+    /**
+     * Whether an icon with it has to be drawn again. The game keeps icons, and drawing a knife anew in every frame costs
+     * more than everything else on the screen. The newer game only starts over a frame after it was told to.
+     */
+    boolean fresh() {
+        return seconds > 0 && OutfitMesh.frame() - changed <= 2;
     }
 
     /** Shows the picture for now. Called every frame the finish is visible; uploads at most RATE times a second. */
@@ -171,6 +177,7 @@ final class WeaponTexture {
 
     private void put(int index, FinishPaint.Picture picture) {
         shown = index;
+        changed = OutfitMesh.frame();
         fill(colorTexture, picture.color());
         if (glows) {
             fill(glowTexture, picture.glow());

@@ -27,6 +27,9 @@ class WornTest {
         int far;
         /** Corners in front of the eyes. */
         int blocking;
+        private final double[][] quad = new double[4][];
+        /** Whether a corner of this quad has no direction. */
+        private boolean lost;
 
         Probe(double limit) {
             this.limit = limit;
@@ -45,6 +48,26 @@ class WornTest {
             if (Math.abs(x) < 0.2 && y > -0.36 && y < -0.05 && z < -0.24 && argb >>> 24 > 40) {
                 blocking++;
             }
+        }
+
+        @Override
+        public void vertex(double x, double y, double z, float u, float v, int argb, double nx, double ny, double nz) {
+            int corner = vertices % 4;
+            lost = corner > 0 && lost || !(nx * nx + ny * ny + nz * nz > 0.99);
+            quad[corner] = new double[] {x, y, z};
+            vertex(x, y, z, u, v, argb);
+            if (corner == 3 && lost) {
+                assertTrue(area(0, 1, 2) + area(0, 2, 3) < 3e-6, "a visible face that the game cannot light");
+            }
+        }
+
+        private double area(int a, int b, int c) {
+            double[] p = new double[3];
+            for (int i = 0; i < 3; i++) {
+                int j = (i + 1) % 3;
+                p[i] = (quad[b][i] - quad[a][i]) * (quad[c][j] - quad[a][j]) - (quad[b][j] - quad[a][j]) * (quad[c][i] - quad[a][i]);
+            }
+            return Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) / 2;
         }
     }
 
@@ -353,5 +376,58 @@ class WornTest {
 
     static Stream<Visuals.Suit> suits() {
         return Stream.of(Visuals.Suit.values()).skip(1);
+    }
+
+    /** Every corner in the order it was drawn. */
+    private static final class Path implements Brush.Sink {
+        double[] at = new double[120_000];
+        int count;
+
+        @Override
+        public void vertex(double x, double y, double z, float u, float v, int argb) {
+            if (count + 3 > at.length) {
+                at = Arrays.copyOf(at, at.length * 2);
+            }
+            at[count++] = x;
+            at[count++] = y;
+            at[count++] = z;
+        }
+
+        /** How much of it is further away than a trail gets in one picture. */
+        double jumped(Path before) {
+            int far = 0;
+            for (int i = 0; i < count; i += 3) {
+                far += Math.hypot(Math.hypot(at[i] - before.at[i], at[i + 1] - before.at[i + 1]), at[i + 2] - before.at[i + 2]) > 0.06 ? 1 : 0;
+            }
+            return far * 3.0 / count;
+        }
+    }
+
+    /** A wave that is only as fast as the player would be thrown somewhere else whenever that speed changes. */
+    @ParameterizedTest
+    @EnumSource(value = Visuals.HeadCosmetic.class, names = {"SUN_HEADBAND", "IRON_HEADBAND", "BRIM_HAT", "PIRATE_HAT"})
+    void trailsNeverJumpWhenThePlayerStartsOrStopsRunning(Visuals.HeadCosmetic hat) {
+        Visuals v = new Visuals();
+        v.head = hat;
+        Outfit outfit = new Outfit(v);
+        Motion motion = new Motion();
+        // The longer the game runs, the further a wrong wave jumps.
+        long millis = 2_900_000;
+        double z = 0;
+        Path before = null;
+        for (int tick = 0; tick < 100; tick++) {
+            z += tick < 10 ? 0 : tick < 25 ? 0.216 : tick < 60 ? 0.28 : tick < 75 ? 0.12 : 0;
+            motion.tick(0, 0, z, 0, true, false);
+            for (int part = 0; part < 3; part++) {
+                Path now = new Path();
+                outfit.drawHead(motion.pose((part + 0.5) / 3, millis += 16), new Brush(now, Outfit.WHITE),
+                        new Brush(new Probe(9), Outfit.WHITE), new Brush(new Probe(9), Outfit.WHITE));
+                if (before != null && tick > 10) {
+                    assertEquals(before.count, now.count);
+                    assertTrue(now.jumped(before) < 0.01, hat + " jumps in tick " + tick);
+                }
+                before = now;
+            }
+        }
     }
 }

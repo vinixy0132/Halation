@@ -8,6 +8,11 @@ public final class Motion {
         double time;
         /** Wing beats so far, in radians. It runs faster in the air. */
         double beat;
+        /**
+         * Seconds spent running so far, less for walking. Waves that get faster with the player add this to the time. With
+         * the time multiplied by the speed instead, every change of speed would throw them somewhere else.
+         */
+        double run;
         double air;
         double fall;
         double speed;
@@ -16,6 +21,8 @@ public final class Motion {
         double swayX;
         double swayZ;
         double swayY;
+        /** How far the head is bent down, in radians. */
+        double nod;
         double[][] cape;
         double[][] tail;
         /** How far below the shoulders a rider sits, in blocks. Capes lie on the saddle from there. Endless on foot. */
@@ -32,6 +39,11 @@ public final class Motion {
         public void sit(boolean riding, double saddle) {
             seat = riding ? saddle : Double.MAX_VALUE;
         }
+
+        /** down is how far the head is bent down, in radians. */
+        public void look(double down) {
+            nod = down;
+        }
     }
 
     /** Places along a wing that open one after the other. */
@@ -43,8 +55,8 @@ public final class Motion {
     private final Chain tail = new Chain(tailRest(), 0.11, 0.001, 0.12, 0.19);
     /** Long soft things standing on the head: rabbit ears, the end of a pointed hat. */
     private final Chain flop = new Chain(line(7, 0, -0.5, 0.02, 0, -0.62, 0.0), 0.2, 0.004, 0.14, -9);
-    private final double[] now = new double[8];
-    private final double[] before = new double[8];
+    private final double[] now = new double[9];
+    private final double[] before = new double[9];
     private final Pose pose = new Pose();
     private double x;
     private double y;
@@ -118,6 +130,7 @@ public final class Motion {
         spring(5, forward * 0.6 + 0.01 * Math.sin(ticks * 0.09));
         spring(6, dy * 0.35);
         now[7] = before[7] + 0.075 + 0.5 * now[0] * (1 - 0.75 * now[1]) + 0.12 * now[2];
+        now[8] = before[8] + 0.05 * now[2];
         for (int i = 0; i < OPEN; i++) {
             openBefore[i] = open[i];
             double goal = i == 0 ? now[0] : (now[0] + openBefore[i - 1]) / 2;
@@ -154,6 +167,7 @@ public final class Motion {
         pose.swayZ = at(5, p);
         pose.swayY = at(6, p);
         pose.beat = at(7, p);
+        pose.run = at(8, p);
         for (int i = 0; i < OPEN; i++) {
             pose.open[i] = openBefore[i] + (open[i] - openBefore[i]) * p;
         }

@@ -38,8 +38,10 @@ import net.minecraft.world.item.equipment.EquipmentAssets;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
+import org.joml.Vector4f;
 import org.slf4j.LoggerFactory;
 
 /** What the local player wears: built in the background, moved with the player and kept painted. */
@@ -97,6 +99,10 @@ public final class OutfitWear {
     /** Called around drawing an entity into the interface. */
     public static void picture(boolean on) {
         inPicture = on;
+    }
+
+    static boolean inPicture() {
+        return inPicture;
     }
 
     private static boolean any(Visuals v) {
@@ -256,6 +262,7 @@ public final class OutfitWear {
         double part = minecraft.isPaused() ? (now - lastTick) / 50.0
                 : minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Motion.Pose moved = MOTION.pose(part, now);
+        moved.look(model.head.xRot);
         OutfitMesh mesh = OutfitMesh.take(LightCoordsUtil.max(light, LEAST_LIGHT), null);
         Brush solid = mesh.matter(Outfit.WHITE, w.veil);
         Brush shine = mesh.light(mesh.shine, Outfit.WHITE);
@@ -302,11 +309,32 @@ public final class OutfitWear {
             mesh.polish(WorldGloss.shine(), PICTURE_LIGHT, INTO_PICTURE);
         } else {
             mesh.polish(WorldGloss.shine(light), WorldGloss.light(), null);
+            if (mesh.polished() && WorldGloss.active()) {
+                reflect(mesh, pose, light, minecraft.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf()));
+            }
         }
         mesh.submit(pose, collector, mesh.solid, RenderTypes.entityCutout(ID));
+        mesh.submit(pose, collector, mesh.casts::solid, RenderTypes.entityCutout(ID));
+        mesh.submit(pose, collector, mesh.world, VistaTexture.WORN);
         mesh.submit(pose, collector, mesh.sheer, RenderTypes.entityTranslucent(ID));
         mesh.submit(pose, collector, mesh.shine, VistaTexture.light(ID));
+        mesh.submit(pose, collector, mesh.casts::shine, VistaTexture.light(ID));
         mesh.submit(pose, collector, mesh.soft, VistaTexture.light(VistaTexture.ID));
+    }
+
+    private static void reflect(OutfitMesh mesh, PoseStack pose, int light, Quaternionf turned) {
+        Vector4f box = new Vector4f(9, 9, -9, -9);
+        Vector3f at = new Vector3f();
+        // The body from the top of the head to the feet, with the arms.
+        for (int i = 0; i < 8; i++) {
+            pose.last().pose().transformPosition(i % 2 - 0.5F, i / 2 % 2 * 2.05F - 0.55F, i / 4 * 0.6F - 0.3F, at);
+            OutfitMesh.cover(box, turned.transform(at));
+        }
+        mesh.cover(box, turned);
+        float world = WorldGloss.worn(box);
+        if (world > 0) {
+            mesh.mirror(world, 1.6F * WorldGloss.shine(light), WorldGloss.light(), turned);
+        }
     }
 
     /** The game's elytra with the picture of the cape on them, or null when they should stay as they are. */
