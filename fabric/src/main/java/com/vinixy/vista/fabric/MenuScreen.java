@@ -246,7 +246,7 @@ public final class MenuScreen extends Screen {
         double size = Math.min(1.7, (w.width - 8.0) / canvas.textWidth(big, true));
         // Keeps the name readable in front of a bright sky or a moon.
         canvas.glow(centre, w.y + 14, canvas.textWidth(big, true) * size * 0.8, 24,
-                Colors.fade(shown.ground(), 0.6 * in * changed));
+                Colors.fade(shown.ground(), 0.92 * in * changed));
         canvas.scaled(small, centre - canvas.textWidth(small, false) / 2.0, w.y + 11 + rise, 1,
                 Colors.fade(Colors.mix(shown.second(), shown.text(), 0.35), in * changed), false);
         canvas.scaled(big, centre - canvas.textWidth(big, true) * size / 2, w.y + 14 + 7 * size + rise, size,

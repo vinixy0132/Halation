@@ -115,12 +115,18 @@ final class MenuWeapons extends MenuPreview {
         return Pictures.get(s, width, height, true, () -> KnifePicture.tile(knife, paint(s), 0, width, height));
     }
 
+    /** Knives and their inspects are always about the sword. */
+    @Override
+    void open(String first) {
+        if (first.equals("Shape") || first.equals("Inspect")) {
+            kind = Kind.SWORD;
+        }
+    }
+
     @Override
     void draw(GuiCanvas canvas, MenuColors theme, String hint, double seconds, int x, int y, int width, int height) {
         Weapons w = VistaClient.settings().weapons;
-        if (hint.equals("Shape") || hint.equals("Inspect")) {
-            kind = Kind.SWORD;
-        }
+        open(hint);
         land(canvas, x, y, width, height, 1.1, 1.1);
         long now = System.nanoTime();
         clock += Math.min(0.1, (now - last) / 1e9) * w.inspectSpeed;

@@ -14,10 +14,13 @@ abstract class MenuRows extends MenuBase {
     static final int ROW = 20;
     /** Stay as they are while the menu is closed. */
     private static final Set<String> OPEN = new HashSet<>();
-    private static Feature shown;
+    /** The feature the figure is for. By its name, because every menu makes its own features. */
+    private static String shown;
 
     final MenuFeatures features = new MenuFeatures();
     private final Map<String, Scroll> scrolls = new HashMap<>();
+    /** What the figure shows, also while it slides away. */
+    private Feature figure;
     private double draggedAt;
     /** What was opened last, until all of it is in view, and where it is. */
     private String fresh;
@@ -30,6 +33,9 @@ abstract class MenuRows extends MenuBase {
 
     /** How high the settings of a feature may get before they scroll. */
     abstract int most();
+
+    /** Whether the rows of a group can be seen. */
+    abstract boolean unfolded(Group g);
 
     List<Feature> matching(Group g) {
         return g.features().stream().filter(this::matches).toList();
@@ -101,7 +107,7 @@ abstract class MenuRows extends MenuBase {
         int quiet = Colors.mix(Colors.fade(theme.text(), 0.45), theme.text(), Math.max(over, open));
         if (f.value() != null) {
             arrow(right - 7, y + 7, 7, open, quiet);
-            String value = f.value().get();
+            String value = value(f);
             int wide = canvas.textWidth(f.name(), false);
             int room = Math.max(24, right - 12 - x - 8 - wide - 6);
             double size = Math.min(1, (double) room / Math.max(1, canvas.textWidth(value, false)));
@@ -142,12 +148,15 @@ abstract class MenuRows extends MenuBase {
             fresh = key;
             freshBottom = 0;
             // The world itself shows what is changed there.
-            shown = g.name().equals("World") ? null : f;
+            shown = g.name().equals("World") ? null : key;
+            if (f.preview() != null) {
+                f.preview().open(f.settings().getFirst().topic());
+            }
             // Long shelves open where the chosen item is.
             Scroll s = scrolls.computeIfAbsent(key, k -> new Scroll());
             s.target = Math.max(0, f.settings().getFirst().chosenEnd(width) + 14 - most());
             s.at = s.target;
-        } else if (shown == f) {
+        } else if (key.equals(shown)) {
             shown = null;
         }
     }
@@ -165,13 +174,24 @@ abstract class MenuRows extends MenuBase {
 
     /** From 0 to 1 while there is something to show. */
     double figure() {
-        boolean there = shown != null && (shown.show() != null || shown.preview() instanceof MenuWeapons);
-        return glide("figure", there ? 1 : 0, 0.8);
+        Feature now = null;
+        for (Group g : features.groups) {
+            for (Feature f : g.features()) {
+                if (key(g, f).equals(shown) && (search.isBlank() ? unfolded(g) : matches(f))
+                        && (f.show() != null || f.preview() instanceof MenuWeapons)) {
+                    now = f;
+                }
+            }
+        }
+        if (now != null) {
+            figure = now;
+        }
+        return glide("figure", now == null ? 0 : 1, 0.8);
     }
 
     /** Draws it into a small glass panel. */
     void figure(int x, int y, int width, int height) {
-        if (shown == null) {
+        if (figure == null) {
             return;
         }
         place("figure", x, y, width, height, (px, py) -> draggedAt = px, (px, py) -> {
@@ -180,17 +200,17 @@ abstract class MenuRows extends MenuBase {
         }, null);
         glass(x, y, width, height, 9, 0.6);
         clip(x, y, width, height);
-        if (shown.show() != null) {
+        if (figure.show() != null) {
             canvas.glow(x + width / 2.0, y + height * 0.55, width * 0.7, height * 0.6, Colors.fade(theme.glow(), 0.8));
-            stage.draw(canvas, theme, VistaClient.settings().visuals, shown.show(), x + 2, y + 6, width - 4, height - 8, seconds, 1);
+            stage.draw(canvas, theme, VistaClient.settings().visuals, figure.show(), x + 2, y + 6, width - 4, height - 8, seconds, 1);
         } else {
-            shown.preview().draw(canvas, theme, "", seconds, x + 3, y + 3, width - 6, height - 6);
+            figure.preview().draw(canvas, theme, "", seconds, x + 3, y + 3, width - 6, height - 6);
         }
         unclip();
     }
 
     /** Weapons need a wide picture, a figure a tall one. */
     boolean tall() {
-        return shown == null || shown.show() != null;
+        return figure == null || figure.show() != null;
     }
 }

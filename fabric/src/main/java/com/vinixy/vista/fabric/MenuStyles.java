@@ -3,6 +3,8 @@ package com.vinixy.vista.fabric;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Preset;
 import com.vinixy.vista.core.PvpStyle;
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -40,6 +42,11 @@ final class MenuStyles<E extends Enum<E>> extends Setting {
         this.none = none;
         over = new double[all.length];
         chosen = new double[all.length];
+    }
+
+    @Override
+    List<String> items() {
+        return Arrays.stream(all).map(title).toList();
     }
 
     static MenuStyles<PvpStyle> fights() {

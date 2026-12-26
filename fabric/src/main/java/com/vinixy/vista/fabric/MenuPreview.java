@@ -27,6 +27,8 @@ import org.joml.Matrix3x2fStack;
 
 /** A small game screen that shows what a setting does while it is changed. */
 abstract class MenuPreview {
+    /** The landscape that was drawn last. It stays until the next one is painted. */
+    private static Object lastLand = "";
     private double since;
     private String topic = "";
 
@@ -35,6 +37,10 @@ abstract class MenuPreview {
      * long it has been there.
      */
     abstract void draw(GuiCanvas canvas, MenuColors theme, String hint, double seconds, int x, int y, int width, int height);
+
+    /** Called once when the settings with this first topic are opened. */
+    void open(String first) {
+    }
 
     /** How high the frame gets at a width. */
     static int height(int width) {
@@ -51,12 +57,17 @@ abstract class MenuPreview {
         int gui = minecraft.getWindow().getGuiScale();
         int unit = gui / BigInteger.valueOf(gui).gcd(BigInteger.valueOf(canvas.pixels)).intValue();
         int width = wide - wide % unit;
-        int height = (int) Math.round(height(wide) * opened);
-        height -= height % unit;
+        int full = height(wide);
+        full -= full % unit;
         int x = centre - width / 2;
-        int y = middle - height / 2;
+        int top = middle - full / 2;
         x -= Math.floorMod(x, unit);
-        y -= Math.floorMod(y, unit);
+        top -= Math.floorMod(top, unit);
+        // Only the frame opens. What is inside keeps its size, because every other size is a picture to paint first.
+        int cut = (int) Math.round(full * (1 - opened) / 2);
+        cut -= cut % unit;
+        int y = top + cut;
+        int height = full - cut * 2;
         // Rows without an effect of their own keep what was shown last.
         if (!hint.isEmpty() && !hint.equals(topic)) {
             topic = hint;
@@ -67,7 +78,7 @@ abstract class MenuPreview {
         canvas.panel(x - 2, y - 2, width + 4, height + 4, 5, theme.accent());
         canvas.panel(x - 1, y - 1, width + 2, height + 2, 4, 0xFF05060A);
         canvas.clip(x, y, width, height);
-        draw(canvas, theme, topic, since, x, y, width, height);
+        draw(canvas, theme, topic, since, x, top, width, full);
         canvas.unclip();
         canvas.fall(x, y, width, height / 3, 0x16FFFFFF, 0x00FFFFFF);
     }
@@ -78,13 +89,22 @@ abstract class MenuPreview {
         int scale = Math.min(3, canvas.pixels);
         int w = width * scale;
         int h = height * scale;
-        Identifier id = Pictures.get(List.of("card", look, "plain", w, h), w, h, true,
-                () -> Backdrop.paint(look, w, h));
+        List<Object> key = List.of("card", look, "plain", w, h);
+        Identifier id = Pictures.get(key, w, h, true, () -> Backdrop.paint(look, w, h));
         if (id != null) {
-            int dw = (int) Math.round(width * zoomX);
-            int dh = (int) Math.round(height * zoomY);
-            canvas.picture(id, x - (dw - width) / 2, y - (int) ((dh - height) * 0.7), dw, dh, Colors.WHITE);
+            lastLand = key;
+        } else {
+            id = Pictures.ready(lastLand);
         }
+        if (id == null) {
+            canvas.fall(x, y, width, height * 7 / 10, 0xFF000000 | look.top(), 0xFF000000 | look.middle());
+            canvas.fall(x, y + height * 7 / 10, width, height - height * 7 / 10, 0xFF000000 | look.middle(),
+                    0xFF000000 | look.horizon());
+            return;
+        }
+        int dw = (int) Math.round(width * zoomX);
+        int dh = (int) Math.round(height * zoomY);
+        canvas.picture(id, x - (dw - width) / 2, y - (int) ((dh - height) * 0.7), dw, dh, Colors.WHITE);
     }
 
     static void item(GuiCanvas canvas, Item item, double centreX, double centreY, double size) {
@@ -265,7 +285,7 @@ abstract class MenuPreview {
             double up = h.enabled ? h.y : 0;
             double near = h.enabled ? h.z : 0;
             if (zoom < 1.5) {
-                item(canvas, Items.DIAMOND_SWORD, x + width * (0.86 + out * 0.5), y + height * (0.82 - up * 0.9),
+                item(canvas, Items.DIAMOND_SWORD, x + width * (0.81 + out * 0.5), y + height * (0.67 - up * 0.9),
                         height * 0.62 * scale * (1 + near * 0.7));
             }
         }

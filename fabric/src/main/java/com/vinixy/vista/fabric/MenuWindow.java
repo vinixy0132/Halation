@@ -19,6 +19,7 @@ final class MenuWindow extends MenuBase {
     private final Scroll cards = new Scroll();
     private Scroll list = new Scroll();
     private Feature open;
+    private String topic = "";
     /** From 0 to 1 while another page comes in. */
     private double changed = 1;
     /** How far the window has been dragged from the middle. */
@@ -37,14 +38,19 @@ final class MenuWindow extends MenuBase {
         }
     }
 
+    @Override
+    void searched() {
+        cards.top();
+    }
+
     private void go(int index, Feature feature) {
         if (index != group) {
-            cards.at = 0;
-            cards.target = 0;
+            cards.top();
         }
         group = index;
         open = feature;
         list = new Scroll();
+        topic = feature == null || feature.settings().isEmpty() ? "" : feature.settings().getFirst().topic();
         changed = 0;
         if (feature != null && feature.settings().getFirst().chosenEnd(200) > 0) {
             int end = feature.settings().getFirst().chosenEnd(listWidth(feature)) + 14 - (height() - HEAD - 36);
@@ -154,7 +160,7 @@ final class MenuWindow extends MenuBase {
         int full = (shown.size() + columns - 1) / columns * (CARD + GAP) + 8;
         begin(cards, x, y, width, height, full);
         if (shown.isEmpty()) {
-            canvas.textCentered("Nothing is called that", x, y, width, height, theme.muted(), false);
+            nothing(x, y, width, height);
         }
         for (int i = 0; i < shown.size(); i++) {
             int left = x + 1 + i % columns * (w + GAP);
@@ -197,7 +203,7 @@ final class MenuWindow extends MenuBase {
         boolean more = !f.settings().isEmpty();
         int room = w - 16 - (more ? 14 : 0);
         int name = Colors.mix(Colors.mix(theme.muted(), theme.text(), 0.45), theme.text(), Math.max(lit, over));
-        String value = f.value() == null ? "" : f.value().get();
+        String value = value(f);
         canvas.line(f.name(), x + 8, y + CARD - (value.isEmpty() ? 18 : 27), 12, room, name, true);
         if (!value.isEmpty()) {
             canvas.line(value, x + 8, y + CARD - 16, 11, room, Colors.mix(theme.muted(), accent, 0.5), false);
@@ -246,9 +252,10 @@ final class MenuWindow extends MenuBase {
         }
     }
 
-    /** The setting under the mouse, which decides what the picture shows. */
+    /** The setting that was under the mouse last, which decides what the picture shows. */
     private String over() {
-        return open.settings().stream().filter(this::hot).map(Setting::topic).findFirst().orElse(open.settings().getFirst().topic());
+        open.settings().stream().filter(this::hot).map(Setting::topic).filter(t -> !t.isEmpty()).findFirst().ifPresent(t -> topic = t);
+        return topic.isEmpty() ? open.settings().getFirst().topic() : topic;
     }
 
     @Override

@@ -54,6 +54,25 @@ public final class MenuTestWays extends MenuTestMouse {
         type("fire");
         picture("panels-search");
         press("clear");
+        // Items inside a feature are found too, and a click on a headline does nothing during a search.
+        type("katana");
+        spot("Wear/Wings");
+        picture("panels-item");
+        String folded = s.panels;
+        press("Panel:Wear");
+        check(s.panels.equals(folded), "a click during a search folded a panel: " + s.panels);
+        press("clear");
+        type("qqq");
+        picture("panels-nothing");
+        press("clear");
+        // The figure belongs to an open row, also when that was opened before the menu was closed.
+        press("Wear/Head");
+        reopen(s, MenuStyle.PANELS, "Panels");
+        context.waitTicks(20);
+        spot("figure");
+        press("Wear/Head");
+        context.waitTicks(20);
+        check(!there("figure"), "the figure stayed after folding");
         press("Panel:World");
         check(s.panels.startsWith("World:-1:-1:folded") || s.panels.startsWith("World:-1:") && s.panels.contains(":folded"), "not folded: " + s.panels);
         press("Panel:World");
@@ -68,6 +87,20 @@ public final class MenuTestWays extends MenuTestMouse {
         picture("window-search");
         press("Feature:Steady hand");
         check(s.tools.steadyHand != before, "the card did nothing");
+        // A new search starts at its first card.
+        press("Group:Fight");
+        double[] card = spot("Feature:Low shield");
+        point(card[0], card[1]);
+        context.getInput().scroll(-9);
+        context.waitTicks(20);
+        type("e");
+        check((double) call(call(screen(), "cards"), "at") == 0, "the search starts further down");
+        press("clear");
+        press("Group:Weapons");
+        press("Feature:Skins");
+        spot("Chips:Weapon");
+        picture("window-skins");
+        press("back");
         press("Group:Wear");
         press("Feature:Wings");
         context.waitTicks(20);

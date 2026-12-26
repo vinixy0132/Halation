@@ -24,10 +24,10 @@ final class MenuTools extends MenuPreview {
     private static final String[] CLUTTER = {"particle/explosion_4", "particle/glitter_7", "particle/critical_hit",
         "particle/enchanted_hit", "particle/sweep_3", "particle/damage", "particle/effect_4", "particle/generic_5",
         "particle/flame", "block/dirt", "particle/gust_8", "block/stone", "particle/spark_3", "particle/generic_6",
-        "particle/generic_3", "item/cooked_beef", "particle/bubble_white", "particle/note"};
+        "particle/generic_3", "item/cooked_beef", "particle/bubble", "particle/note"};
     private static final int[] CLUTTER_COLORS = {0xFFD8D8D8, 0xFFB7E04A, 0xFFE8D2A0, 0xFF5FD0E6, 0xFFF2F2F2, 0xFFFFFFFF,
         0xFFB06BE8, 0xFF55585E, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFE9B0, 0xFFF4F4F4, 0xFFC04BE0,
-        0xFFFFFFFF, 0xFF4C7DFF, 0xFF6BE86B};
+        0xFFFFFFFF, 0xFFFFFFFF, 0xFF6BE86B};
     /** How many of each kind the pictures show at 100 percent. */
     private static final int[] USUAL = {8, 8, 1, 4, 8, 7, 12, 4, 12, 10};
 

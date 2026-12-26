@@ -178,6 +178,16 @@ abstract class MenuTestMouse implements FabricClientGameTest {
         throw new AssertionError("no " + key + " in " + screen);
     }
 
+    /** Whether a place is in view. */
+    boolean there(String key) {
+        try {
+            spot(key);
+            return true;
+        } catch (AssertionError no) {
+            return false;
+        }
+    }
+
     private static String name(Object key) {
         try {
             String type = key.getClass().getSimpleName();

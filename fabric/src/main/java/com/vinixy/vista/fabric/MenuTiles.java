@@ -56,6 +56,11 @@ final class MenuTiles<E> extends Setting {
         moving = new double[items.size()];
     }
 
+    @Override
+    List<String> items() {
+        return items.stream().map(label).toList();
+    }
+
     private int columns(int width) {
         return Math.max(kind == Kind.CARD ? 1 : 2, (width - PAD * 2 + GAP) / (kind == Kind.CARD ? 88 : 50));
     }

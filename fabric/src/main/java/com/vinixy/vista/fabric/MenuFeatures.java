@@ -53,13 +53,22 @@ final class MenuFeatures {
             return on != null && on.getAsBoolean();
         }
 
-        boolean matches(String words) {
-            return holds(name, words) || value != null && holds(value.get(), words)
-                    || settings.stream().anyMatch(s -> !(s instanceof Note) && holds(s.name, words));
+        /** What was found: nothing for the feature itself, the name of one of its items, or null if it is not here. */
+        String find(String words) {
+            if (holds(name, words) || value != null && holds(value.get(), words)
+                    || settings.stream().anyMatch(s -> !(s instanceof Note) && holds(s.name, words))) {
+                return "";
+            }
+            return settings.stream().flatMap(s -> s.items().stream()).filter(i -> begins(i, words)).findFirst().orElse(null);
         }
 
         private static boolean holds(String text, String words) {
             return text.toLowerCase(Locale.ROOT).contains(words);
+        }
+
+        /** Items are many, so only the beginning of one of their words counts. */
+        private static boolean begins(String text, String words) {
+            return (" " + text.toLowerCase(Locale.ROOT)).contains(" " + words);
         }
     }
 
@@ -377,12 +386,15 @@ final class MenuFeatures {
 
     private List<Feature> weapons(Weapons w) {
         MenuPreview preview = tabs.get("Weapons/Knives").preview();
+        List<Setting> skinList = whole("Weapons/Skins");
+        // Which weapon they are for has to be seen before the long shelf.
+        skinList.addFirst(skinList.removeLast());
         List<Setting> details = whole("Weapons/Details");
         Toggle skins = (Toggle) details.getFirst();
         return List.of(
                 item(MenuIcon.WEAPONS, "Knife", Knife.class, () -> w.knife, k -> w.knife = k, null,
                         whole("Weapons/Knives")).with(() -> w.knife.title, preview),
-                value(MenuIcon.COLOUR, "Skins", MenuWeapons::skin, whole("Weapons/Skins"), null, preview),
+                value(MenuIcon.COLOUR, "Skins", MenuWeapons::skin, skinList, null, preview),
                 value(MenuIcon.HAND, "Inspect", () -> Setting.label(w.inspect), whole("Weapons/Inspect"), null, preview),
                 new Feature(MenuIcon.EFFECTS, "Weapon skins", skins.get, skins.set, null, details.subList(1, details.size()),
                         null, preview, null));

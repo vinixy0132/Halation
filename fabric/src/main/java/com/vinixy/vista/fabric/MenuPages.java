@@ -115,7 +115,7 @@ final class MenuPages {
                 new Toggle("Quick wheel", () -> s.wheel, b -> s.wheel = b),
                 new Note("Hold " + ToolKit.key("wheel") + ", move to a favourite and let go. It works next to every menu. The key "
                         + "can be changed in the game's controls."),
-                new Chips("On the wheel, up to " + Quick.MOST, chips)), List.of());
+                new Chips("On the wheel, " + Quick.LEAST + " to " + Quick.MOST, chips)), List.of());
     }
 
     /** Takes everything off. */

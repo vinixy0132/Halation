@@ -35,6 +35,11 @@ final class MenuPacks extends Setting {
                 new Note("Your knife and weapon skins cover a pack's weapons. To see those, switch skins off on the Weapons page."));
     }
 
+    @Override
+    List<String> items() {
+        return mode.packs().stream().map(p -> p.title).toList();
+    }
+
     static Item item(Mode mode) {
         return switch (mode) {
             case SWORD -> Items.DIAMOND_SWORD;

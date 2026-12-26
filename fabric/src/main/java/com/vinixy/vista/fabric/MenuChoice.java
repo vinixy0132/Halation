@@ -2,6 +2,8 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.MenuStyle;
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -17,6 +19,11 @@ final class MenuChoice extends Setting {
 
     MenuChoice() {
         super(NAME);
+    }
+
+    @Override
+    List<String> items() {
+        return Arrays.stream(ALL).map(m -> m.title).toList();
     }
 
     /** The menu the player has chosen. */

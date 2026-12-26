@@ -2,6 +2,7 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Brand;
 import com.vinixy.vista.core.Colors;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.resources.Identifier;
 
@@ -16,6 +17,11 @@ final class MenuLooks extends Setting {
 
     MenuLooks() {
         super("Look");
+    }
+
+    @Override
+    List<String> items() {
+        return Arrays.stream(ALL).map(b -> b.title).toList();
     }
 
     /** All in one row, unless they would get too narrow for that. */

@@ -27,6 +27,11 @@ abstract class Setting {
 
     abstract int height(int width);
 
+    /** The names of the items that can be chosen here, for the search. */
+    List<String> items() {
+        return List.of();
+    }
+
     /** The lower edge of what is chosen here, or -1 if that does not matter. */
     int chosenEnd(int width) {
         return -1;
@@ -400,6 +405,11 @@ abstract class Setting {
                 all.add(new Chip(label(value), () -> get.get() == value, () -> set.accept(value)));
             }
             return new Chips(name, all);
+        }
+
+        @Override
+        List<String> items() {
+            return chips.stream().map(Chip::name).toList();
         }
 
         private int head() {

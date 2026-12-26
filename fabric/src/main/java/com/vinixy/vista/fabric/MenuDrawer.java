@@ -27,6 +27,16 @@ final class MenuDrawer extends MenuRows {
     }
 
     @Override
+    boolean unfolded(Group g) {
+        return OPEN.contains(g.name());
+    }
+
+    @Override
+    void searched() {
+        scroll.top();
+    }
+
+    @Override
     void reveal(String group, String feature) {
         super.reveal(group, feature);
         OPEN.clear();
@@ -69,6 +79,9 @@ final class MenuDrawer extends MenuRows {
             y += HEAD + open + GAP;
         }
         end(scroll, x, top, w, high - top, full, behind);
+        if (groups.isEmpty()) {
+            nothing(x, top, w, 40);
+        }
         double figure = figure();
         if (figure > 0.02) {
             int fw = tall() ? Math.min(140, (wide - w) / 2) : Math.min(200, wide - w - 24);
@@ -90,7 +103,8 @@ final class MenuDrawer extends MenuRows {
                 Colors.mix(Colors.fade(theme.accent(), 0.22 + 0.2 * over), theme.accent(), lit));
         canvas.panel(x, y, width, HEAD + open, 7, back);
         place(g.name(), x, y, width, HEAD, () -> {
-            if (!OPEN.remove(g.name())) {
+            // While searching everything is open, so nobody would see what the click did.
+            if (search.isBlank() && !OPEN.remove(g.name())) {
                 OPEN.add(g.name());
             }
         });

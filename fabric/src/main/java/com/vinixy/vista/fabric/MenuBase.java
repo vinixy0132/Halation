@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.vinixy.vista.core.Colors;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,6 +46,11 @@ abstract class MenuBase extends Screen {
 
     /** A list that may be longer than its room. */
     static final class Scroll {
+        void top() {
+            at = 0;
+            target = 0;
+        }
+
         double at;
         double target;
         private int most;
@@ -84,6 +90,9 @@ abstract class MenuBase extends Screen {
     private double factor = 1;
     private long lastNanos = System.nanoTime();
     private double blink;
+    private final Map<MenuFeatures.Feature, String> found = new IdentityHashMap<>();
+    /** The search in the last picture. */
+    private String before = "";
 
     MenuBase() {
         super(Component.literal(VistaClient.settings().brand.title));
@@ -143,6 +152,11 @@ abstract class MenuBase extends Screen {
         mouseY = minecraft.mouseHandler.getScaledYPos(window) / factor;
         canvas = new GuiCanvas(graphics, List.of(), (int) Math.round(window.getGuiScale() * factor));
         hot = held != null ? held.key : under();
+        if (!search.equals(before)) {
+            before = search;
+            found.clear();
+            searched();
+        }
         coming = new ArrayList<>();
         scrolling = new ArrayList<>();
         clips.clear();
@@ -348,7 +362,35 @@ abstract class MenuBase extends Screen {
     }
 
     boolean matches(MenuFeatures.Feature f) {
-        return search.isBlank() || f.matches(search.strip().toLowerCase(Locale.ROOT));
+        return found(f) != null;
+    }
+
+    /**
+     * What the search found in a feature, see Feature.find. It stays the same until something else is typed, so that
+     * nothing vanishes from the list because it was used.
+     */
+    private String found(MenuFeatures.Feature f) {
+        if (search.isBlank()) {
+            return "";
+        }
+        if (!found.containsKey(f)) {
+            found.put(f, f.find(search.strip().toLowerCase(Locale.ROOT)));
+        }
+        return found.get(f);
+    }
+
+    /** The value next to a feature. While searching it is the item that was found. */
+    String value(MenuFeatures.Feature f) {
+        String item = found(f);
+        return item == null || item.isEmpty() ? f.value() == null ? "" : f.value().get() : item;
+    }
+
+    /** Something else was typed. */
+    void searched() {
+    }
+
+    void nothing(int x, int y, int width, int height) {
+        canvas.textCentered("Nothing is called that", x, y, width, height, theme.muted(), false);
     }
 
     // Mouse and keys

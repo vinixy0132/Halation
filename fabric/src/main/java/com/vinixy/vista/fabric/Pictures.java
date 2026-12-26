@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 /** Pictures painted by the core in the background and kept as textures while they are in use. */
 final class Pictures {
     private static final long KEEP_MILLIS = 20_000;
+    private static final long STALE_MILLIS = 1_500;
     private static final Map<Object, Entry> ENTRIES = new HashMap<>();
     private static final ExecutorService PAINTER = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "Vista painter");
@@ -30,7 +31,7 @@ final class Pictures {
     private static final class Entry {
         private final Identifier id = VistaClient.id("picture/" + next++);
         private boolean ready;
-        private long lastUse;
+        private volatile long lastUse;
     }
 
     private Pictures() {
@@ -51,6 +52,11 @@ final class Pictures {
         entry.lastUse = Util.getMillis();
         ENTRIES.put(key, entry);
         PAINTER.execute(() -> {
+            // Nobody waits for it any more, for example after clicking through many pages. The ones on show go first.
+            if (Util.getMillis() - entry.lastUse > STALE_MILLIS) {
+                Minecraft.getInstance().execute(() -> ENTRIES.remove(key, entry));
+                return;
+            }
             try {
                 int[] pixels = paint.get();
                 Minecraft.getInstance().execute(() -> {
@@ -64,6 +70,16 @@ final class Pictures {
             }
         });
         return null;
+    }
+
+    /** A picture that was asked for before, or null when it is not there. */
+    static Identifier ready(Object key) {
+        Entry known = ENTRIES.get(key);
+        if (known == null || !known.ready) {
+            return null;
+        }
+        known.lastUse = Util.getMillis();
+        return known.id;
     }
 
     private static void forgetOld() {

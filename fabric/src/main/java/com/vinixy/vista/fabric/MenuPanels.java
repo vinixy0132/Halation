@@ -71,6 +71,22 @@ final class MenuPanels extends MenuRows {
     }
 
     @Override
+    boolean unfolded(Group g) {
+        return panels.stream().anyMatch(p -> p.group == g && !p.folded);
+    }
+
+    @Override
+    void searched() {
+        board.top();
+        panels.forEach(p -> p.scroll.top());
+    }
+
+    /** The lowest place for a headline, so that it never ends up below the search. */
+    private int lowest() {
+        return high - FIELD - 4 - HEAD;
+    }
+
+    @Override
     void reveal(String group, String feature) {
         super.reveal(group, feature);
         for (Panel p : panels) {
@@ -154,7 +170,7 @@ final class MenuPanels extends MenuRows {
             int room = rooms[panels.indexOf(p)];
             if (p.free()) {
                 p.left = (int) Math.round(Math.clamp(p.x, 0, wide - WIDTH));
-                p.top = (int) Math.round(Math.clamp(p.y, 0, high - HEAD));
+                p.top = (int) Math.round(Math.clamp(p.y, 0, lowest()));
                 room = Math.max(most() / 2, high - p.top - HEAD - 6);
             } else {
                 p.top -= down;
@@ -166,6 +182,13 @@ final class MenuPanels extends MenuRows {
         int foot = Colors.fade(theme.ground(), 0.92 * in);
         canvas.fall(0, floor, wide, 12, 0, foot);
         canvas.fill(0, floor + 12, wide, high - floor - 12, foot);
+        cover(0, floor + 12, wide, high - floor - 12);
+        if (standing.isEmpty()) {
+            // Right over the game the words need something dark behind them.
+            int plate = 130;
+            glass((wide - plate) / 2, floor / 2 - 12, plate, 24, 6, 0.5);
+            nothing((wide - plate) / 2, floor / 2 - 12, plate, 24);
+        }
         if (figure > 0.02) {
             int across = tall() ? WIDTH : WIDTH + 24;
             int right = x0 + columns * (WIDTH + GAP) - GAP;
@@ -220,7 +243,7 @@ final class MenuPanels extends MenuRows {
             moved |= Math.hypot(px - grabX - p.left, py - grabY - p.top) > 4;
             if (moved) {
                 p.x = Math.clamp(px - grabX, 0, wide - WIDTH);
-                p.y = Math.clamp(py - grabY, 0, high - HEAD);
+                p.y = Math.clamp(py - grabY, 0, lowest());
             }
         }, (px, py) -> fold(p));
         if (!bare) {
@@ -233,6 +256,10 @@ final class MenuPanels extends MenuRows {
     }
 
     private void fold(Panel p) {
+        if (!search.isBlank()) {
+            // All panels are open then, so nobody would see what the click did.
+            return;
+        }
         p.folded = !p.folded;
         write();
     }
