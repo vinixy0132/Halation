@@ -1,0 +1,5 @@
+[WeaponTestPlay]
+TrackingItemStackRenderState => ItemStackRenderState
+
+[*.json]
+"OldPictureMixin", => "OldPictureMixin", "OldLayersMixin",

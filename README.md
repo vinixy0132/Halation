@@ -6,7 +6,7 @@
 and your weapons. Nothing plays for you, and it never shows players through walls or anyone's hidden health. Only you see the
 cosmetics, effects, knives and skins, unless you choose to share your cosmetics with friends.
 
-For Minecraft 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 with Fabric. Press **Right Shift** in the game to open the menu.
+For Minecraft 1.21.4 to 1.21.11 and 26.1.2 to 26.4.1 with Fabric. Press **Right Shift** in the game to open the menu.
 
 | | |
 | --- | --- |
@@ -18,11 +18,11 @@ For Minecraft 1.21.10, 1.21.11, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1 with Fabric.
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.11.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.12.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
-   with Sodium 0.9.4 on 26.1.2 and newer, 0.8.15 on 1.21.11 and 0.7.3 on 1.21.10. On 1.21.11 it also works with
-   VulkanMod 0.6.8.
+   with Sodium 0.9.4 on 26.1.2 and newer, 0.8.15 on 1.21.11, 0.7.3 on 1.21.6 to 1.21.10 and 0.6.13 on 1.21.4 and 1.21.5. On
+   1.21.11 it also works with VulkanMod 0.6.8.
 
 ## Keys
 

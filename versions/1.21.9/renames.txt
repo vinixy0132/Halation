@@ -1,0 +1,8 @@
+# 1.21.9 is 1.21.10, but its Fabric API has no moments to draw something into the world. WorldRenderEvents stands in for them.
+[WorldTestLateSky]
+import net\.fabricmc\..*\.world\.WorldRenderEvents; => import com.vinixy.vista.fabric.WorldRenderEvents;
+[all]
+import net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.world\..*; =>
+
+[*.json]
+"SkyColorMixin", => "SkyColorMixin", "WorldMomentsMixin",

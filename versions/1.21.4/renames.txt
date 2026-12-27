@@ -1,0 +1,70 @@
+# 1.21.4 has no drawing layer of its own yet. The folder "gl" stands in for it, under the names the game gave it later.
+[all]
+import com\.mojang\.blaze3d\.pipeline\.(BlendFunction|RenderPipeline); => import com.vinixy.vista.fabric.gl.$1;
+import com\.mojang\.blaze3d\.platform\.DepthTestFunction; => import com.vinixy.vista.fabric.gl.DepthTestFunction;
+import com\.mojang\.blaze3d\.platform\.(DestFactor|SourceFactor); => import com.mojang.blaze3d.platform.GlStateManager.$1;
+import com\.mojang\.blaze3d\.systems\.(RenderPass|CommandEncoder); => import com.vinixy.vista.fabric.gl.$1;
+\bcom\.mojang\.blaze3d\.textures\. => com.vinixy.vista.fabric.gl.
+import com\.mojang\.blaze3d\.shaders\.UniformType; => import com.vinixy.vista.fabric.gl.UniformType;
+import net\.minecraft\.client\.renderer\.RenderPipelines; => import com.vinixy.vista.fabric.gl.RenderPipelines;
+RenderSystem\.getDevice\(\) => com.vinixy.vista.fabric.gl.GpuDevice.get()
+((?:\w+(?:\(\))?\.)*\w+(?:\(\))?)\.getColorTexture\(\) => com.vinixy.vista.fabric.gl.GpuTexture.color($1)
+((?:\w+(?:\(\))?\.)*\w+(?:\(\))?)\.getDepthTexture\(\) => com.vinixy.vista.fabric.gl.GpuTexture.depth($1)
+new TextureTarget\((?:"[^"]+"|name),  => new TextureTarget(
+getInventory\(\)\.getSelectedSlot\(\) => getInventory().selected
+minecraft\.mouseHandler\.getScaledXPos\(window\) => minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth()
+minecraft\.mouseHandler\.getScaledYPos\(window\) => minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight()
+getInventory\(\)\.setSelectedSlot\( => getInventory().setSelectedHotbarSlot(
+\bp\.snapTo\( => p.moveTo(
+MobEffects\.STRENGTH\b => MobEffects.DAMAGE_BOOST
+com\.vinixy\.vista\.fabric\.mixin\.OldBoxAccessor\.vista\$box => OldBox.of
+[ToolsHandsMixin WeaponHandsMixin]
+(renderItem\(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;)Lcom => $1ZLcom
+[WeaponResolverMixin]
+ItemDisplayContext context, Level level => ItemDisplayContext context, boolean left, Level level
+# Fabric makes the screen larger for a big picture, but not the layer for outlines, and here that spoils water and rain.
+[WorldGlossTest]
+Path file = context => context.runOnClient(mc -> mc.levelRenderer.resize(1600, 900)); Path file = context
+\.disableCounterPrefix\(\)\);$ => .disableCounterPrefix()); context.runOnClient(mc -> mc.levelRenderer.resize(mc.getWindow().getWidth(), mc.getWindow().getHeight()));
+[Identity]
+List\.copyOf\(\(List<\?>\) read\(layers\[i\], List\.class\)\) => List.copyOf(com.vinixy.vista.fabric.Dressed.of((net.minecraft.client.resources.model.BakedModel) read(layers[i], net.minecraft.client.resources.model.BakedModel.class)))
+[WeaponTestPlay]
+updateForTopItem\(state, item, where, mc\.level => updateForTopItem(state, item, where, false, mc.level
+[GlossPass SkyPainter]
+# The game's own ways to make, copy and throw away such a picture leave nothing to draw on.
+dry\.copyDepthFrom\(screen\); => dry.copyDepthFrom(screen); screen.bindWrite(true);
+\b(\w+)\.destroyBuffers\(\); => $1.destroyBuffers(); Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
+[StageTexture]
+texture = com\.vinixy\.vista\.fabric\.gl\.GpuTexture\.color\(picture\); => id = picture.getColorTextureId();
+texture = null; => id = NOT_ASSIGNED;
+ResourceLocation id = VistaClient\.id\(name\); => ResourceLocation own = VistaClient.id(name);
+register\(id, this\) => register(own, this)
+"Sampler0", id\) => "Sampler0", own)
+[MirrorTexture]
+texture = com\.vinixy\.vista\.fabric\.gl\.GpuTexture\.color\(world\); => id = world.getColorTextureId();
+\.keep\(texture\); => .keep(com.vinixy.vista.fabric.gl.GpuTexture.color(world));
+[Pictures]
+super\(\(\) -> label, image\); => super(image);
+\.keep\(texture\); => .keep(com.vinixy.vista.fabric.gl.GpuTexture.of(getId()));
+image\.getPointer\(\) => ((com.vinixy.vista.fabric.mixin.OldImageAccessor) (Object) image).vista\$pixels()
+[OutfitWear]
+writeToTexture\(texture\.getTexture\(\), => writeToTexture(com.vinixy.vista.fabric.gl.GpuTexture.of(texture.getId()),
+[Quads]
+\bq\.vertices\(\) => q.getVertices()
+[WeaponSkins]
+\.sprite\(\) => .getSprite()
+\bq\.direction\(\) => q.getDirection()
+\bq\.shade\(\) => q.isShade()
+\bq\.lightEmission\(\) => q.getLightEmission()
+List<BakedQuad> all = layer\.prepareQuadList\(\); => Dressed.on(layer, quads, type);
+^\s*all\.(clear\(\)|addAll\(quads\));$ =>
+^\s*layer\.setRenderType\(type\);$ =>
+\), null\);$ => ), null, ((WeaponLayer) layer).vista\$model());
+[WorldLook]
+^            chain\.process\(minecraft\.getMainRenderTarget\(\), memory, null\); =>             com.mojang.blaze3d.systems.RenderSystem.disableBlend(); com.mojang.blaze3d.systems.RenderSystem.disableDepthTest(); com.mojang.blaze3d.systems.RenderSystem.resetTextureMatrix(); chain.process(minecraft.getMainRenderTarget(), memory);
+
+[*.json]
+"OldBoxAccessor" => "OldClipMixin", "OldImageAccessor"
+"ToolsInputMixin" => "ToolsInputMixin", "ToolsSprintMixin"
+^            "vertex_shader": .*$ =>
+"fragment_shader": => "program":

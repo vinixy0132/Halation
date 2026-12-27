@@ -1,0 +1,17 @@
+# The files of the texture packs that suit Minecraft 1.21.6, where they are not the same as for the newest version:
+# name, size, address on Modrinth and SHA-512. "none" means that there is no such file.
+CRYSTAL_VANILLA 920994 sn2HxtR3/versions/7nomejUl/Crystal%20Vanilla%20Tweaks%201.21.6.zip ad1aaf9ad1c50a92d3d2f88d476944d1cc31e88abba927fe41a4e4d16ad780f3420f268bafc568d874fe48bd3c7fd483fec946ce9cd189fe66ee39d1ab6144d1
+DRIPPED 369435 r1IbSpu7/versions/d4h4xBaO/Dripped%201.21.6-1.21.8.zip 5fcda43e9548a9a0aa1e4c2ec785b51eaebd25bbd549ff5069ca9e3604778c5de42f92d05193ec3d3012d9d845f2432b9bd4a998704d73d77c02eeef3174340d
+PVP_SWORDS 3718 BpaObV8j/versions/5L56Q8oq/shorterswords.zip 31fb9297ae6891af4fc27d7dc53647191795af262ea9cc93ffe2ef46bfcac0d7e8d14f442c7e792ec7e77ac125697df4dbfcc5b2cf5a6facbb1f2ab22e12cf9f
+MACE_3D 66204 r9aFsDLk/versions/ex7tTuGK/macebut3d-1.0.0.zip afcbf9eac1b40c09429831a6423af3faff7c2b97080e3af70832e3215b43b34d2b3dbed9e334f522ee12c8522e432a6b25787f5f1a8449072cfccdf6edd1a897
+LOW_MACE 62687 pEFVyTpN/versions/753aZvlh/Low%20Mace.zip c6c5e0953f037686090476791b3933d98216a0c8b3a1206ada96f4d8296d67cad9380924401d3fc61e857ca8dc0647452ab9026c346a35a6d8c67d15b2002966
+DUCKIES_CART none
+UKIAS_SPEARS none
+SPEARS_OVERHAUL none
+SPEARS_3D none
+NETHERITE_POT none
+NETHPOT_PLUS none
+UHC_BASICS none
+SMP_BASICS 1713806 xF16hku7/versions/I09Pqy5h/SMP%20Basics%201.21.6-1.21.8.zip 4678aea9b4b13a6f28e1687ca6b6bd043bbf1048d88721bde3cc70157d848c6f389340fc33e58da8eefcd7a630b5e3ae85b763b0be51209bbb7ddadd141f3e9a
+LUMIN 179861 ouUGdscQ/versions/ECIaQzxW/%C2%A76%C2%A7lLumin%20%C2%A7b16x.zip d800c541e5f26a6f30a3ce471db2477270fc10f06e0b5848782834854c2a2be5ea1a5a7089fba2593bbeb3692401df1afa9381713572a0ba176c34379a9152b6
+BEDWARS_PLUS none

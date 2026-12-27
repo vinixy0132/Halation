@@ -1,0 +1,125 @@
+# Before 1.21.6 menus were drawn at once and in space, there was one fog, and every number of a shader had its own name.
+# FlatPose, HudElementRegistry, Uniforms and MenuScene in this folder stand in for what came later.
+[VistaTexture]
+RenderPipelines\.MATRICES_FOG_SNIPPET => RenderPipelines.MATRICES_COLOR_FOG_LIGHT_DIR_SNIPPET
+[FeelChatMixin]
+Lorg/joml/Matrix3x2fStack;pushMatrix\(\)Lorg/joml/Matrix3x2fStack; => Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V
+[FeelHotbarMixin HudMixin MenuSkin]
+Lcom/mojang/blaze3d/pipeline/RenderPipeline; => Ljava/util/function/Function;
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; =>
+RenderPipeline pipeline => java.util.function.Function<ResourceLocation, net.minecraft.client.renderer.RenderType> pipeline
+[SkinPanoramaMixin]
+int height, boolean turn, => int height, float fade, float turn,
+[SkinTitleMixin]
+Ljava/lang/String;III\)V => Ljava/lang/String;III)I
+private void vista\$brand => private int vista\$brand
+Operation<Void> => Operation<Integer>
+original\.call => return original.call
+[all]
+import com\.mojang\.blaze3d\.textures\.GpuTextureView; => import com.mojang.blaze3d.textures.GpuTexture;
+\bGpuTextureView\b => GpuTexture
+\bget(Color|Depth)TextureView\(\) => get$1Texture()
+import com\.mojang\.blaze3d\.buffers\.GpuBufferSlice; =>
+\bGpuBufferSlice\b => Uniforms.Values
+RenderSystem\.bindDefaultUniforms\(pass\); =>
+pass\.setUniform\("DynamicTransforms", values\) => values.give(pass)
+createRenderPass\(\(\) -> (name|"[^"]+"), => createRenderPass(
+RenderPipelines\.MATRICES_FOG_SNIPPET => Uniforms.FOG
+RenderPipelines\.MATRICES_PROJECTION_SNIPPET => Uniforms.PLAIN
+DefaultVertexFormat\.EMPTY => Uniforms.NOTHING
+createTexture\(("[^"]+"), GpuTexture\.USAGE_COPY_DST => createTexture($1,
+^\s*\| GpuTexture\.USAGE_TEXTURE_BINDING, =>
+RenderSystem\.getDevice\(\)\.createTextureView\(texture\) => texture
+\bGpuBuffer\.USAGE_VERTEX\b => com.mojang.blaze3d.buffers.BufferType.VERTICES, com.mojang.blaze3d.buffers.BufferUsage.STATIC_WRITE
+\bGpuBuffer\.USAGE_INDEX\b => com.mojang.blaze3d.buffers.BufferType.INDICES, com.mojang.blaze3d.buffers.BufferUsage.STATIC_WRITE
+import org\.joml\.Matrix3x2fStack; =>
+\bgraphics\.drawString\(font, styled\(text, bold\), x, y - 1, argb, false\); => FlatPose.write(graphics, font, styled(text, bold), x, y - 1, argb);
+\bMatrix3x2fStack\b => com.vinixy.vista.fabric.FlatPose
+\b((?:\w+\.)*graphics)\.pose\(\) => com.vinixy.vista.fabric.FlatPose.of($1)
+\b((?:\w+\.)*graphics)\.nextStratum\(\) => FlatPose.next($1)
+RenderPipelines\.GUI_TEXTURED\b => net.minecraft.client.renderer.RenderType::guiTextured
+RenderPipelines\.CROSSHAIR\b => net.minecraft.client.renderer.RenderType::crosshair
+= (.*[wW]indow(?:\(\))?)\.getGuiScale\(\); => = (int) $1.getGuiScale();
+this\(graphics, gear, (.*)\.getGuiScale\(\)\); => this(graphics, gear, (int) $1.getGuiScale());
+import net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.(HudElement|HudElementRegistry); =>
+import net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.hud\.VanillaHudElements; => import net.fabricmc.fabric.api.client.rendering.v1.IdentifiedLayer;
+\bVanillaHudElements\b => IdentifiedLayer
+import net\.fabricmc\.fabric\.api\.client\.rendering\.v1\.SpecialGuiElementRegistry; =>
+import net\.minecraft\.client\.renderer\.fog\.environment\..*; =>
+import net\.minecraft\.client\.gui\.render\..*; =>
+^.*\bstate\.(setAnimated|appendModelIdentityElement)\(.*\);$ =>
+\bstate\.item\.getModelBoundingBox\(\) => com.vinixy.vista.fabric.mixin.OldBoxAccessor.vista\$box(state.item)
+[GuiCanvas]
+ScreenRectangle clip = graphics\.scissorStack\.peek\(\); => ScreenRectangle clip = OldScreen.clip();
+new ScreenRectangle\(x, y, width, height\)\.transformAxisAligned\(.*\); => FlatPose.place(graphics, x, y, width, height);
+clip\.intersects\(place\) => clip.intersection(place) != null
+[MenuStage]
+canvas\.graphics\.scissorStack\.peek\(\) => OldScreen.clip()
+canvas\.graphics\.guiRenderState\.submitPicturesInPictureState\( => MenuScene.draw(canvas.graphics, 
+^.*SpecialGuiElementRegistry\.register\(.*$ =>
+[SkinFont]
+import net\.minecraft\.client\.gui\.screens\.inventory\.BookSignScreen; =>
+screen instanceof BookEditScreen \|\| screen instanceof BookSignScreen => screen instanceof BookEditScreen
+[Gliding]
+pose\.scale\(1 \+ 0\.14F \* up\); => pose.scale(1 + 0.14F * up, 1 + 0.14F * up);
+[WeaponSkins WeaponKnife]
+implements (\w*SpecialModelRenderer(?:<\w+>)?) \{ => implements $1, Extents {
+^\s*original\.getExtents\(out\);$ =>
+[Sampler]
+picture\.texture\(\) => picture
+[SkyModel]
+pass\.drawIndexed\(0, (.*), 1\); => pass.drawIndexed($1);
+[SkyTexture]
+sizes\[0\]\.getHeight\(\), 1,$ => sizes[0].getHeight(),
+encoder\.writeToTexture\(texture, sizes\[i\], i, 0, => encoder.writeToTexture(texture, sizes[i], i,
+[BlockMap]
+Surfaces\.SIZE, 1, 1\); => Surfaces.SIZE, 1);
+writeToTexture\(texture, tile, 0, 0, => writeToTexture(texture, tile, 0,
+[OutfitWear]
+texture\.getPixels\(\), 0, 0, 0, top => texture.getPixels(), 0, 0, top
+[MirrorTexture]
+^.*\btextureView = .*$ =>
+# A picture is told how smooth it is each time it is drawn, but ours know that themselves.
+^    MirrorTexture\(RenderTarget world\) \{$ =>     @Override public void setFilter(boolean smooth, boolean sizes) { } MirrorTexture(RenderTarget world) {
+[Pictures]
+^        Sampled\(String label, NativeImage image, boolean smooth\) \{$ =>     @Override public void setFilter(boolean smooth, boolean sizes) { } Sampled(String label, NativeImage image, boolean smooth) {
+[RenderSetup]
+TextureStateShard\(setup\.picture, false\) => TextureStateShard(setup.picture, net.minecraft.util.TriState.DEFAULT, false)
+[SkyValue]
+level\(camera\)\.dimensionType\(\)\.cloudHeight\(\)\.orElse\(192\) => level(camera).effects().getCloudHeight()
+[EffectsLayer]
+view\.position\(\) => view.getPosition()
+[WorldLook]
+chain\.process\(minecraft\.getMainRenderTarget\(\), memory\) => chain.process(minecraft.getMainRenderTarget(), memory, null)
+[FeelRainMixin FeelSkyTimeMixin]
+@Mixin\(\{net\.minecraft\.client\.renderer\.LevelRenderer\.class.*$ => @Mixin({net.minecraft.client.renderer.LevelRenderer.class})
+
+[FriendsTest OwnCapeTest PlayTestClose PlayTestSuit]
+^.*Attributes\.CAMERA_DISTANCE\).*$ =>
+[WeaponTestPlay]
+return state\.getModelIdentity\(\); => return Identity.of(state);
+[PlayTestPvp]
+p\.hurtServer\(p\.level\(\), => p.hurtServer((net.minecraft.server.level.ServerLevel) p.level(),
+
+[*.json]
+"OldPictureMixin", =>
+"OldLayersMixin", =>
+"SkinTextMixin", =>
+"SkinGuiMixin", =>
+"OldHandsMixin" => "OldHandsMixin", "OldTargetMixin", "OldBoxAccessor"
+minecraft:post/blit => vista:post/shown
+^            "uniforms": \{ => "uniforms": [
+^                "\w+Config": \[ =>
+^                \]$ =>
+^            \}$ => ]
+"value": ([-\d.]+) \} => "values": [ $1 ] }
+"value": \[ => "values": [
+
+[*.vsh *.fsh]
+^.moj_import <minecraft:dynamictransforms\.glsl> => #moj_import <vista:values.glsl>
+^.moj_import <minecraft:fog\.glsl> => #moj_import <vista:haze.glsl>
+^.moj_import <minecraft:projection\.glsl> => uniform mat4 ProjMat;
+[bright.fsh mood.fsh spread.fsh]
+^layout\(std140\) uniform \w+ \{ =>
+^\};$ =>
+^    (vec\d|float) (\w+);$ => uniform $1 $2;

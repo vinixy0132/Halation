@@ -3,7 +3,7 @@
 
 import { PANELS, answered, card, download, install, note, shorter, shown, update, welcome } from "./cards.js";
 import { COMMANDS, HELP, INVITE, KINDS, LOG, PAGE, PINGS } from "./texts.js";
-import { TEAM, answers, clean, form, start, team } from "./tickets.js";
+import { TEAM, answers, clean, form, history, start, team, transcript } from "./tickets.js";
 
 const API = "https://discord.com/api/v10";
 const ONLY_YOU = 64;
@@ -68,14 +68,14 @@ async function answer(call, env, context) {
     return { type: 5, data: { flags: ONLY_YOU } };
   }
   if (call.type === 3 && call.data.custom_id.startsWith("close:")) {
-    const owner = call.data.custom_id.slice(6);
+    const [owner, kind] = call.data.custom_id.slice(6).split(":");
     if (call.member.user.id !== owner && !team(call.member)) {
       return only("Only the team and the person who opened it can close a ticket.");
     }
     if (call.channel?.thread_metadata?.archived) {
       return only("This ticket is closed already.");
     }
-    context.waitUntil(close(call, owner, env));
+    context.waitUntil(close(call, owner, kind, env));
     return { type: 5 };
   }
   switch (call.data.name) {
@@ -90,6 +90,9 @@ async function answer(call, env, context) {
     case "post":
       // Fetching a picture takes longer than the three seconds Discord waits for an answer.
       context.waitUntil(post(call, env));
+      return { type: 5, data: { flags: ONLY_YOU } };
+    case "greet":
+      context.waitUntil(greeted(call, env));
       return { type: 5, data: { flags: ONLY_YOU } };
     case "help": {
       return show(card(answered(HELP[call.data.options[0].value])), env);
@@ -129,6 +132,26 @@ async function post(call, env) {
     done = "That did not work, nothing was posted. Can the bot write in that channel?";
   }
   await reply(call, done, env);
+}
+
+/** For someone who came while the bot was away. */
+async function greeted(call, env) {
+  const user = call.data.resolved.users[call.data.options[0].value];
+  let done = `**${clean(user)}** was greeted.`;
+  try {
+    await greet(user, env);
+  } catch (e) {
+    console.error("greet", e.message);
+    done = "That did not work, nobody was greeted. Can the bot write in #welcome?";
+  }
+  await reply(call, done, env);
+}
+
+async function greet(user, env) {
+  const { id } = (await channels(env)).find((c) => c.name === "welcome");
+  const message = await fill(card(welcome(user.id, face(user))), env);
+  message.allowed_mentions = { users: [user.id] };
+  await discord(env, "POST", `/channels/${id}/messages`, message);
 }
 
 /** The answer to something that took longer than three seconds. */
@@ -174,18 +197,39 @@ async function opened(call, env) {
   await reply(call, done, env);
 }
 
-async function close(call, owner, env) {
+async function close(call, owner, kind, env) {
   const name = clean(call.member.user);
+  const ticket = ticketLink(call.channel?.name ?? "a ticket", call.channel_id, env);
   try {
     // First the words, because a closed ticket takes no more messages.
     await reply(call, `Closed by **${name}**. You can still read it. If there is more, open a new ticket.`, env);
     await discord(env, "PATCH", `/channels/${call.channel_id}`, { archived: true, locked: true });
     await link(env).fetch(`https://link/ticket?user=${owner}`, { method: "DELETE" });
-    await tellTeam(`**${name}** closed ${ticketLink(call.channel?.name ?? "a ticket", call.channel_id, env)}.`, env);
   } catch (e) {
     console.error("close", e.message);
-    await reply(call, "That did not work, the ticket is still open. Please try again in a minute.", env);
+    return reply(call, "That did not work, the ticket is still open. Please try again in a minute.", env);
   }
+  let missing = "";
+  try {
+    await copy(call, owner, kind, ticket, env);
+  } catch (e) {
+    console.error("transcript", e.message);
+    missing = " The transcript did not work, but the ticket can still be read.";
+  }
+  await tellTeam(`**${name}** closed ${ticket}.${missing}`, env);
+}
+
+/** Puts what was written in a ticket into the channel for transcripts, which only the team can see. */
+async function copy(call, owner, kind, ticket, env) {
+  const { id } = (await channels(env)).find((c) => c.name === "transcripts");
+  const messages = await history(discord, env, call.channel_id);
+  const about = KINDS[kind]?.label ?? "Something else";
+  const name = call.channel?.name ?? "ticket";
+  const number = /\d+/.exec(name)?.[0] ?? call.channel_id;
+  await discord(env, "POST", `/channels/${id}/messages`, {
+    content: `${ticket} from <@${owner}>: ${about}\n-# ${messages.length} messages, closed by <@${call.member.user.id}> <t:${Math.floor(Date.now() / 1000)}:f>. Pictures and files are in the ticket.`,
+    allowed_mentions: { parse: [] },
+  }, [new Blob([transcript(`${name}: ${about}`, messages)], { type: "text/plain" }), `ticket-${number}.txt`]);
 }
 
 /** Discord's own mention of a closed thread turns into "unknown-channel" after a while, so the name stays with the link. */
@@ -453,18 +497,15 @@ export class Link {
   /** Greets who is new, and tells the team who came and went. */
   async member({ user }, came) {
     const env = this.env;
-    const all = await channels(env);
-    const to = (name) => `/channels/${all.find((c) => c.name === name).id}/messages`;
+    const { id: log } = (await channels(env)).find((c) => c.name === "mod-log");
     const name = clean(user);
     if (came && !user.bot) {
-      const { approximate_member_count: count } = await discord(env, "GET", `/guilds/${env.GUILD}?with_counts=true`);
-      const message = await fill(card(welcome(user.id, face(user), count)), env);
-      message.allowed_mentions = { users: [user.id] };
-      await discord(env, "POST", to("welcome"), message);
+      // The team hears of it even when the greeting fails.
+      await greet(user, env).catch((e) => console.error("greet", e.message));
     }
     // The first bits of an id are the time it was made, in milliseconds since 2015.
     const made = Math.floor(Number((BigInt(user.id) >> 22n) + 1420070400000n) / 1000);
-    await discord(env, "POST", to("mod-log"), {
+    await discord(env, "POST", `/channels/${log}/messages`, {
       content: `**${name}** (${user.username.replaceAll("_", "\\_")}) ${came ? "joined" : "left"}. Account made <t:${made}:R>.`,
       allowed_mentions: { parse: [] },
     });

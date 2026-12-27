@@ -11,10 +11,10 @@ const GUILD = "77";
 const ROLE_LIST = [...PINGS, "Minecraft 1.21.11", "Minecraft 26.3"].map((name, i) => ({ name, id: String(100 + i), permissions: "0" }))
   .concat({ name: "Developer", id: "997", permissions: "8" }, { name: "Helper", id: "996", permissions: "17179869184" }, { name: "Moderator", id: "999", permissions: "8" }, { name: "Minecraft 1.0", id: "998", permissions: "8" });
 const CHANNELS = ["announcements", "roles", "changelog", "older-versions", "bug-reports", "download", "welcome", "mod-log", "sneak-peeks", "how-to-install",
-  "rules", "general", "help", "ideas", "faq", "start-here", "known-bugs", "presets", "screenshots"].map((name, i) => ({ name, id: String(200 + i) }));
+  "rules", "general", "help", "ideas", "faq", "start-here", "known-bugs", "presets", "screenshots", "transcripts"].map((name, i) => ({ name, id: String(200 + i) }));
 const LINES = ["╭╴", "├╴", "╰╴", ""];
 
-let calls, release, games, extra, wardrobe, refuse, watched, threads, keeper;
+let calls, release, games, extra, wardrobe, refuse, watched, threads, keeper, written;
 const env = {
   PUBLIC_KEY, GUILD, APP: "55", DISCORD_TOKEN: "test-token",
   LINK: { idFromName: (name) => name, get: () => ({ fetch: async (url, options) =>
@@ -25,7 +25,7 @@ const env = {
 /** Stands in for Discord, GitHub and the gateway. */
 let time = 1_800_000_000_000;
 beforeEach(() => {
-  calls = []; release = "0.9.0"; games = ["26.3", "1.21.11"]; extra = []; wardrobe = 200; refuse = () => null; watched = null; threads = {};
+  calls = []; release = "0.9.0"; games = ["26.3", "1.21.11"]; extra = []; wardrobe = 200; refuse = () => null; watched = null; threads = {}; written = [];
   keeper = makeLink().link;
   // What the bot remembers for five minutes is old again for every test.
   time += 3_600_000;
@@ -63,7 +63,11 @@ beforeEach(() => {
     if (host === "cdn.test") return new Response("picture");
     if (pathname.endsWith("/roles") && call.method === "GET") return Response.json([...ROLE_LIST, ...extra]);
     if (pathname.endsWith("/roles")) { extra.push({ ...call.body, id: String(500 + extra.length) }); return Response.json(extra.at(-1)); }
-    if (pathname === "/api/v10/guilds/77") return Response.json({ approximate_member_count: 12 });
+    if (/\/channels\/9\d{3}\/messages$/.test(pathname) && call.method === "GET") {
+      const { searchParams: ask } = new URL(url);
+      const from = written.findIndex((m) => m.id === ask.get("before")) + 1;
+      return Response.json(written.slice(from, from + Number(ask.get("limit"))));
+    }
     if (pathname.endsWith("/emojis")) return Response.json([{ id: "31", name: "download" }]);
     if (pathname.endsWith("/channels")) return Response.json(CHANNELS.map((c, i) => ({ ...c, name: LINES[i % 4] + c.name })));
     if (call.method === "PUT" && /\/(thread-)?members\//.test(pathname) || call.method === "DELETE") return new Response(null, { status: 204 });
@@ -134,7 +138,7 @@ test("answers Discord's check and turns away what is not signed", async () => {
 });
 
 test("every command has an answer that Discord takes and that pings nobody", async () => {
-  for (const { name, options } of COMMANDS.filter((c) => c.name !== "post" && c.name !== "ticket")) {
+  for (const { name, options } of COMMANDS.filter((c) => !["post", "ticket", "greet"].includes(c.name))) {
     for (const { value } of options?.[0].choices ?? [{}]) {
       const data = await command(name, value && [{ name: "topic", value }]);
       if (name === "invite") {
@@ -257,8 +261,9 @@ test("one open ticket for each person", async () => {
   assert.equal((await press()).type, 9);
 });
 
+const end = (member, archived = false, id = "close:9:crash") => ask({ type: 3, member, channel_id: "9000", channel: { name: "ticket 1 Annx", thread_metadata: { archived } }, data: { custom_id: id } });
+
 test("the person and the team can close a ticket, nobody else", async () => {
-  const end = (member, archived = false) => ask({ type: 3, member, channel_id: "9000", channel: { name: "ticket 1 Annx", thread_metadata: { archived } }, data: { custom_id: "close:9" } });
   await fillIn();
   assert.match((await end(person("10", "Ben"))).data.content, /Only the team/);
   assert.equal(threads["9000"].archived, false);
@@ -273,6 +278,64 @@ test("the person and the team can close a ticket, nobody else", async () => {
   assert.equal(said("mod-log").at(-1).content, `**Annx** closed [ticket 1 Annx](https://discord.com/channels/${GUILD}/9000).`);
   assert.equal(await keeper.store.get("ticket 9"), undefined);
   assert.match((await end(ANN, true)).data.content, /closed already/);
+});
+
+const line = (id, more) => ({ id: String(id), type: 0, timestamp: "2026-12-27T10:30:15.123000+00:00", author: { id: "9", username: "ann_x", global_name: "Ann" }, content: "", ...more });
+
+test("a closed ticket leaves a transcript for the team that pings nobody", async () => {
+  await fillIn("crash", "It closes", "1.21.11");
+  const opening = { ...inTicket("9000")[0], content: "" };
+  written = [
+    line(6, { content: "Closed by **Dan**." }),
+    line(5, { attachments: [{ filename: "crash.txt" }], content: "" }),
+    line(4, { type: 6 }),
+    line(3, { content: "<@9> try <a:wave:123> this, <@55>", edited_timestamp: "2026-12-27T10:40:00+00:00", mentions: [{ id: "9", username: "ann_x", global_name: "Ann" }] }),
+    line(2, {}),
+    line(1, { ...opening, author: { id: "55", username: "Halation" } }),
+  ];
+  assert.match(opening.components[0].components.at(-1).components[0].custom_id, /^close:9:crash$/);
+  await end(person("11", "Dan", "8"));
+  const [form] = said("transcripts");
+  const { content, allowed_mentions: pings } = JSON.parse(form.get("payload_json"));
+  assert.match(content, /^\[ticket 1 Annx\]\(https:\/\/discord\.com\/channels\/77\/9000\) from <@9>: The game crashes\n-# 5 messages, closed by <@11> <t:\d+:f>/);
+  assert.deepEqual(pings, { parse: [] });
+  assert.equal(form.get("files[0]").name, "ticket-1.txt");
+  const text = await form.get("files[0]").text();
+  assert.ok(text.startsWith("ticket 1 Annx: The game crashes\nAll times are UTC.\n\n[2026-12-27 10:30] Halation\nTicket 1\n"), text);
+  assert.ok(text.includes("\nIt closes\n1.21.11\n"), text);
+  assert.ok(text.includes("[2026-12-27 10:30] Ann (edited)\n@Ann try :wave: this, <@55>\n"), text);
+  assert.ok(text.includes("Ann\n[nothing that can be shown as text]\n") && text.includes("Ann\n[file: crash.txt]\n"), text);
+  assert.ok(text.indexOf("It closes") < text.indexOf("try :wave:") && text.endsWith("Closed by Dan.\n"));
+});
+
+test("a long ticket is written down whole", async () => {
+  await fillIn();
+  written = Array.from({ length: 250 }, (_, i) => line(1000 - i, { content: `line ${1000 - i}` }));
+  await end(ANN);
+  const text = await said("transcripts")[0].get("files[0]").text();
+  assert.deepEqual([...text.matchAll(/^line (\d+)$/gm)].map((m) => Number(m[1])), Array.from({ length: 250 }, (_, i) => 751 + i));
+  assert.equal(calls.filter((c) => c.method === "GET" && c.path.endsWith("/9000/messages")).length, 3);
+});
+
+test("a ticket closes without a transcript when that fails, and the team hears of it", async () => {
+  await fillIn();
+  refuse = ({ method, path }) => method === "POST" && path.includes(`/${at("transcripts")}/`) && Response.json({}, { status: 403 });
+  await end(ANN, false, "close:9");
+  assert.equal(threads["9000"].locked, true);
+  assert.match(told(), /^Closed by/);
+  assert.match(said("mod-log").at(-1).content, /closed \[ticket 1 Annx\].*transcript did not work/);
+});
+
+test("the team can greet someone by hand", async () => {
+  const greet = () => ask({ type: 2, data: { name: "greet", options: [{ name: "who", value: "10" }], resolved: { users: { 10: { id: "10", username: "ben", avatar: "abc" } } } } });
+  assert.deepEqual(await greet(), { type: 5, data: { flags: 64 } });
+  assert.match(checked(said("welcome")[0]), /Welcome, <@10>/);
+  assert.deepEqual(said("welcome")[0].allowed_mentions, { users: ["10"] });
+  assert.match(told(), /\*\*ben\*\* was greeted/);
+  refuse = ({ method, path }) => method === "POST" && path.includes(`/${at("welcome")}/`) && Response.json({}, { status: 403 });
+  await greet();
+  assert.match(told(), /nobody was greeted/);
+  assert.equal(COMMANDS.find((c) => c.name === "greet").default_member_permissions, "0");
 });
 
 test("a ticket that fails halfway leaves nothing behind and says so", async () => {
@@ -529,7 +592,7 @@ test("greets a new member once and tells the team", async () => {
   await socket.get(0, { guild_id: GUILD, user }, { s: 2, t: "GUILD_MEMBER_ADD" });
   assert.equal(store.kept.get("session").last, 2);
   const [hello] = said("welcome");
-  assert.match(checked(hello), new RegExp(`<@${user.id}>[^]*Member 12`));
+  assert.match(checked(hello), new RegExp(`^## Welcome, <@${user.id}>[^]*\\[Get the mod\\]`));
   assert.deepEqual(hello.allowed_mentions, { users: [user.id] });
   assert.match(hello.components[0].components[0].accessory.media.url, /embed\/avatars\/[0-5]\.png$/);
   assert.match(said("mod-log")[0].content, /^\*\*Some xy\*\* \(some\\_one\) joined\. Account made <t:1798\d{6}:R>/);
@@ -538,6 +601,9 @@ test("greets a new member once and tells the team", async () => {
   await socket.get(0, { guild_id: "1", user }, { s: 5, t: "GUILD_MEMBER_ADD" });
   assert.equal(said("welcome").length, 1);
   assert.deepEqual(said("mod-log").map((m) => / (joined|left)\./.exec(m.content)[1]), ["joined", "left", "joined"]);
+  refuse = ({ method, path }) => method === "POST" && path.includes(`/${at("welcome")}/`) && Response.json({}, { status: 403 });
+  await socket.get(0, { guild_id: GUILD, user }, { s: 6, t: "GUILD_MEMBER_ADD" });
+  assert.equal(said("mod-log").length, 4);
 });
 
 test("long notes are cut at a line, versions are compared as numbers", () => {

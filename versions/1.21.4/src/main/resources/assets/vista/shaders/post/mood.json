@@ -1,0 +1,19 @@
+{
+    "vertex": "vista:post/whole_picture",
+    "fragment": "vista:post/mood",
+    "samplers": [
+        { "name": "InSampler" },
+        { "name": "NearSampler" },
+        { "name": "WideSampler" }
+    ],
+    "uniforms": [
+        { "name": "OutSize", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
+        { "name": "Contrast", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Saturation", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "KeepRed", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Shadows", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "Highlights", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "Glow", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] },
+        { "name": "Corners", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] }
+    ]
+}

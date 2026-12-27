@@ -2,9 +2,9 @@
 
 A Cloudflare Worker in the Halation account. It costs nothing and runs all the time.
 
-- `/download`, `/install`, `/help`, `/ticket`, `/status`, `/invite` for everyone, `/post` for the team.
-- Private help: the button in #help, the one under an answer of `/help` and `/ticket` open a short form. The answers start a private thread in #help that only its writer and the team can see, with a ping for Developer, Moderator and Helper. One open ticket for each person. "Close ticket" locks it, nothing is deleted. #mod-log gets a line for each one opened and closed.
-- Greets new members in #welcome and tells the team in #mod-log who came and went.
+- `/download`, `/install`, `/help`, `/ticket`, `/status`, `/invite` for everyone, `/post` and `/greet` for the team.
+- Private help: the button in #help, the one under an answer of `/help` and `/ticket` open a short form. The answers start a private thread in #help that only its writer and the team can see, with a ping for Developer, Moderator and Helper. One open ticket for each person. "Close ticket" locks it, nothing is deleted. #mod-log gets a line for each one opened and closed, and #transcripts, which only the team can see, a text file with everything that was written.
+- Greets new members in #welcome and tells the team in #mod-log who came and went. `/greet` does it by hand for someone who joined while the bot was away.
 - Looks at the GitHub releases every two minutes. A new one is announced in #announcements with a ping for "Update pings", and #changelog and #download follow by themselves, with a button for each Minecraft version.
 - Keeps one designed post with a banner in each information channel: start here, rules, roles, help, download and so on. When a text in `cards.js` changes, it corrects its post after the next deploy instead of writing a new one.
 - Hands out roles through the buttons in #roles. Roles for new Minecraft versions are made by the bot.
@@ -20,7 +20,7 @@ The channels are found by the last part of their names, after the line, so `â•­â
 
 ## Rights
 
-The role of the bot needs Manage Threads. In #help it may also send messages and create private threads, while members may only write inside their ticket. Whoever has Manage Threads there sees every ticket, so give it to nobody outside the team.
+The role of the bot needs Manage Threads, and Attach Files in #transcripts. On the bot's page in the Developer Portal two switches under "Privileged Gateway Intents" have to be on: Server Members for the greetings, and Message Content, or the transcripts are empty. In #help it may also send messages and create private threads, while members may only write inside their ticket. Whoever has Manage Threads there sees every ticket, so give it to nobody outside the team.
 
 ## Limits
 

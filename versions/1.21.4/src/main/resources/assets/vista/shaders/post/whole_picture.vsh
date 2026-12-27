@@ -1,0 +1,13 @@
+#version 150
+
+// The game hands over the corners in pixels here.
+in vec3 Position;
+
+uniform vec2 OutSize;
+
+out vec2 texCoord;
+
+void main() {
+    texCoord = Position.xy / OutSize;
+    gl_Position = vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
+}

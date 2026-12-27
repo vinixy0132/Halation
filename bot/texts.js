@@ -52,10 +52,10 @@ export const TICKET = {
   text: "What happened?",
   hint: "What you did, and what you saw. Never write down a password.",
   versions: "Your versions",
-  example: "Minecraft 1.21.11, Halation 0.10.0",
+  example: "Minecraft 1.21.11, Halation 0.12.0",
   open: "Open a ticket",
   close: "Close ticket",
-  private: "Only you and the team can see this. Write more here at any time, you get an answer in this ticket.",
+  private: "Only you and the team can see this. Write more here at any time, you get an answer in this ticket. When it is closed, the team keeps a copy of it.",
 };
 
 export const FAQ = [
@@ -104,6 +104,12 @@ export const COMMANDS = [
   { name: "ticket", description: "Get help from the team in private" },
   { name: "status", description: "See whether Halation's server is up and which version is the newest" },
   { name: "invite", description: "Get the link to this server" },
+  {
+    name: "greet",
+    description: "Greet someone in #welcome who joined without a greeting (team only)",
+    default_member_permissions: "0",
+    options: [{ type: 6, name: "who", description: "The person", required: true }],
+  },
   {
     name: "post",
     description: "Post something as the bot (team only)",

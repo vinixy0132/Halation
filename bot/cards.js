@@ -17,11 +17,11 @@ const click = (label, id, style = 2) => ({ type: 2, style, label, custom_id: id 
 const beside = (content, accessory) => ({ type: 9, components: [text(content)], accessory });
 const folded = (items) => ({ type: 24, items });
 
-/** Discord takes five buttons in a row. */
-function rows(buttons) {
+/** Discord takes five buttons in a row, but wraps them when they are too wide for the card. */
+function rows(buttons, each = 5) {
   const out = [];
-  for (let i = 0; i < buttons.length; i += 5) {
-    out.push({ type: 1, components: buttons.slice(i, i + 5) });
+  for (let i = 0; i < buttons.length; i += each) {
+    out.push({ type: 1, components: buttons.slice(i, i + each) });
   }
   return out;
 }
@@ -32,7 +32,7 @@ export const card = (parts, after = []) => ({
 
 export const note = (content) => card([text(content)]);
 
-const files = ({ version, games }) => rows(games.map((game) => open(`Minecraft ${game}`, jar(game, version), "download")));
+const files = ({ version, games }) => rows(games.map((game) => open(`Minecraft ${game}`, jar(game, version), "download")), 3);
 
 export const download = (now) => [
   text(`## Halation ${now.version}\nPick your version of Minecraft. The file goes into your mods folder.`),
@@ -77,7 +77,7 @@ export const PANELS = {
     ...rows(wanted.filter((name) => PINGS.includes(name)).map(pick)),
     gap,
     text("**Minecraft version**\nShows others what you play."),
-    ...rows(wanted.filter((name) => !PINGS.includes(name)).map(pick)),
+    ...rows(wanted.filter((name) => !PINGS.includes(name)).map(pick), 4),
   ],
   faq: () => [
     banner("faq"),
@@ -108,8 +108,9 @@ export const PANELS = {
     ...rows([open("Everything in detail", `${PAGE}/releases`)]),
   ],
   welcome: () => [
-    banner("welcome"),
-    text("Everyone who joins gets greeted here. New to Halation? {start-here} shows you around."),
+    banner("greeting"),
+    text("Halation is a visual client for Minecraft, with capes, wings, knives, skies and more. Have a look around, get the mod and say hello in {general}."),
+    ...rows([open("Start here", "{#start-here}"), open("Rules", "{#rules}"), open("Get the mod", "{#download}", "download")]),
   ],
   "sneak-peeks": () => [
     banner("sneak"),
@@ -159,7 +160,7 @@ export const ticket = (user, number, { kind }) => {
     line,
     text(`${ask}\n${TICKET.private}`),
     ...(help ? [folded([{ label: "Try this while you wait", components: [text(HELP[help][1])] }])] : []),
-    ...rows([click(TICKET.close, `close:${user}`)]),
+    ...rows([click(TICKET.close, `close:${user}:${kind}`)]),
   ];
 };
 
@@ -183,12 +184,13 @@ export const update = ({ version }, notes) => [
   ...rows([open("Download", "{#download}", "download"), open("All changes", `${PAGE}/releases/tag/v${version}`)]),
 ];
 
-export const welcome = (user, face, count) => [
+export const welcome = (user, face) => [
   {
     type: 9,
-    components: [text(`## Welcome to Halation\n<@${user}> is here. Get the mod in {download}, pick your pings in {roles} and say hello in {general}.`), text(`-# Member ${count}`)],
+    components: [text(`## Welcome, <@${user}>`), text("Good to have you here. Get the mod, pick your pings and say hello in {general}.")],
     accessory: { type: 11, media: { url: face } },
   },
+  ...rows([open("Start here", "{#start-here}"), open("Get the mod", "{#download}", "download"), open("Pick roles", "{#roles}")]),
 ];
 
 /** A post of the team, with a picture that is uploaded with it. */

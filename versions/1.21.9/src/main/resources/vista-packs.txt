@@ -1,0 +1,15 @@
+# The files of the texture packs that suit Minecraft 1.21.9, where they are not the same as for the newest version:
+# name, size, address on Modrinth and SHA-512. "none" means that there is no such file.
+CRYSTAL_VANILLA 921358 sn2HxtR3/versions/lhVeaYpc/Crystal%20Vanilla%20Tweaks%201.21.9-1.21.10%202.zip fc3f71fcfbb11cb9456ca9da4db70fdeeb945c8c90c6891b4a1e57d1d48bc8f9a4ca7595d90c5eee91099abe69f0a1d9625cd3ac978f96cecb08d79f52d841ae
+DRIPPED 369452 r1IbSpu7/versions/2zvbrSdY/Dripped%20PvP%201.21.9-1.21.10.zip 18e9ee2a5469ac4bc21baebb380533f07ec4caf07aea85bf5998518fe76e88478e64c2045b94fe17b7cb04cafa784fe6d56b7879d4ad01129997db64c2bac8b5
+LOW_MACE 62687 pEFVyTpN/versions/753aZvlh/Low%20Mace.zip c6c5e0953f037686090476791b3933d98216a0c8b3a1206ada96f4d8296d67cad9380924401d3fc61e857ca8dc0647452ab9026c346a35a6d8c67d15b2002966
+DUCKIES_CART none
+UKIAS_SPEARS none
+SPEARS_OVERHAUL none
+SPEARS_3D none
+NETHERITE_POT 554488 3sXwJldG/versions/sArUtRb7/Nethpot%20Basics%201.21.9-1.21.10.zip 63c246a8be2c6a4b5ab6ced2ce7a0f0acbcc6b143ba573031d7098255c8e661d5dc596edf3faabfe41aa58cf82d08ad0713ea79ad49b681c394ca412eceed85c
+NETHPOT_PLUS none
+UHC_BASICS 184927 ZGb6KS4O/versions/lEzNZLg7/UHC%20Basics%201.21.9-1.21.10.zip 59240c1d00ff61e3ecee4bb7adae46878f58dd8ba10014b24c1e5bac823989e079cdf93baafa79f2082796975863d0e4875178935b3c7e313aaecc7cb4f5861d
+SMP_BASICS 405277 xF16hku7/versions/mNMXduZX/SMP%20Basics%201.21.9-1.21.10.zip 6de98f1d7bb43407863e12085b3504fb560584ee72d600df9e3d359cd522b7b1b9951a3cab2beea40ed9a0078db14fcab5530e939432e9c88a658d06f38fdf26
+LUMIN 179861 ouUGdscQ/versions/ECIaQzxW/%C2%A76%C2%A7lLumin%20%C2%A7b16x.zip d800c541e5f26a6f30a3ce471db2477270fc10f06e0b5848782834854c2a2be5ea1a5a7089fba2593bbeb3692401df1afa9381713572a0ba176c34379a9152b6
+BEDWARS_PLUS none

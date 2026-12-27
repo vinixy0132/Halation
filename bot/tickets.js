@@ -8,6 +8,10 @@ export const TEAM = ["Developer", "Moderator", "Helper"];
 /** Whoever may tidy up threads belongs to the team. */
 const MANAGE_THREADS = 1n << 34n;
 const WEEK = 10080;
+/** Messages people write, answers to them, and what comes from a command. The rest is "pinned a message" and the like. */
+const WRITTEN = new Set([0, 19, 20]);
+/** Discord hands out 100 messages at a time, and Cloudflare allows 50 requests for one click. */
+const PAGES = 20;
 
 export const team = (member) => (BigInt(member.permissions ?? 0) & (MANAGE_THREADS | 8n)) !== 0n;
 
@@ -58,3 +62,36 @@ export async function start({ discord, fill }, env, { channel, roles, user, numb
   }
   return thread.id;
 }
+
+/** Everything written in a ticket, the oldest first. */
+export async function history(discord, env, id) {
+  const all = [];
+  for (let page, i = 0; i < PAGES && (page?.length ?? 100) === 100; i++) {
+    page = await discord(env, "GET", `/channels/${id}/messages?limit=100${page ? `&before=${page.at(-1).id}` : ""}`);
+    all.push(...page);
+  }
+  return all.reverse().filter((m) => WRITTEN.has(m.type));
+}
+
+const when = (time) => new Date(time).toISOString().slice(0, 16).replace("T", " ");
+
+/** The words of a message without the marks for headings, quotes and bold. A designed one keeps its words in the parts of its card. */
+function spoken({ content, components = [], mentions = [], attachments = [], sticker_items: stickers = [] }) {
+  const card = components.filter((c) => c.type === 17).flatMap((c) => c.components).filter((c) => c.type === 10);
+  const names = new Map(mentions.map((user) => [user.id, clean(user)]));
+  return [
+    ...[content, ...card.map((c) => c.content)].filter(Boolean).map((words) => words
+      .replace(/^(#{1,3}|-#|>>>) /gm, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/<@!?(\d+)>/g, (mark, user) => names.has(user) ? `@${names.get(user)}` : mark)
+      .replace(/<a?(:\w+:)\d+>/g, "$1")),
+    ...attachments.map((a) => `[file: ${a.filename}]`),
+    ...stickers.map((s) => `[sticker: ${s.name}]`),
+  ].join("\n") || "[nothing that can be shown as text]";
+}
+
+/** A ticket as a text file, which Discord shows without a download. */
+export const transcript = (title, messages) => `${title}
+All times are UTC.
+
+${messages.map((m) => `[${when(m.timestamp)}] ${clean(m.author)}${m.edited_timestamp ? " (edited)" : ""}\n${spoken(m)}\n`).join("\n")}`;

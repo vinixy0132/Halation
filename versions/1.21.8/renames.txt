@@ -1,0 +1,106 @@
+# Before 1.21.9 the game drew entities, items and menus at once. SubmitNodeCollector in this folder stands in for the class of
+# that name, and EventScreen for menus that get their clicks and keys as events.
+import net\.minecraft\.client\.renderer\.SubmitNodeCollector; => import com.vinixy.vista.fabric.SubmitNodeCollector;
+import net\.minecraft\.client\.renderer\.OrderedSubmitNodeCollector; =>
+\bOrderedSubmitNodeCollector\b => SubmitNodeCollector
+Lnet/minecraft/client/renderer/SubmitNodeCollector; => Lnet/minecraft/client/renderer/MultiBufferSource;
+import net\.minecraft\.client\.input\..*; =>
+import com\.mojang\.blaze3d\.platform\.cursor\..*; =>
+import net\.minecraft\.network\.chat\.FontDescription; =>
+import net\.fabricmc\.fabric\.api\.resource\.v1\.ResourceLoader; =>
+\bAvatarRenderState\b => PlayerRenderState
+\bPlayerModelType\b => PlayerSkin.Model
+net\.minecraft\.world\.entity\.player\.PlayerSkin\.Model; => net.minecraft.client.resources.PlayerSkin;
+net\.minecraft\.world\.entity\.player\.PlayerSkin; => net.minecraft.client.resources.PlayerSkin;
+\bnew FontDescription\.Resource\((VistaClient\.id\("\w+"\))\) => $1
+\bFontDescription\.DEFAULT\b => Style.DEFAULT_FONT
+\bKeyMapping\.Category (?!CATEGORY) => String 
+ResourceLoader\.get\(PackType\.CLIENT_RESOURCES\)\.registerReloader\( => Reloads.register(
+(canvas\.)?graphics\.requestCursor\(CursorTypes\.\w+\); =>
+\bminecraft\.has(Shift|Control|Alt)Down\(\) => net.minecraft.client.gui.screens.Screen.has$1Down()
+\bItemOwner\b => LivingEntity
+world\.entity\.LivingEntity; => world.entity.LivingEntity;
+
+# The game's shader for whole pictures does not exist yet either.
+ResourceLocation\.withDefaultNamespace\("core/screenquad"\) => VistaClient.id("core/whole_screen")
+\bpass\.draw\(0, 3\) => WholeScreen.draw(pass)
+
+[MenuBase HudEditorScreen MenuScreen QuickWheel]
+extends Screen\b => extends EventScreen
+key\.matches\(event\) => key.matches(event.key(), event.scancode())
+key\.matchesMouse\(event\) => key.matchesMouse(event.button())
+[VistaClient]
+KeyMapping\.Category CATEGORY = KeyMapping\.Category\.register\(id\("main"\)\) => String CATEGORY = "key.category.vista.main"
+[ParticleCount]
+^.*COPPER_FIRE_FLAME.*$ =>
+[EntityBoxes]
+here\.last\(\)\.set\(last\); => here.mulPose(last.pose());
+[FeelHandMixin]
+pose\.last\(\)\.set\(before\); => pose.last().pose().set(before.pose()); pose.last().normal().set(before.normal());
+[SuitShell]
+state\.outlineColor => 0
+[SkinTone]
+\.body\(\)\.texturePath\(\) => .texture()
+[MenuStage]
+s\.lightCoords = 0xF000F0; =>
+[MenuPreview]
+canvas\.graphics\.getSprite\(ModelBakery\.FIRE_1\) => ModelBakery.FIRE_1.sprite()
+[WeaponKnife]
+public void submit\((net\.minecraft\.world\.item\.ItemDisplayContext context, PoseStack pose), SubmitNodeCollector collector, int light, int overlay, boolean foil, int outline\) \{ => public void render($1, net.minecraft.client.renderer.MultiBufferSource source, int light, int overlay, boolean foil) { SubmitNodeCollector.draw(source, collector -> submit(pose, collector, light, foil)); } private void submit(PoseStack pose, SubmitNodeCollector collector, int light, boolean foil) {
+[WeaponSkins]
+public void submit\(ItemDisplayContext context, PoseStack pose, SubmitNodeCollector collector, int light, => public void render(ItemDisplayContext context, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource source, int light,
+int overlay, boolean foil, int outline\) \{ => int overlay, boolean foil) { SubmitNodeCollector.draw(source, collector -> submit(pose, collector, light, overlay, foil)); } private void submit(PoseStack pose, SubmitNodeCollector collector, int light, int overlay, boolean foil) { int outline = 0;
+[WeaponLayerMixin]
+method = "submit" => method = "render"
+PoseStack pose, SubmitNodeCollector collector, int light, int overlay, int outline, => PoseStack pose, net.minecraft.client.renderer.MultiBufferSource source, int light, int overlay,
+vista\$shine\.submit\(pose, collector\) => SubmitNodeCollector.draw(source, collector -> vista\$shine.submit(pose, collector))
+[HandsRendererMixin]
+SubmitNodeCollector collector => net.minecraft.client.renderer.MultiBufferSource source
+WeaponHand\.beside\(pose, collector, side < 0, light\) => SubmitNodeCollector.draw(source, collector -> WeaponHand.beside(pose, collector, side < 0, light))
+[ToolsHandsMixin]
+float partial, PoseStack pose, SubmitNodeCollector collector, LocalPlayer => float partial, PoseStack pose, net.minecraft.client.renderer.MultiBufferSource.BufferSource collector, LocalPlayer
+SubmitNodeCollector collector => net.minecraft.client.renderer.MultiBufferSource collector
+
+[ElytraCapeMixin]
+method = "submit\( => method = "render(
+[FeelDropsMixin]
+method = "extractRenderState" => method = "render(Lnet/minecraft/world/level/Level;Lnet/minecraft/client/renderer/MultiBufferSource;IFLnet/minecraft/world/phys/Vec3;)V"
+[FeelItemMixin PvpCrystalMixin]
+"submit\((.*)Lnet/minecraft/client/renderer/state/CameraRenderState;\)V" => "render($1I)V"
+[FeelRainMixin FeelSkyTimeMixin]
+@Mixin\(\{SkyRenderer\.class => @Mixin({net.minecraft.client.renderer.LevelRenderer.class
+[PvpScreenMixin]
+MultiBufferSource buffers, TextureAtlasSprite sprite, => MultiBufferSource buffers,
+original\.call\(pose, buffers, sprite\) => original.call(pose, buffers)
+[SkinScreenMixin]
+renderWithTooltipAndSubtitles => renderWithTooltip
+[WorldFrameMixin]
+Lnet/minecraft/client/renderer/GameRenderer;extractCamera\(F\)V => Lnet/minecraft/client/Camera;setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V
+# Only newer versions turn the light around for a side that is seen from behind.
+[OutfitMesh]
+float seen = nx \* x\[0\].*$ => float seen = 1;
+[OutfitWear]
+mesh\.submit\(pose, collector, mesh\.(solid|sheer), (.*)\);$ => if (mesh.$1.size() > 0) { collector.submitCustomGeometry(pose, $2, OldSides.lit(mesh.$1, inPicture)); }
+mesh\.submit\(pose, collector, mesh\.casts::solid, => mesh.submit(pose, collector, OldSides.lit(mesh.casts::solid, inPicture),
+
+[*.json]
+minecraft:core/screenquad => vista:post/whole_picture
+"SkinLevelLoadingMixin", =>
+"ToolsPiecesMixin" => "ToolsPiecesMixin", "OldCrackMixin"
+"PvpBlastMixin", =>
+"AvatarRendererMixin" => "AvatarRendererMixin", "OldPictureMixin", "OldHandsMixin"
+
+# The tests
+[MenuSkinTest]
+CreateWorldScreen\.openFresh\(mc, \(\) -> mc\.setScreen\(title\)\) => CreateWorldScreen.openFresh(mc, title)
+[MenuSkinTestPlay PlayTestCorners]
+new ChatScreen\((".*?"), false\) => new ChatScreen($1)
+[PlayTestClean ToolsPlayTest]
+mc\.particleEngine\.clearParticles\(\) => mc.particleEngine.setLevel(mc.level)
+[PlayTestSuit]
+import net\.minecraft\.world\.entity\.Avatar; => import net.minecraft.client.player.AbstractClientPlayer;
+\bAvatar\b => AbstractClientPlayer
+getEntityRenderDispatcher\(\)\.extractEntity\(entity, 1\) => getEntityRenderDispatcher().getRenderer(entity).createRenderState(entity, 1)
+
+[*.vsh *.fsh]
+^.version 330 => #version 150
