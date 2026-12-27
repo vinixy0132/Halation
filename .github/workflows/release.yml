@@ -36,27 +36,7 @@ jobs:
             paper/build/libs/halation-share-"$version".jar
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
 
-  # Only once: 0.8.0 came out before its server plugin had been tested. Built from the code of 0.8.0.
-  plugin:
-    if: github.ref_type == 'branch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: v0.8.0
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-      - run: ./gradlew :paper:build
-      - name: Add the file
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload v0.8.0 paper/build/libs/halation-share-0.8.0.jar
-
   text:
-    needs: plugin
     if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
