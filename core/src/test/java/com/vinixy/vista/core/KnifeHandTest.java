@@ -59,11 +59,11 @@ class KnifeHandTest {
                 float[] still = part.all().clone();
                 double[] rest = KnifeHand.towards(knife, left);
                 double[] wrist = KnifeHand.wrist(knife, left);
-                assertFalse(hand.bend(left, rest.clone()));
+                assertFalse(hand.bend(left, rest.clone(), new double[5]));
                 double c = Math.cos(Math.toRadians(40));
                 double s = Math.sin(Math.toRadians(40));
                 double[] bent = {rest[0] * c - rest[1] * s, rest[0] * s + rest[1] * c, rest[2]};
-                assertTrue(hand.bend(left, bent));
+                assertTrue(hand.bend(left, bent, new double[5]));
                 int moved = 0;
                 for (int i : part.firsts()) {
                     double before = 0;
@@ -88,10 +88,95 @@ class KnifeHandTest {
                 double[] back = KnifeHand.back(knife, left, bent);
                 assertEquals(0, back[0] * bent[0] + back[1] * bent[1] + back[2] * bent[2], 0.01);
                 assertEquals(1, Math.hypot(Math.hypot(back[0], back[1]), back[2]), 1e-9);
-                assertTrue(hand.bend(left, rest));
+                assertTrue(hand.bend(left, rest, new double[5]));
                 for (int i : part.firsts()) {
                     assertEquals(still[i], part.all()[i], 1e-3F);
                 }
+            }
+        }
+    }
+
+    /** Every finger opens on its own, no bone gets longer, and closed it is exactly as it was made. */
+    @Test
+    void theFingersOpen() {
+        for (Knife knife : Knife.values()) {
+            for (boolean left : new boolean[] {false, true}) {
+                KnifeHand hand = KnifeHand.of(knife);
+                KnifeMesh.Part part = hand.part(left);
+                float[] still = part.all().clone();
+                double[] rest = KnifeHand.towards(knife, left);
+                double[][][] joints = FingerJoints.joints(knife, left);
+                int[] corners = new FingerJoints(part, knife, left, KnifeHand.wrist(knife, left)).corners();
+                for (int f = 0; f < 5; f++) {
+                    assertTrue(corners[f] > 80, knife + " finger " + f + " has " + corners[f]);
+                    double[] open = new double[5];
+                    open[f] = 1;
+                    assertTrue(hand.bend(left, rest, open));
+                    double tip = 0;
+                    double others = 0;
+                    for (int i : part.firsts()) {
+                        double moved = away(part.all(), i, new double[] {still[i], still[i + 1], still[i + 2]});
+                        double length = 0;
+                        for (int k = 3; k < 6; k++) {
+                            length += part.all()[i + k] * part.all()[i + k];
+                        }
+                        assertTrue(length > 0.3 && length < 1.1, knife + " " + f + " " + length);
+                        if (away(still, i, joints[f][3]) < 5) {
+                            tip = Math.max(tip, moved);
+                        }
+                        if (away(still, i, joints[(f + 2) % 4][3]) < 4 && f < 4) {
+                            others = Math.max(others, moved);
+                        }
+                    }
+                    assertTrue(tip > 9, knife + " finger " + f + " moves " + tip);
+                    assertEquals(0, others, 1e-3, knife + " finger " + f + " takes another one along");
+                    assertTrue(hand.bend(left, rest, new double[5]));
+                    for (int i : part.firsts()) {
+                        assertEquals(still[i], part.all()[i], 1e-4F);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The fingers of every move take part in it, and never jerk, whatever the picture rate is. */
+    @Test
+    void theFingersMoveSmoothly() {
+        for (Knife knife : Knife.values()) {
+            for (Inspect.Style style : new Inspect.Style[] {Inspect.Style.CLASSIC, Inspect.Style.SPIN, Inspect.Style.FLIP,
+                Inspect.Style.TOSS, null}) {
+                if (knife == Knife.NONE) {
+                    continue;
+                }
+                double[] ends = new double[2];
+                for (int rate : new int[] {60, 240}) {
+                    InspectMotion motion = new InspectMotion();
+                    motion.inHand(true);
+                    if (style == null) {
+                        motion.draw(Weapons.Kind.SWORD, knife);
+                    } else {
+                        motion.press(style, Weapons.Kind.SWORD, knife, 0);
+                    }
+                    double[] last = motion.fingers();
+                    double[] speed = new double[5];
+                    double most = 0;
+                    for (int n = 0; n < 6 * rate; n++) {
+                        motion.advance(1.0 / rate, false, s -> { });
+                        double[] now = motion.fingers();
+                        for (int f = 0; f < 5; f++) {
+                            double fast = (now[f] - last[f]) * rate;
+                            assertTrue(now[f] > -0.01 && now[f] < 1.15, knife + " " + style + " " + now[f]);
+                            assertTrue(Math.abs(fast) < 22, knife + " " + style + " finger " + f + " goes " + fast + " at " + n);
+                            assertTrue(rate < 100 || n == 0 || Math.abs(fast - speed[f]) < 3.2, knife + " " + style + " jerks at " + n);
+                            speed[f] = fast;
+                            most = Math.max(most, now[f]);
+                        }
+                        last = now;
+                        ends[rate / 240] += now[2] / rate;
+                    }
+                    assertTrue(most > 0.25, knife + " " + style + " opens only " + most);
+                }
+                assertEquals(ends[0], ends[1], 0.03, knife + " " + style);
             }
         }
     }

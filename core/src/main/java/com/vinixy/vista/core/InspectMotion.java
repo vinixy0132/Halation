@@ -21,6 +21,8 @@ public final class InspectMotion {
     private static final double LET_GO = 0.12;
     private static final double TURNED = 20;
     private static final double TURNING = 200;
+    /** Seconds by which a finger follows, twice. */
+    private static final double FOLLOWS = 0.022;
 
     private Style style;
     private Kind kind = Kind.SWORD;
@@ -50,6 +52,14 @@ public final class InspectMotion {
     /** What a thrown weapon is away from the hand, now and when the earlier pose began to fade. */
     private InspectPose air = InspectPose.REST;
     private InspectPose restAir = InspectPose.REST;
+    /** How far each finger is open because of the move, now and when the earlier pose began to fade. */
+    private double[] open = new double[FingerJoints.FINGERS];
+    private double[] restOpen = new double[FingerJoints.FINGERS];
+    /** The same twice smoothed, since fingers have a weight of their own. */
+    private final double[] following = new double[FingerJoints.FINGERS];
+    private final double[] smooth = new double[FingerJoints.FINGERS];
+    /** Seconds that never stop, for fingers that tap. */
+    private double clock;
     /** Whether a hand holds the weapon, which can not turn in circles like a weapon alone. */
     private boolean heldInHand;
 
@@ -85,6 +95,9 @@ public final class InspectMotion {
         moving = 1;
         pose = Inspect.pose(plan, weapon, 0);
         hinges = Inspect.hinges(plan, 0);
+        open = heldInHand ? FingerMoves.open(shape, plan, weapon, 0) : new double[FingerJoints.FINGERS];
+        System.arraycopy(open, 0, following, 0, open.length);
+        System.arraycopy(open, 0, smooth, 0, open.length);
     }
 
     private void begin(Kind weapon, Knife shape, Plan moves) {
@@ -105,6 +118,7 @@ public final class InspectMotion {
         restHinges = new double[] {Math.IEEEremainder(hinges[0], 360), Math.IEEEremainder(hinges[1], 360)};
         restMoving = moving;
         restAir = air.unwound();
+        restOpen = open;
         restAge = 0;
         restLength = seconds;
     }
@@ -127,6 +141,7 @@ public final class InspectMotion {
         moving = 0;
         loose = 0;
         air = InspectPose.REST;
+        open = new double[FingerJoints.FINGERS];
     }
 
     /** Before a move begins: whether a hand is seen around the weapon. */
@@ -137,6 +152,15 @@ public final class InspectMotion {
     /** How far the weapon is from the hand that threw it. All zeros while it is held. */
     public InspectPose air() {
         return air;
+    }
+
+    /** For each finger and the thumb: 0 around the handle, 1 stretched out. For {@link KnifeHand#bend}. */
+    public double[] fingers() {
+        double[] out = smooth.clone();
+        for (int f = 0; f < out.length; f++) {
+            out[f] = 1 - (1 - out[f]) * (1 - FingerMoves.tap(f, clock, moving));
+        }
+        return out;
     }
 
     /** How far the hinges of the knife are turned now, for {@link Knife#placed}. */
@@ -176,9 +200,11 @@ public final class InspectMotion {
     public InspectPose advance(double seconds, boolean keyDown, Consumer<Swish> sound) {
         sincePress += seconds;
         restAge += seconds;
+        clock += seconds;
         InspectPose now = InspectPose.REST;
         double[] turned = new double[2];
         InspectPose thrown = InspectPose.REST;
+        double[] fingers = new double[FingerJoints.FINGERS];
         double busy = 0;
         if (playing) {
             double hold = drawing ? -1 : Inspect.hold(plan, kind);
@@ -206,6 +232,10 @@ public final class InspectMotion {
                     now = KnifeMoves.wrist(knife, style, now);
                 }
                 turned = Inspect.hinges(plan, at);
+                if (heldInHand && knife != Knife.NONE) {
+                    fingers = FingerMoves.open(knife, plan, kind, at);
+                    now = now.plus(FingerMoves.swing(knife, plan, at, now), 1);
+                }
                 if (sway > 0) {
                     double s = sway * sway * (3 - 2 * sway);
                     now = now.plus(new InspectPose(0.012 * Math.sin(held * 0.9), 0.012 * Math.sin(held * 1.7), 0,
@@ -220,6 +250,9 @@ public final class InspectMotion {
             thrown = thrown.plus(restAir, left);
             busy = Math.max(busy, restMoving * left);
             turned = new double[] {turned[0] + restHinges[0] * left, turned[1] + restHinges[1] * left};
+            for (int f = 0; f < fingers.length; f++) {
+                fingers[f] = Math.min(1.1, fingers[f] + restOpen[f] * left);
+            }
         }
         boolean turns = Math.abs(Math.IEEEremainder(turned[0], 360)) > TURNED
                 || Math.abs(Math.IEEEremainder(turned[0] - hinges[0], 360)) > TURNING * seconds;
@@ -227,6 +260,15 @@ public final class InspectMotion {
         hinges = turned;
         pose = now;
         air = thrown;
+        open = fingers;
+        // Two steps after one another, worked out so that the picture rate makes no difference.
+        double keeps = Math.exp(-seconds / FOLLOWS);
+        for (int f = 0; f < open.length; f++) {
+            double a = following[f] - open[f];
+            double b = smooth[f] - open[f];
+            following[f] = open[f] + a * keeps;
+            smooth[f] = open[f] + (b + a * seconds / FOLLOWS) * keeps;
+        }
         moving = busy;
         return now;
     }

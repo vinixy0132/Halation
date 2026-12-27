@@ -65,6 +65,7 @@ public final class VistaClient implements ClientModInitializer {
         OwnCapes.register();
         AirLook.register();
         OutfitShare.register();
+        OnDiscord.register();
         ClientLifecycleEvents.CLIENT_STARTED.register(minecraft -> VistaTexture.upload());
         ClientTickEvents.END_CLIENT_TICK.register(VistaClient::handleKeys);
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> saveChanges());

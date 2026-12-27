@@ -57,6 +57,8 @@ public final class VistaSettings {
     public Updating updates = Updating.ASK;
     /** Whether the quick wheel opens at all, and what lies on it. */
     public boolean wheel = true;
+    /** Whether the player's Discord profile says that they use the mod. */
+    public boolean discord = true;
     private Set<Quick> quick = Quick.usual();
     /** Where the drop-down panels have been dragged to and which are folded, as the menu wrote it down. */
     public String panels = "";
@@ -384,6 +386,7 @@ public final class VistaSettings {
         // Not the names of 0.8.0: whoever shared through a Minecraft server is asked again before anything goes to ours.
         flag(all, "share.show", () -> share.mine, b -> share.mine = b);
         flag(all, "share.see", () -> share.others, b -> share.others = b);
+        flag(all, "share.discord", () -> discord, b -> discord = b);
         flag(all, "share.left", () -> share.left, b -> share.left = b);
         choice(all, "feel.swing", SwingStyle.class, () -> feel.swing, e -> feel.swing = e);
         flag(all, "feel.glassHands", () -> feel.glassHands, b -> feel.glassHands = b);

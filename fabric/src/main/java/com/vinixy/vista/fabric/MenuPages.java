@@ -253,7 +253,11 @@ final class MenuPages {
                 note(OutfitShare.State.REFUSED, "Mojang did not confirm your account, so others cannot see yours."),
                 new Note("Your friends need Halation too. A change shows up for them within about 20 seconds. Armour stays "
                         + "visible."),
-                new Note("Only your outfit and a proof of whose account it is are sent. Never your login or your own cape picture.")),
+                new Note("Only your outfit and a proof of whose account it is are sent. Never your login or your own cape picture."),
+                new Heading("Discord"),
+                new Toggle("Show on my profile", () -> VistaClient.settings().discord, b -> VistaClient.settings().discord = b),
+                new Note("Friends on Discord see Halation, your theme and your knife, and whether you are in a world or on a server. "
+                        + "Never which server.")),
                 List.of());
     }
 

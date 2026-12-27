@@ -158,8 +158,8 @@ class Hand:
         if i:
             # Leather on top of the finger, knitted sides that stretch.
             R.panel(oval(s, turn * w, k1 - 11, end + 2.0, 4.6 * self.SIZE[i], 2.2), o > -1, COLOR, .42)
-        # The side that touches things.
-        R.panel(np.maximum(1.98 - np.abs(turn), (k1 * .35 - s) * .2) * w, s > k1 * .3, LIGHT, .25)
+        # The side that touches things, down into the palm: an open hand shows where the finger begins.
+        R.panel(np.maximum(1.98 - np.abs(turn), (-6 - s) * .2) * w, s > -8, LIGHT, .25)
         grip = (R.kind == LIGHT) & (np.abs(turn) > 2.25)
         R.up += np.where(grip, -.16 * step(.45, .85, np.sin(s * 2.6) * np.sin(turn * w * 2.6)), 0)
         # Folds over the joints.
@@ -171,7 +171,7 @@ class Hand:
         x = s - (k2 + 3.4)
         R.up -= .26 * bump(x, .45) * (np.abs(turn) < 1.95)
         R.thread(x - 1.0, turn * w, np.abs(turn) < 1.8)
-        return d - R.up, R.kind
+        return d - R.up, R.kind, s - k1 * .5
 
     def thumb_shape(self, p):
         a, b, c, e = self.thumb
@@ -194,7 +194,9 @@ class Hand:
         R.up += np.where((np.abs(x) < 1) & (np.abs(turn) < 1.3), .26 - .46 * np.abs(np.sin(x * 2 * np.pi)) ** .8, 0) * step(1, .75, np.abs(x)) * step(1.4, 1.0, np.abs(turn)) * .8
         R.up -= .26 * bump(s - l1 - 4.4, .45) * (np.abs(turn) < 1.7)
         R.thread(s - l1 - 5.4, turn * 5, np.abs(turn) < 1.6)
-        return d - R.up, R.kind
+        # Below the joint it is part of the palm, however far to the side.
+        below = np.where(first, (p - b) @ unit(c - b), l1)
+        return d - R.up, R.kind, below - 3
 
     def palm(self, p):
         W, A, L, B, G = self.wrist, self.A, self.L, self.B, self.long
@@ -247,7 +249,7 @@ class Hand:
             R.thread(u - 1.25, x, here & (R.kind == COLOR), .2)
         # The palm.
         low = np.interp(yn, [-1.2, -.5, .5, 1.3], [-3.4, -5.2, -7.2, -9.5])
-        R.panel(z - low, xn < 1.3, LIGHT, .3)
+        R.panel(z - low, xn < 1.7, LIGHT, .3)
         # Small holes let air in at the heel of the thumb.
         row = np.sin(x * 1.75) * np.sin((y - z) * 1.25)
         inside = (R.kind == LIGHT) & (z < low - 1.2) & (y > -2) & (xn < .75)
@@ -294,15 +296,35 @@ class Hand:
         return np.maximum(np.maximum(d, -3 - x), -np.maximum(hole, 7 - x)), R.kind
 
     def distance(self, p, kinds=False):
+        """The whole hand."""
         p = p.astype('f')
-        parts = [self.finger(p, i) for i in range(4)]
+        return self.joined(p, [self.finger(p, i)[:2] for i in range(4)], self.thumb_shape(p)[:2], kinds)
+
+    def body(self, p, kinds=False):
+        """The palm with the cuff and the first bit of each finger, up to the skin between them."""
+        p = p.astype('f')
+        cut = lambda d, k, s: (np.maximum(d, s), k)
+        return self.joined(p, [cut(*self.finger(p, i)) for i in range(4)], cut(*self.thumb_shape(p)), kinds)
+
+    def loose(self, p, i, kinds=False):
+        """A finger alone, 4 being the thumb. It begins inside the bit that belongs to the palm, a little thinner there."""
+        d, k, s = self.finger(p.astype('f'), i) if i < 4 else self.thumb_shape(p.astype('f'))
+        d = np.maximum(d + .35 * step(.6, -.6, s), -3 - s)
+        return (d, k) if kinds else d
+
+    def pieces(self):
+        """What moves on its own, each closed all around."""
+        return [Piece(self.body, self.box)] + [
+            Piece(lambda p, kinds=False, i=i: self.loose(p, i, kinds), self.box) for i in range(5)]
+
+    def joined(self, p, parts, thumb, kinds):
         out, kind = parts[0]
         near = out
         for d, k in parts[1:]:
             kind = np.where(d < near, k, kind)
             near = np.minimum(near, d)
             out = smin(out, d, .6)
-        for (d, k), soft in ((self.palm(p), 2.4), (self.thumb_shape(p), 1.8)):
+        for (d, k), soft in ((self.palm(p), 2.4), (thumb, 1.8)):
             kind = np.where(d < near, k, kind)
             near = np.minimum(near, d)
             out = smin(out, d, soft)
@@ -319,6 +341,11 @@ class Hand:
     def box(self):
         every = np.array([q for f in self.fingers for q in f] + self.thumb + [self.wrist, self.wrist + self.cuff_at[0] * 13])
         return every.min(0) - 14, every.max(0) + 14
+
+
+class Piece:
+    def __init__(self, distance, box):
+        self.distance, self.box = distance, box
 
 
 class Arm:
@@ -343,6 +370,9 @@ class Arm:
         d = (r - 1) * np.sqrt(w * t) - swell - cords - bone - .18 * noise(p * .07, 3)
         d = np.maximum(d, np.abs(x - 6 - self.LONG / 2) - self.LONG / 2)
         return (d, np.full(len(p), SKIN, np.int8)) if kinds else d
+
+    def pieces(self):
+        return [self]
 
     def box(self):
         return np.array([-1., -25, -25]), np.array([self.LONG + 9., 25, 25])
@@ -479,7 +509,24 @@ WEAR = (0, .20, .08, .10, .10, .10, 0, .0)
 AROUND = np.array([(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)], 'f') * .11
 
 
-def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, size=1):
+def owners(P, faces, hand, pieces):
+    """Which piece each point of the light model belongs to."""
+    head = np.arange(len(P))
+    for _ in range(len(P)):
+        before = head.copy()
+        for v, _ in faces:
+            head[list(v)] = head[list(v)].min()
+        head = head[head]
+        if (head == before).all():
+            break
+    out = np.zeros(len(P), int)
+    for h in np.unique(head):
+        here = head == h
+        out[here] = np.argmin([np.abs(piece.distance(hand(P[here]))).mean() for piece in pieces])
+    return out
+
+
+def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=2100, size=1):
     """Makes the light model and paints it straight from the formula. axes turns hand space into the space of the knife,
     origin is what lies at 0 there, and bar is the handle, which throws a shadow too. size: how large it is in the file."""
     start = time.time()
@@ -487,13 +534,19 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     axes = np.array([axes[0], [-x for x in axes[2]], axes[1]], float)
     to = lambda p: np.asarray(p) @ axes.T
     fro = lambda p: np.asarray(p) @ axes
-    local, faces = surface(f, .3)
+    pieces, local, faces = f.pieces(), [], []
+    for piece in pieces:
+        p, new = surface(piece, .3)
+        faces += [[k + sum(map(len, local)) for k in face] for face in new]
+        local.append(p)
+    local = np.concatenate(local)
     me = bpy.data.meshes.new(name)
     me.from_pydata(to(local - origin).tolist(), [], faces)
     high = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(high)
     points, faces, normals = bake.light_model(high, quads, 0, 0, 62)
     P = np.array(points)
+    piece_of = owners(P, faces, lambda p: fro(p) + origin, pieces)
     full = f.distance if bar is None else lambda q: np.minimum(f.distance(q), bar(q))
     far = lambda a, b: np.linalg.norm(P[a] - P[b])
 
@@ -504,7 +557,7 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     room = full(fro(middle + out * 2.6) + origin) / 2.6
     sizes = []
     for (v, _), free, m in zip(faces, room, middle):
-        s = 1.5 if free < .12 else sharp
+        s = (1.5 if len(pieces) == 1 else 3.2) if free < .12 else sharp
         half = v[2] == v[3]
         w = max(far(v[0], v[1]), 0 if half else far(v[3], v[2]))
         h = max(far(v[1], v[2]), 0 if half else far(v[0], v[3]))
@@ -512,34 +565,39 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     at, wide, tall = bake.pack(sizes)
     n = 2
     where = np.full((tall * n, wide * n, 3), np.nan, 'f')
+    whose = np.zeros((tall * n, wide * n), np.int8)
     for (v, _), (w, h), (x, y) in zip(faces, sizes, at):
         b, a = np.mgrid[0:h * n, 0:w * n]
         a, b = ((a + .5) / (w * n))[..., None], ((b + .5) / (h * n))[..., None]
         c = P[list(v)]
+        whose[y * n:(y + h) * n, x * n:(x + w) * n] = piece_of[v[0]]
         where[y * n:(y + h) * n, x * n:(x + w) * n] = np.where(
             a >= b, c[0] + a * (c[1] - c[0]) + b * (c[2] - c[1]), c[0] + b * (c[3] - c[0]) + a * (c[2] - c[3]))
     used = ~np.isnan(where[..., 0])
     q = (fro(where[used]) + origin).astype('f')
 
     # For every spot: the true surface below it, which way that faces, what it is made of and how much light gets there.
-    N, K, C, A = [], [], [], []
-    for part in np.array_split(q, max(1, len(q) // 60000)):
+    N, K, C, A = (np.zeros((len(q), 3), 'f'), np.zeros(len(q), int), *np.zeros((2, len(q)), 'f'))
+    whose = whose[used]
+    for own, some in ((pieces[k], some) for k in range(len(pieces))
+                      for some in np.array_split(np.flatnonzero(whose == k), max(1, (whose == k).sum() // 60000))):
+        part = q[some]
+        if not len(part):
+            continue
         for last in (False, True):
-            ds = [f.distance(part + t) for t in AROUND]
+            ds = [own.distance(part + t) for t in AROUND]
             g = sum(d[:, None] * t for d, t in zip(ds, AROUND)) / (4 * .11 ** 2)
             steep = np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6)
             g, mean = g / steep, sum(ds) / 4
             if not last:
                 part = part - g * np.clip(mean / steep[:, 0], -1.2, 1.2)[:, None]
-        d, kind = f.distance(part, True)
+        d, kind = own.distance(part, True)
         few, up, dark = part[::2], g[::2], 0
         for h, much in ((.5, .55), (1.3, .42), (3.0, .26), (5.5, .12)):
             dark = dark + much * np.clip(1 - full(few + up * h) / h, 0, 1)
-        A.append(np.repeat(np.clip(1 - dark, 0, 1), 2)[:len(part)])
-        N.append(g)
-        K.append(kind)
-        C.append((mean - d) / .11 ** 2)
-    N, K, C, A = map(np.concatenate, (N, K, C, A))
+        # What touches a finger now may be far from it when that opens, so it is not all black there.
+        A[some] = 1 - (np.where(whose[some] > 0, .55, .8) if len(pieces) > 1 else 1) * (1 - np.repeat(np.clip(1 - dark, 0, 1), 2)[:len(part)])
+        N[some], K[some], C[some] = g, kind, (mean - d) / .11 ** 2
 
     def picture(*values):
         p = np.zeros((*used.shape, 3), 'f')
@@ -554,8 +612,13 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     blender = lambda p: np.column_stack([p[:, 0], -p[:, 2], p[:, 1]])
 
     def soft(p):
-        p = (fro(blender(p / size)) + origin).astype('f')
-        return knife(to(sum(f.distance(p + t * 5)[:, None] * t for t in AROUND)))
+        p = blender(p / size)
+        own = np.concatenate([piece_of[((P[None] - some[:, None]) ** 2).sum(-1).argmin(1)] for some in np.array_split(p, len(p) // 500 + 1)])
+        p = (fro(p) + origin).astype('f')
+        way = np.zeros((len(p), 3))
+        for k, piece in enumerate(pieces):
+            way[own == k] = sum(piece.distance(p[own == k] + t * 5)[:, None] * t for t in AROUND)
+        return knife(to(way))
     bake.MIRROR, bake.METAL = MIRROR, ()
     bake.steel_picture(name, folder, P * size, faces, normals, sizes, at, wide, tall, picture(*to(N).T), picture(A)[..., 0], passes, .62,
                        lambda p: p[:, :2] * 0, soft)
@@ -572,6 +635,10 @@ def make(name, folder):
     w, t = (3.6, 3.2) if name == "karambit" else (max(abs(f.fingers[i][1][0]) for i in range(4)) - 5.5, 3.2)
     bar = lambda p: np.hypot(np.maximum(np.abs(p[:, 0]) - w, 0), np.maximum(np.abs(p[:, 2]) - t, 0)) - 1.5
     paint("hand-" + name, f, folder, axes, origin, None if name == "free" else bar)
+    # The joints: four fingers from their knuckle to their tip, then the thumb.
+    joints = np.array([q for finger in [*f.fingers, f.thumb] for q in finger])
+    with open(os.path.join(folder, "joints-" + name + ".txt"), "w", newline="\n") as out:
+        out.write(name + " " + " ".join(f"{x:.2f}" for x in ((joints - origin) @ axes.T).ravel()) + "\n")
     print("for KnifeHand.java:", name, "wrist", (axes @ (f.wrist - origin)).round(1).tolist(), "back", (axes @ f.cuff_at[2]).round(3).tolist(),
           "elbow", (axes @ f.cuff_at[0]).round(3).tolist(), flush=True)
 

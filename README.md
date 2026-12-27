@@ -18,7 +18,7 @@ For Minecraft 1.21.4 to 1.21.11 and 26.1.2 to 26.4.1 with Fabric. Press **Right 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.12.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.13.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.1.2 and newer, 0.8.15 on 1.21.11, 0.7.3 on 1.21.6 to 1.21.10 and 0.6.13 on 1.21.4 and 1.21.5. On
@@ -51,7 +51,7 @@ Change them under Options, Controls.
   turned off. There are eight skies, and one with your own colours.
 - **Knives:** your sword becomes a butterfly knife, karambit, bayonet, flip knife, hunting knife, kunai or a pair of push
   daggers, each modelled down to its screws, with its own way of being drawn, inspected and used. Two
-  arms in gloves hold it, in the colour of your theme and of your skin. Under Weapons, Knives you choose two hands, one or
+  arms in gloves hold it, in the colour of your theme and of your skin, and the fingers and the wrist move with it. Under Weapons, Knives you choose two hands, one or
   none, and arms or gloves only. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
@@ -80,6 +80,8 @@ Change them under Options, Controls.
 - **Updates:** Halation looks for a newer version once when the game starts and asks before it gets one. It checks the file,
   puts it into your mods folder after you close the game and keeps the version before in `config/vista/updates`. Under Themes,
   Updates you can let it happen by itself or switch it off. Nothing about you is sent.
+- **Discord:** your Discord profile says that you play with Halation, with your theme and your knife and whether you are in the menus,
+  in a world or on a server. Never which server. Switch it off under Wear, Friends, "Show on my profile".
 - **Lyrics:** one line below the compass whose words fill with the theme's colour as they are sung, and if you like the same
   words in the sky, on the floor or in the air of your world. Under HUD, Lyrics. Off until you switch them on.
 - **Texture packs:** popular packs for ten ways of playing, under PvP, Packs. "Get" fetches one from Modrinth.
@@ -92,6 +94,7 @@ Settings are saved as you change them, in `config/vista.properties`, where colou
 - Free look switches itself off on Hypixel, The Hive and MCC Island, whose rules forbid it. Other servers have rules about free
   look, fullbright and hitboxes too, so check them before you join.
 - Lyrics come from [LRCLIB](https://lrclib.net). While they are on, the title and artist of your song are sent there.
+- What your Discord profile shows goes to the Discord app on your own computer. Halation keeps nothing of what that answers.
 - Texture packs belong to their authors and are not part of this mod. Halation downloads them from their Modrinth pages and
   only accepts exactly the file that was tried with this version.
 - The music display asks your own computer what is playing. It uses PowerShell on Windows and `playerctl` on Linux.

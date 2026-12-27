@@ -163,6 +163,16 @@ public final class WeaponHand {
         pose.popPose();
     }
 
+    /** The empty hand is never quite still, and closes a little when the other one strikes. */
+    private static double[] idle() {
+        double[] out = new double[5];
+        double time = Util.getMillis() / 1000.0;
+        for (int f = 0; f < out.length; f++) {
+            out[f] = 0.12 * Math.sin(time * 1.3 - f * 0.7) - 0.7 * WeaponLook.striking() + 0.25 * WeaponLook.moving();
+        }
+        return out;
+    }
+
     /** A hand and the arm behind it. pose is the space of its knife. */
     private static void draw(PoseStack pose, SubmitNodeCollector collector, Knife knife, boolean leftHand, int light,
                              float world, float bright, float sun) {
@@ -179,7 +189,7 @@ public final class WeaponHand {
         Vector3f elbow = pose.last().pose().invert(new Matrix4f()).transformPosition(EYE.transformPosition(new Vector3f(BENT)));
         Vector3f to = elbow.sub(wrist).normalize();
         double[] towards = {to.x, to.y, to.z};
-        if (hand.bend(leftHand, towards)) {
+        if (hand.bend(leftHand, towards, knife == Knife.NONE ? idle() : WeaponLook.fingers())) {
             KnifeCast.changed(hand.part(leftHand));
         }
         piece(pose, collector, hand, "hand " + knife, leftHand, light, world, bright, sun);

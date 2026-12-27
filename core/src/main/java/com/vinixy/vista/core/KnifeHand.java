@@ -35,6 +35,8 @@ public final class KnifeHand {
     /** Between these distances from the wrist, towards the arm, the glove goes over from the way of the hand to that of the arm. */
     private static final double HAND_ENDS = -3;
     private static final double ARM_BEGINS = 8;
+    /** A finger that moves less than this is not placed again. */
+    private static final double UNSEEN = 0.002;
 
     public final int width;
     public final int height;
@@ -75,13 +77,15 @@ public final class KnifeHand {
     }
 
     /**
-     * Turns the end of the glove to where the arm comes from.
+     * Turns the end of the glove to where the arm comes from, and bends the fingers.
      *
      * @param towards the way from the wrist to the elbow, on the knife, with a length of 1
+     * @param open for each finger and the thumb: 0 as it holds the knife, 1 stretched out
      * @return whether any corner has moved
      */
-    public boolean bend(boolean leftHand, double[] towards) {
-        return (leftHand ? left : right).bend(towards);
+    public boolean bend(boolean leftHand, double[] towards, double[] open) {
+        Side side = leftHand ? left : right;
+        return side.bend(towards) | side.open(open);
     }
 
     /** The colour of a glove that suits a colour of the menu: as strong as dyed leather, not as bright as light. */
@@ -126,6 +130,8 @@ public final class KnifeHand {
         private final double[] wrist;
         private final double[] rest;
         private double[] now;
+        private final FingerJoints fingers;
+        private double[] opened = new double[FingerJoints.FINGERS];
 
         Side(KnifeMesh.Part part, Knife knife, boolean leftHand) {
             this.part = part;
@@ -149,6 +155,20 @@ public final class KnifeHand {
             }
             bending = Arrays.copyOf(corners, n);
             much = Arrays.copyOf(far, n);
+            fingers = knife == null ? null : new FingerJoints(part, knife, leftHand, wrist);
+        }
+
+        boolean open(double[] open) {
+            double most = 0;
+            for (int f = 0; f < opened.length; f++) {
+                most = Math.max(most, Math.abs(open[f] - opened[f]));
+            }
+            if (fingers == null || most < UNSEEN) {
+                return false;
+            }
+            opened = open.clone();
+            fingers.bend(part.all(), opened);
+            return true;
         }
 
         boolean bend(double[] towards) {

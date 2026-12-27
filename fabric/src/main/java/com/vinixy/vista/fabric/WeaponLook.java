@@ -216,6 +216,11 @@ public final class WeaponLook {
         return MOTION.loose();
     }
 
+    /** For each finger of the hand that holds the knife how far it is open. */
+    static double[] fingers() {
+        return MOTION.fingers();
+    }
+
     static double[] hinges() {
         return MOTION.hinges();
     }

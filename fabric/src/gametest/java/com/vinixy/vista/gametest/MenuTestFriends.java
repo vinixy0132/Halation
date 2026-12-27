@@ -35,6 +35,12 @@ public final class MenuTestFriends extends MenuTestMouse {
         WardrobeStand.set("refused", false);
         WardrobeStand.set("address", "");
         s.share.mine = false;
+        int[] discord = row("Show on my profile");
+        click(discord[0] + discord[2] - 12, discord[1] + discord[3] / 2.0);
+        check(!s.discord, "the switch for Discord does nothing");
+        context.waitTicks(10);
+        picture("friends-discord-off");
+        s.discord = true;
     }
 
     private static Object[] states() {
