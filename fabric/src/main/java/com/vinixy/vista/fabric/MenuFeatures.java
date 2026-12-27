@@ -224,6 +224,7 @@ final class MenuFeatures {
                 toggle(MenuIcon.DROP, "Lying items", "View", "Items lie on the ground"),
                 toggle(MenuIcon.CUBE, "Block outline", "View", "Own outline", "Outline width", "Outline colour"),
                 value(MenuIcon.MENU, "Menu", () -> s.menu.title, whole("Themes/Menu"), null, null),
+                value(MenuIcon.KEYS, "Keys", () -> "", whole("Tools/Keys"), null, tabs.get("Tools/Keys").preview()),
                 value(MenuIcon.GET, "Updates", Updates::brief, whole("Themes/Updates"), null, null));
     }
 

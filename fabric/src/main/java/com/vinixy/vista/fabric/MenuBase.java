@@ -407,6 +407,9 @@ abstract class MenuBase extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (MenuKey.takes(event)) {
+            return true;
+        }
         double x = event.x() / factor;
         double y = event.y() / factor;
         boolean left = event.button() == InputConstants.MOUSE_BUTTON_LEFT;
@@ -464,6 +467,9 @@ abstract class MenuBase extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
+        if (MenuKey.typing()) {
+            return true;
+        }
         String letter = Character.toString(event.codepoint());
         if (!event.isAllowedChatCharacter() || search.length() > 30 || search.isEmpty() && letter.isBlank()) {
             return false;
@@ -474,7 +480,16 @@ abstract class MenuBase extends Screen {
     }
 
     @Override
+    public boolean keyReleased(KeyEvent event) {
+        MenuKey.letGo();
+        return super.keyReleased(event);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
+        if (MenuKey.takes(event)) {
+            return true;
+        }
         if (event.key() == InputConstants.KEY_ESCAPE && !search.isEmpty()) {
             search = "";
             return true;
@@ -492,6 +507,7 @@ abstract class MenuBase extends Screen {
 
     @Override
     public void removed() {
+        MenuKey.stop();
         VistaClient.save();
         MenuArt.forget();
     }

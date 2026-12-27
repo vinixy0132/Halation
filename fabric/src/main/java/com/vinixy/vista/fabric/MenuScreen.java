@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -543,7 +544,15 @@ public final class MenuScreen extends Screen {
     }
 
     @Override
+    public boolean keyPressed(KeyEvent event) {
+        return MenuKey.takes(event) || super.keyPressed(event);
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (MenuKey.takes(event)) {
+            return true;
+        }
         if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
             return super.mouseClicked(event, doubleClick);
         }
@@ -621,6 +630,7 @@ public final class MenuScreen extends Screen {
 
     @Override
     public void removed() {
+        MenuKey.stop();
         VistaClient.save();
         MenuArt.forget();
     }

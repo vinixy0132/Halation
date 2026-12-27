@@ -199,10 +199,14 @@ public final class DiscordStatus {
         }
     }
 
+    /**
+     * Discord shows one game only. Between several it takes the one with the latest created_at, and without any the one that
+     * came first, which would always be the launcher the game was started from.
+     */
     static String message(Shown what, long game, long started) {
         String activity = what == null ? "null" : "{\"details\":" + quoted(what.first) + ",\"state\":" + quoted(what.second)
-                + ",\"timestamps\":{\"start\":" + started + "},\"assets\":{\"large_image\":\"" + LOGO + "\",\"large_text\":"
-                + quoted(what.about) + "},\"buttons\":" + BUTTONS + "}";
+                + ",\"created_at\":" + started + ",\"timestamps\":{\"start\":" + started + "},\"assets\":{\"large_image\":\""
+                + LOGO + "\",\"large_text\":" + quoted(what.about) + "},\"buttons\":" + BUTTONS + "}";
         return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + game + ",\"activity\":" + activity + "},\"nonce\":\"" + started
                 + "\"}";
     }

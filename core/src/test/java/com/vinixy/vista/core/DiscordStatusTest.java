@@ -156,6 +156,8 @@ class DiscordStatusTest {
         String all = DiscordStatus.message(new DiscordStatus.Shown("a \"b\" \\", "c", "d"), 5, 6);
         assertTrue(all.contains("\"a \\\"b\\\" \\\\\""));
         assertFalse(all.contains("null"));
+        // Without it a launcher that was open before the game would stay on the profile.
+        assertTrue(all.contains("\"created_at\":6,"));
     }
 
     @Test

@@ -125,7 +125,7 @@ final class MenuPages {
                 new Heading("Quick wheel"),
                 new Toggle("Quick wheel", () -> s.wheel, b -> s.wheel = b),
                 new Note("Hold " + ToolKit.key("wheel") + ", move to a favourite and let go. It works next to every menu. The key "
-                        + "can be changed in the game's controls."),
+                        + "can be changed in the list of keys."),
                 new Chips("On the wheel, " + Quick.LEAST + " to " + Quick.MOST, chips)), List.of());
     }
 
@@ -407,7 +407,7 @@ final class MenuPages {
         return List.of(new Heading("How do you fight?"), MenuStyles.fights(),
                 new Heading("Counted on the screen"), new Chips("", counted),
                 new Note("A style only changes what you see. Adjust anything afterwards, or set a key to switch styles in "
-                        + "the game's controls."));
+                        + "the list of keys."));
     }
 
     private static boolean removed(Clutter what) {
@@ -528,7 +528,15 @@ final class MenuPages {
                 new Toggle("My own name", () -> t.ownName, b -> t.ownName = b));
         return List.of(helper("Sight", "Fullbright", sight), helper("Particles", "Crits", particles),
                 helper("Boxes", "Show around", boxes), helper("Fight", "Sound", fight),
-                helper("Screen", "Scoreboard", screen));
+                helper("Screen", "Scoreboard", screen), keys());
+    }
+
+    private static Tab keys() {
+        List<Setting> body = new ArrayList<>(MenuKey.all());
+        body.add(new Chips("", List.of(new Chip("Back to the usual keys", () -> false, MenuKey::reset))));
+        body.add(new Note("Click a key and press the new one. Escape keeps the old one, Backspace takes it away."));
+        body.add(new Note("The same keys are in the game's controls."));
+        return new Tab("Keys", Show.SCREEN, new MenuKeyboard(), body, List.of());
     }
 
     private static Tab helper(String name, String first, List<Setting> body) {

@@ -29,6 +29,8 @@ ResourceLocation\.withDefaultNamespace\("core/screenquad"\) => VistaClient.id("c
 extends Screen\b => extends EventScreen
 key\.matches\(event\) => key.matches(event.key(), event.scancode())
 key\.matchesMouse\(event\) => key.matchesMouse(event.button())
+[MenuKey]
+InputConstants\.getKey\(event\) => InputConstants.getKey(event.key(), event.scancode())
 [VistaClient]
 KeyMapping\.Category CATEGORY = KeyMapping\.Category\.register\(id\("main"\)\) => String CATEGORY = "key.category.vista.main"
 [ParticleCount]
