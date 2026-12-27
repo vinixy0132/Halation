@@ -252,8 +252,7 @@ final class MenuFeatures {
         all.add(value(MenuIcon.COLOUR, "Colours", () -> v.rainbow ? "Rainbow" : v.ownColors ? "Original" : "My own", foot,
                 Show.FRONT, null));
         Share share = VistaClient.settings().share;
-        all.add(value(MenuIcon.WEAR, "Friends", () -> share.mine ? share.others ? "Both" : "They see mine"
-                : share.others ? "I see theirs" : "Off", whole("Wear/Friends"), Show.FRONT, null));
+        all.add(value(MenuIcon.WEAR, "Friends", share::title, whole("Wear/Friends"), Show.FRONT, null));
         all.add(action(MenuIcon.NONE, "Take all off", MenuPages::undress));
         return all;
     }

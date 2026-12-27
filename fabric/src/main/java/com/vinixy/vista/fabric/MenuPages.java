@@ -246,11 +246,19 @@ final class MenuPages {
         return new Tab("Friends", Show.FRONT, null, List.of(
                 new Toggle("Others see mine", () -> s.mine, b -> s.mine = b),
                 new Toggle("I see theirs", () -> s.others, b -> s.others = b),
-                new Setting.When(OutfitShare::passes, new Note("This server passes outfits on.")),
-                new Setting.When(() -> !OutfitShare.passes(), new Note("Works on servers with the Halation plugin, and in a "
-                        + "world you open to friends. This one does not pass outfits on.")),
-                new Note("They need Halation too. A cape with your own picture is never sent, and others keep their armour on.")),
+                note(OutfitShare.State.CLOSED, "The cosmetics server is not open yet."),
+                note(OutfitShare.State.RESTING, "Works on every server you play on."),
+                note(OutfitShare.State.REACHED, "Connected to the cosmetics server."),
+                note(OutfitShare.State.AWAY, "The cosmetics server is down right now."),
+                note(OutfitShare.State.REFUSED, "Mojang did not confirm your account, so others cannot see yours."),
+                new Note("Your friends need Halation too. A change shows up for them within about 20 seconds. Armour stays "
+                        + "visible."),
+                new Note("Only your outfit and a proof of whose account it is are sent. Never your login or your own cape picture.")),
                 List.of());
+    }
+
+    private static Setting note(OutfitShare.State state, String text) {
+        return new Setting.When(() -> OutfitShare.state() == state, new Note(text));
     }
 
     private static <E extends Enum<E>> Tab worn(String name, Show show, List<Setting> foot, Class<E> type, Supplier<E> get,

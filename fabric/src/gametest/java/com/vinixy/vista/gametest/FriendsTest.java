@@ -1,14 +1,12 @@
 package com.vinixy.vista.gametest;
 
 import com.mojang.authlib.GameProfile;
-import com.vinixy.vista.core.OutfitRelay;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.core.WorldTheme;
-import com.vinixy.vista.fabric.OutfitShare;
 import com.vinixy.vista.fabric.VistaClient;
+import java.io.IOException;
 import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +22,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Outfits go to the server and back, and other players are dressed. The other players are made up, the messages are real. */
+/** Outfits go to a cosmetics server and back, and other players are dressed. The other players are made up, the messages are real. */
 public final class FriendsTest implements FabricClientGameTest {
     private static final String[] OUTFITS = {
         "head=TOP_HAT cape=SYNTHWAVE friend=WISP", "back=VOID_WINGS tail=KITSUNE color=37dbe4", "suit=MAGMA head=CROWN cape=WAVE"};
@@ -46,18 +44,19 @@ public final class FriendsTest implements FabricClientGameTest {
         }
     }
 
+    /** Ids that start differently, as real ones do. */
     private static UUID friend(int i) {
-        return new UUID(77, i);
+        return new UUID((long) (i + 16) << 56, i);
     }
 
     @Override
     public void runTest(ClientGameTestContext context) {
         VistaSettings s = VistaClient.settings();
-        OutfitRelay<?> relay = inside(null, OutfitShare.class, "OWN_WORLD");
-        Map<UUID, String> server = inside(relay, OutfitRelay.class, "outfits");
         context.getInput().resizeWindow(1280, 720);
         context.runOnClient(mc -> mc.options.guiScale().set(3));
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+        UUID me = context.computeOnClient(mc -> mc.getUser().getProfileId());
+        try (WardrobeStand stand = new WardrobeStand(context); TestSingleplayerContext world = context.worldBuilder().create()) {
+            Map<UUID, String> server = stand.outfits;
             for (String c : List.of("gamerule spawn_mobs false", "gamerule advance_time false", "gamerule advance_weather false",
                     "time set 4000", "fill -8 -61 -8 8 -61 8 smooth_stone")) {
                 world.getServer().runCommand(c);
@@ -77,22 +76,25 @@ public final class FriendsTest implements FabricClientGameTest {
                 }
             });
             context.waitTicks(60);
-            check(OutfitShare.passes(), "the own world does not pass outfits on");
-            check(server.isEmpty(), "something was told although sharing is off: " + server);
             for (int i = 0; i < OUTFITS.length; i++) {
-                int n = i;
-                world.getServer().runOnServer(m -> relay.wear(friend(n), OUTFITS[n].getBytes(StandardCharsets.US_ASCII), 10_000));
+                server.put(friend(i), OUTFITS[i]);
             }
             context.waitTicks(20);
             context.takeScreenshot("off");
             s.share.others = true;
+            s.share.mine = true;
+            pause(1500);
+            context.waitTicks(20);
+            check(stand.heard.isEmpty(), "something was sent from a world for one: " + stand.heard);
+            s.share.mine = false;
+            context.runOnClient(WardrobeStand::open);
             context.waitTicks(20);
             pause(1500);
             context.waitTicks(10);
             context.takeScreenshot("theirs");
+            check(stand.heard.stream().allMatch(h -> h.equals("POST /see 10 11 12")), "asked was " + stand.heard);
             check(server.size() == OUTFITS.length, "mine was told although only theirs was switched on");
             s.share.mine = true;
-            UUID me = context.computeOnClient(mc -> mc.player.getUUID());
             for (int i = 0; i < 30 && !server.containsKey(me); i++) {
                 pause(100);
                 context.waitTicks(5);
@@ -109,7 +111,8 @@ public final class FriendsTest implements FabricClientGameTest {
             context.waitTicks(20);
             context.takeScreenshot("armour");
             context.runOnClient(mc -> mc.level.getEntity(90_000).setInvisible(false));
-            world.getServer().runOnServer(m -> relay.leave(friend(1)));
+            server.remove(friend(1));
+            WardrobeStand.set("asked", 0L);
             context.runOnClient(mc -> {
                 mc.player.getAttribute(Attributes.CAMERA_DISTANCE).setBaseValue(3);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -124,14 +127,47 @@ public final class FriendsTest implements FabricClientGameTest {
                 context.waitTicks(5);
             }
             check(!server.containsKey(me), "the server still knows mine");
+            check(!s.share.left, "the mod still thinks that something of mine is there");
             context.waitTicks(10);
             context.takeScreenshot("off_again");
-            crowd(context, world, relay);
+            crowd(context, server);
+            trouble(context, stand, me);
+        } catch (IOException e) {
+            throw new AssertionError(e);
         }
     }
 
+    /** A server that is down is left alone for a while, the outfits stay, and mine is taken back later all the same. */
+    private static void trouble(ClientGameTestContext context, WardrobeStand stand, UUID me) {
+        VistaSettings s = VistaClient.settings();
+        s.share.mine = true;
+        for (int i = 0; i < 30 && !stand.outfits.containsKey(me); i++) {
+            pause(100);
+            context.waitTicks(5);
+        }
+        check(stand.outfits.containsKey(me) && s.share.left, "mine is not there");
+        stand.broken = 503;
+        stand.heard.clear();
+        s.share.mine = false;
+        for (int i = 0; i < 20; i++) {
+            pause(200);
+            context.waitTicks(5);
+        }
+        check(stand.heard.size() == 1, "a server in trouble was asked " + stand.heard);
+        check(WardrobeStand.get("state").toString().equals("AWAY"), "the menu does not say so");
+        stand.broken = 0;
+        // As after a restart of the game: nothing is known but what was saved.
+        WardrobeStand.set("told", null);
+        WardrobeStand.set("restUntil", 0L);
+        for (int i = 0; i < 30 && stand.outfits.containsKey(me); i++) {
+            pause(100);
+            context.waitTicks(5);
+        }
+        check(!stand.outfits.containsKey(me) && !s.share.left, "mine was not taken back later");
+    }
+
     /** Nine in a half circle, each a little further away. Only the nearest six are dressed. */
-    private static void crowd(ClientGameTestContext context, TestSingleplayerContext world, OutfitRelay<?> relay) {
+    private static void crowd(ClientGameTestContext context, Map<UUID, String> server) {
         String[] heads = {"CROWN", "TOP_HAT", "SAMURAI_HELMET"};
         String[] rest = {"cape=WAVE", "back=VOID_WINGS", "tail=KITSUNE suit=RUNES"};
         context.runOnClient(mc -> {
@@ -150,9 +186,7 @@ public final class FriendsTest implements FabricClientGameTest {
             }
         });
         for (int i = 0; i < 9; i++) {
-            int n = i;
-            String words = "head=" + heads[i % 3] + " " + rest[i / 3];
-            world.getServer().runOnServer(m -> relay.wear(friend(10 + n), words.getBytes(StandardCharsets.US_ASCII), 20_000));
+            server.put(friend(10 + i), "head=" + heads[i % 3] + " " + rest[i / 3]);
         }
         VistaClient.settings().share.others = true;
         for (int i = 0; i < 20; i++) {

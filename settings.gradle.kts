@@ -8,4 +8,4 @@ pluginManagement {
 
 rootProject.name = "vista-client"
 
-include("core", "fabric", "old", "paper")
+include("core", "fabric", "old")

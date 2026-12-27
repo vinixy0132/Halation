@@ -1,0 +1,11 @@
+{
+  "name": "halation-wardrobe",
+  "main": "server.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "WARDROBE", "class_name": "Wardrobe" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Wardrobe"] }],
+  // Nothing about the players ends up in a log.
+  "observability": { "enabled": false }
+}

@@ -381,8 +381,10 @@ public final class VistaSettings {
         number(all, "capes.zoom", 1, OwnCape.MOST_ZOOM, () -> ownCape.zoom, d -> ownCape.zoom = d);
         number(all, "capes.x", -1, 1, () -> ownCape.x, d -> ownCape.x = d);
         number(all, "capes.y", -1, 1, () -> ownCape.y, d -> ownCape.y = d);
-        flag(all, "share.mine", () -> share.mine, b -> share.mine = b);
-        flag(all, "share.others", () -> share.others, b -> share.others = b);
+        // Not the names of 0.8.0: whoever shared through a Minecraft server is asked again before anything goes to ours.
+        flag(all, "share.show", () -> share.mine, b -> share.mine = b);
+        flag(all, "share.see", () -> share.others, b -> share.others = b);
+        flag(all, "share.left", () -> share.left, b -> share.left = b);
         choice(all, "feel.swing", SwingStyle.class, () -> feel.swing, e -> feel.swing = e);
         flag(all, "feel.glassHands", () -> feel.glassHands, b -> feel.glassHands = b);
         number(all, "feel.glass", 0, 1, () -> feel.glass, d -> feel.glass = d);

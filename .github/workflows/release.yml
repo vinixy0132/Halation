@@ -1,4 +1,4 @@
-# Builds both jars and the server plugin and publishes them when a tag such as v0.7.0 is pushed. The mod looks for new versions there.
+# Builds both jars and publishes them when a tag such as v0.7.0 is pushed. The mod looks for new versions there.
 # A change to release-notes.md alone only changes the text of the version that is out.
 name: Release
 
@@ -32,8 +32,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --draft --title "Halation $version" --notes-file release-notes.md \
-            old/build/libs/halation-mc*-"$version".jar fabric/build/libs/halation-mc*-"$version".jar \
-            paper/build/libs/halation-share-"$version".jar
+            old/build/libs/halation-mc*-"$version".jar fabric/build/libs/halation-mc*-"$version".jar
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
 
   text:

@@ -1,7 +1,6 @@
 package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.OutfitCode;
-import com.vinixy.vista.core.OutfitRelay;
 import com.vinixy.vista.core.Visuals;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,11 +30,12 @@ final class Guests {
     private Guests() {
     }
 
-    static void news(OutfitRelay.News news) {
-        if (news.words().isEmpty()) {
-            KNOWN.remove(news.who());
-        } else if (KNOWN.size() < KNOWN_MOST || KNOWN.containsKey(news.who())) {
-            KNOWN.put(news.who(), OutfitCode.read(news.words()));
+    /** No words for someone who wears nothing. */
+    static void news(UUID who, String words) {
+        if (words.isEmpty()) {
+            KNOWN.remove(who);
+        } else if (KNOWN.size() < KNOWN_MOST || KNOWN.containsKey(who)) {
+            KNOWN.put(who, OutfitCode.read(words));
         }
     }
 

@@ -1,0 +1,6 @@
+{
+  "name": "halation-wardrobe",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test server.test.js" }
+}

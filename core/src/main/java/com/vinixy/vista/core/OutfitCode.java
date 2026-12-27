@@ -3,13 +3,22 @@ package com.vinixy.vista.core;
 import java.util.Locale;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * An outfit in a few words, for others who want to see it. By name and not by number, so that two versions of the mod
  * understand each other as far as both know a piece.
  */
 public final class OutfitCode {
+    static final int LONGEST = 240;
+    private static final Pattern WORDS = Pattern.compile("([a-z]+(=[A-Za-z0-9_]+)?( [a-z]+(=[A-Za-z0-9_]+)?)*)?");
+
     private OutfitCode() {
+    }
+
+    /** Whether this could be an outfit at all. */
+    static boolean fits(String words) {
+        return words.length() <= LONGEST && WORDS.matcher(words).matches();
     }
 
     /** Empty for someone who wears nothing. A picture of one's own stays at home: nobody else gets to see it. */
@@ -46,7 +55,7 @@ public final class OutfitCode {
     /** Pieces this version does not know are left out. */
     public static Visuals read(String words) {
         Visuals v = new Visuals();
-        if (!OutfitRelay.fits(words)) {
+        if (!fits(words)) {
             return v;
         }
         for (String word : words.split(" ")) {

@@ -18,13 +18,10 @@ For Minecraft 26.3 and 1.21.11 with Fabric. Press **Right Shift** in the game to
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: `halation-mc1.21.11-0.8.0.jar` for Minecraft 1.21.11, `halation-mc26.3-0.8.0.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: `halation-mc1.21.11-0.9.0.jar` for Minecraft 1.21.11, `halation-mc26.3-0.9.0.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.3 and 0.8.15 on 1.21.11. On 1.21.11 it also works with VulkanMod 0.6.8.
-
-Only for owners of a Paper server: `halation-share-0.8.0.jar` from the [releases](https://github.com/vinixy0132/Halation/releases) goes into the `plugins` folder of
-the server, not into `mods`. Restart the server afterwards. It has no commands and no settings.
 
 ## Keys
 
@@ -57,9 +54,10 @@ Change them under Options, Controls.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
 - **Cosmetics:** 20 for the head, from a crown to a top hat and a samurai helmet, 10 pairs of wings, katanas and a scythe, 41 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
-- **Friends:** players who have Halation can see each other's cosmetics, in a world you open to friends and on servers with the
-  small plugin `halation-share-0.8.0.jar`. Off until you switch it on under Wear, Friends. A server is only told what you wear, and a
-  cape with your own picture is never sent. Armour of other players always stays visible.
+- **Friends:** players who have Halation see each other's cosmetics on every Minecraft server, and in a world you open to
+  friends. Off until you switch it on under Wear, Friends. It goes over Halation's own small server, so the Minecraft server
+  needs nothing for it and hears nothing of it. A cape with your own picture is never sent. Armour of other players always stays
+  visible.
 - **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, knives, crowns, blades and
   helmets that mirror the world around you, shadows from the sun, shine and a soft glow, each with its own setting under View. Off until you switch it on,
   because it needs a good graphics card. It rests while an Iris shader pack is on.
@@ -96,8 +94,11 @@ Settings are saved as you change them, in `config/vista.properties`, where colou
   only accepts exactly the file that was tried with this version.
 - The music display asks your own computer what is playing. It uses PowerShell on Windows and `playerctl` on Linux.
 - Some other mods also do motion blur, lying items, time, weather or swing styles. Use only one of the two for each.
-- The plugin for servers was tested on Paper 1.21.11 and Leaf 26.3, on one computer with one game and two test connections. It
-  has not been tried on a public server, behind a proxy or with many players yet.
+- While "Others see mine" is on, Halation's server keeps the id of your account and what you wear, and anyone can look that up
+  there. It never gets your login, your name or where you play. Switching it off deletes it. The server is in the folder
+  `wardrobe`. It runs on a free plan, so on a very busy day outfits can stop until midnight UTC.
+- Sharing needs an account that the game can sign in with, and does not work next to mods that take away the key for secure
+  chat, such as No Chat Reports. You can still see others then.
 - With push daggers, the second one is only drawn while your other hand is empty.
 
 The menu font is [Sora](https://github.com/sora-xor/sora-font), under the SIL Open Font License (included in the jar).
@@ -110,7 +111,7 @@ Needs Java 25. Run `gradlew build`. The jar for Minecraft 26.3 ends up in `fabri
 `old/renames.txt` says what the older game calls the rest.
 
 - `core` has everything that does not need the game, with unit tests.
-- `paper` is the small plugin for Paper servers that passes outfits on. Its jar ends up in `paper/build/libs`.
+- `wardrobe` is the small server that knows who wears what, made for Cloudflare Workers. It is not part of the jars.
 - `fabric` connects it to Minecraft. `gradlew :fabric:runClientGameTest` starts the real game and enters a world, and
   saves screenshots in `fabric/build/run/clientGameTest/screenshots`. The other tests
   in `fabric/src/gametest` run when you name them in its `fabric.mod.json`.

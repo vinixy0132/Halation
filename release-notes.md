@@ -1,24 +1,22 @@
 Halation for Minecraft 1.21.11 and 26.3 with Fabric.
 
-**Install:** take the file for your version of Minecraft and put it into your mods folder, together with [Fabric API](https://modrinth.com/mod/fabric-api). Remove an older Halation file if you have one. Your settings stay. If you have 0.7.0, the game offers this version by itself.
+**Install:** take the file for your version of Minecraft and put it into your mods folder, together with [Fabric API](https://modrinth.com/mod/fabric-api). Remove an older Halation file if you have one. Your settings stay. If you have 0.7.0 or newer, the game offers this version by itself.
 
-- Minecraft 1.21.11: `halation-mc1.21.11-0.8.0.jar`
-- Minecraft 26.3: `halation-mc26.3-0.8.0.jar`
-- Only for owners of a Paper server: `halation-share-0.8.0.jar` goes into the `plugins` folder of the server, not into `mods`. Players do not need it.
+- Minecraft 1.21.11: `halation-mc1.21.11-0.9.0.jar`
+- Minecraft 26.3: `halation-mc26.3-0.9.0.jar`
 
-**New in 0.8.0**
+**New in 0.9.0**
 
-- Your own picture as a cape: drop a PNG, a JPG, a moving GIF or a cape file onto the menu (Wear, Cape).
-- Friends can see your cosmetics if they have Halation too (Wear, Friends). It works in a world you open to friends, and on servers with the small plugin `halation-share-0.8.0.jar`.
-- Ten ways to swing (Tools, Fight).
-- A flash and a push of the camera when you smash with a mace or a totem saves you (PvP, View).
-- Glass hands, motion blur, and dropped items that tumble and lie on the ground (View).
-- A gliding hotbar and sliding chat (Tools, Screen).
-- Your own time of day and weather, only for you (Sky, Weather).
+- Players with Halation can see each other's cosmetics on every Minecraft server. Before, the server needed a plugin for it. Now Halation has a small server of its own, and the Minecraft server hears nothing of it.
+- To use it, switch on "Others see mine" and "I see theirs" (Wear, Friends). Both are off for everybody at first, also if you shared in 0.8.0. Your friends need 0.9.0 too.
+- A change shows up for others within about 20 seconds.
 
-Everything new is off until you pick it. When sharing is on, the server is told what you wear and nothing else. A cape with your own picture is never sent, and armour of other players always stays visible.
+**What is sent**
+
+- While "Others see mine" is on, Halation's server keeps the id of your account and what you wear, and anyone can look that up there. Switching it off deletes it. Your login, your name, where you play and a cape with your own picture are never sent.
 
 **Good to know**
 
-- The plugin for servers was tested on Paper 1.21.11 and Leaf 26.3, on one computer with one game and two test connections. It has not been tried on a public server, behind a proxy or with many players yet.
-- If another mod already does motion blur, lying items, time, weather or swing styles, use only one of the two for each.
+- The plugin `halation-share` from 0.8.0 is not needed any more. Server owners can take it out.
+- Sharing does not work next to mods that take away the key for secure chat, such as No Chat Reports. You can still see others then.
+- It was tested with one real account and with players made for the test, not with many players at once yet. The server runs on a free plan, so on a very busy day outfits can stop until midnight UTC.

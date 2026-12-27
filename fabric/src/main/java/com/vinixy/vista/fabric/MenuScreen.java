@@ -294,6 +294,9 @@ public final class MenuScreen extends Screen {
             Preset preset = VistaClient.settings().preset();
             return preset == null ? "My own setup" : preset.title;
         }
+        if (t.name().equals("Friends")) {
+            return VistaClient.settings().share.title();
+        }
         Object item = switch (page().name()) {
             case "Themes" -> v.theme;
             case "Sky" -> v.sky;
