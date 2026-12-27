@@ -1,0 +1,115 @@
+# What has another name in 26.1.2 than in 26.2: pattern => what stands there instead. Used on every shared file, in order.
+\.gui\.screen\(\) => .screen
+\.gui\.setScreen\( => .setScreen(
+\.gui\.overlay\(\) => .getOverlay()
+\.gui\.toastManager\(\) => .getToastManager()
+\.gui\.hud\.isHidden\(\) => .options.hideGui
+\.gui\.hud\. => .gui.
+\bmainCamera\(\) => getMainCamera()
+\.gameRenderer\.mainRenderTarget\(\) => .getMainRenderTarget()
+\brenderer\.mainRenderTarget\(\) => Minecraft.getInstance().getMainRenderTarget()
+\.gameRenderer\.lighting\(\) => .gameRenderer.getLighting()
+LightCoordsUtil\.getLightCoords\( => net.minecraft.client.renderer.LevelRenderer.getLightCoords(
+Items\.(BED|WOOL)\.red\(\) => Items.RED_$1
+
+# Pictures and pipelines on the graphics card.
+RenderSystem\.getModelViewMatrixCopy\(\) => new org.joml.Matrix4f(RenderSystem.getModelViewMatrix())
+\.getDeviceInfo\(\)\.isZZeroToOne\(\) => .isZZeroToOne()
+pass\.draw\(3, 1, 0, 0\) => pass.draw(0, 3)
+(new TextureTarget\(.*), [^,]*\.getFormat\(\)\) => $1)
+(new TextureTarget\(.*), GpuFormat\.RGBA8_UNORM\) => $1)
+^import com\.mojang\.blaze3d\.PrimitiveTopology;$ => import com.mojang.blaze3d.vertex.DefaultVertexFormat;import com.mojang.blaze3d.vertex.VertexFormat;
+^import .*\.BindGroupLayouts?;$ => import com.mojang.blaze3d.shaders.UniformType;
+^import com\.mojang\.blaze3d\.platform\.BlendFactor;$ => import com.mojang.blaze3d.platform.DestFactor;import com.mojang.blaze3d.platform.SourceFactor;
+BlendFactor\.(\w+), BlendFactor\.(\w+) => SourceFactor.$1, DestFactor.$2
+withBindGroupLayout\(BindGroupLayouts\.PROJECTION\) => withUniform("Projection", UniformType.UNIFORM_BUFFER)
+withBindGroupLayout\(BindGroupLayouts\.DYNAMIC_TRANSFORMS\) => withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+withBindGroupLayout\(BindGroupLayouts\.FOG\) => withUniform("Fog", UniformType.UNIFORM_BUFFER)
+withBindGroupLayout\(BindGroupLayouts\.SAMPLER0\) => withSampler("Sampler0")
+withBindGroupLayout\(BindGroupLayouts\.SAMPLER0_SAMPLER1\) => withSampler("Sampler0").withSampler("Sampler1")
+withBindGroupLayout\(BindGroupLayouts\.SAMPLER0_SAMPLER1_SAMPLER2\) => withSampler("Sampler0").withSampler("Sampler1").withSampler("Sampler2")
+withPrimitiveTopology\(PrimitiveTopology\.TRIANGLES\) => withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+[GlossPass SkyPainter ViewPass WorldLight SkyRendererMixin]
+^import java\.util\.Optional;$ => import java.util.OptionalInt;
+\bOptional\.empty\(\) => OptionalInt.empty()
+[GlossPass]
+^( +dry = new TextureTarget\(.*), true,$ => $1, true);
+^ +screen\.getColorTexture\(\)\.getFormat\(\)\);$ =>
+\.withBindGroupLayout\(BindGroupLayout\.builder\(\)$ =>
+\.withSampler\("Sampler3"\)\.build\(\)\)\.build\(\); => .withSampler("Sampler3").build();
+[ViewPass]
+\.withBindGroupLayout\(BindGroupLayout\.builder\(\) =>
+\.withSampler\("Sampler1"\)\.build\(\)\) => .withSampler("Sampler1")
+[SkyPainter]
+^import com\.mojang\.blaze3d\.GpuFormat;$ =>
+^ +\.withVertexBinding\(0, .*\)$ =>
+withPrimitiveTopology\(PrimitiveTopology\.QUADS\) => withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+[SkyTexture BlockMap]
+com\.mojang\.blaze3d\.GpuFormat => com.mojang.blaze3d.textures.TextureFormat
+GpuFormat\.RGBA8_UNORM => TextureFormat.RGBA8
+g / 16 \* Surfaces\.TILE\);$ => g / 16 * Surfaces.TILE, Surfaces.TILE, Surfaces.TILE, 0, 0);
+sizes\[i\], i, 0, 0, 0\) => sizes[i], i, 0, 0, 0, sizes[i].getWidth(), sizes[i].getHeight(), 0, 0)
+[SkyModel]
+^import com\.mojang\.blaze3d\.IndexType;$ =>
+IndexType\.INT => VertexFormat.IndexType.INT
+PrimitiveTopology\. => VertexFormat.Mode.
+\.slice\(\)\); => );
+pass\.drawIndexed\((.*), 1, (.*), 0, 0\); => pass.drawIndexed(0, $2, $1, 1);
+[OutfitWear]
+texture\.getPixels\(\)\.getPixelBytes\(\)\.slice.* => texture.getPixels(), 0, 0, 0, top, SIZE, rows, 0, top);
+
+[Clicks]
+options\.(\w+)\.matches\(key\) => net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(options.$1).equals(key)
+[MenuStage]
+new MenuScene\.Renderer\(\) => new MenuScene.Renderer(context.bufferSource())
+[MenuScene]
+net\.minecraft\.client\.gui\.render\.state\. => net.minecraft.client.renderer.state.gui.
+renderer\.state\.CameraRenderState => renderer.state.level.CameraRenderState
+submitBlitToCurrentLayer => addBlitToCurrentLayer
+[EntityBoxes]
+rendering\.v1\.world\.WorldRender => rendering.v1.level.LevelRender
+WorldRenderEvents\.BEFORE_ENTITIES => LevelRenderEvents.COLLECT_SUBMITS
+WorldRenderContext => LevelRenderContext
+context\.matrices\(\) => context.poseStack()
+context\.commandQueue\(\) => context.submitNodeCollector()
+
+# The places in the game that the mod changes.
+[HudMixin ToolsPumpkinMixin FeelHotbarMixin ToolsViewTest]
+client([./])gui([./])Hud; => client$1gui$2Gui;
+\bHud\.class => Gui.class
+\bHud self => Gui self
+[SkinLevelMixin]
+ContextualBar\b => ContextualBarRenderer
+[HandsRendererMixin ToolsHandsMixin WeaponHandsMixin]
+submitHandsWithItems => renderHandsWithItems
+submitArmWithItem => renderArmWithItem
+[LevelRendererMixin]
+renderer([./])state([./])BlockOutlineRenderState => renderer$1state$1level$1BlockOutlineRenderState
+[OutfitPreviewMixin]
+client([./])gui[./]render[./]state[./]pip => client$1renderer$1state$1gui$1pip
+[SkinPanoramaMixin]
+int width, int height, => int width, int height, boolean turn,
+[WorldFrameMixin]
+DeltaTracker time, CallbackInfo ci => DeltaTracker time, boolean ticking, CallbackInfo ci
+[*.json]
+^ +"FeelSplashMixin",$ =>
+
+# Depth is counted from the eye outwards.
+[*.vsh *.fsh]
+if \(depth <= 0\.0\) => if (depth >= 1.0)
+
+# This version draws in no particular order, so the order has to be said.
+[all]
+([\w.]+(?:\(\))?)\.submitCustomGeometry\(pose, (type|\w+\.(?:\w+\([\w.]*\)|[A-Z]+)) => VistaTexture.queue($1, $2).submitCustomGeometry(pose, $2
+
+# The tests.
+world\.getConnection\(\)\.waitForChunksRender\(\) => Look.ready(context, world)
+(?<!return )context\.worldBuilder\(\) => Look.worldBuilder(context)
+TestDedicatedServerConnection => TestServerConnection
+context\.getInput\(\)\.lookAt\((.*)\); => Look.at(context, $1);
+net\.minecraft\.world\.entity\.EntityTypes => net.minecraft.world.entity.EntityType
+EntityTypes\. => EntityType.
+connection\.waitForChunksRender => connection.getClientWorld().waitForChunksRender
+getClientWorld\(\) => getClientLevel()
+[ToolsViewTest]
+mc\.gui\.hud, => mc.gui,

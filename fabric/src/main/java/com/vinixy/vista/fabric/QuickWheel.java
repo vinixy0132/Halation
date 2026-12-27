@@ -53,7 +53,7 @@ final class QuickWheel extends MenuBase {
             return new Act(icon, value, way -> {
                 E now = get.get();
                 // Without a choice so far the first one is next.
-                int at = now == null ? way > 0 ? -1 : 0 : now.ordinal();
+                int at = now == null ? way > 0 ? -1 : 0 : Arrays.asList(all).indexOf(now);
                 set.accept(all[Math.floorMod(at + way, all.length)]);
             }, true);
         }

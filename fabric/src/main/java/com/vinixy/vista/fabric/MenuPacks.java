@@ -27,7 +27,7 @@ final class MenuPacks extends Setting {
     static List<Setting> all() {
         mode = mode == null ? Mode.of(VistaClient.settings().pvp.style()) : mode;
         List<Chips.Chip> modes = new ArrayList<>();
-        for (Mode m : Mode.values()) {
+        for (Mode m : Mode.offered()) {
             modes.add(new Chips.Chip(m.title, () -> mode == m, () -> mode = m));
         }
         return List.of(new Chips("Popular packs for", modes), new MenuPacks(),

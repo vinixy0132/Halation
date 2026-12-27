@@ -136,7 +136,12 @@ public enum TexturePack {
 
         /** What fits the way of fighting that is chosen. */
         public static Mode of(PvpStyle style) {
-            return Arrays.stream(values()).filter(m -> m.name().equals(style.name())).findFirst().orElse(SWORD);
+            return offered().stream().filter(m -> m.name().equals(style.name())).findFirst().orElse(SWORD);
+        }
+
+        /** Those with a pack for this version of the game. */
+        public static List<Mode> offered() {
+            return Arrays.stream(values()).filter(m -> !m.packs().isEmpty()).toList();
         }
 
         public List<TexturePack> packs() {

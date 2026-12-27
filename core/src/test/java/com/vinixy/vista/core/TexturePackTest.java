@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Execution;
@@ -51,6 +52,23 @@ class TexturePackTest {
             TexturePack.replace(before);
         }
         assertTrue(p.mode.packs().contains(p));
+    }
+
+    @Test
+    void aWayOfFightingWithoutPacksIsNotOffered() {
+        TexturePack.Mode cart = TexturePack.Mode.CART;
+        List<TexturePack> packs = cart.packs();
+        List<String> before = packs.stream().map(p -> p.name() + " " + p.bytes + " "
+                + p.address().getRawPath().substring("/data/".length()) + " " + p.sha512).toList();
+        try {
+            packs.forEach(p -> TexturePack.replace(p.name() + " none"));
+            assertTrue(!TexturePack.Mode.offered().contains(cart));
+            assertEquals(TexturePack.Mode.SWORD, TexturePack.Mode.of(PvpStyle.CART));
+        } finally {
+            before.forEach(TexturePack::replace);
+        }
+        assertEquals(packs, cart.packs());
+        assertEquals(List.of(TexturePack.Mode.values()), TexturePack.Mode.offered());
     }
 
     @Test

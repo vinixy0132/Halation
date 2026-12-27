@@ -1,0 +1,2 @@
+com/vinixy/vista/fabric/mixin/WeaponPairMixin.java
+com/vinixy/vista/fabric/mixin/WorldWaterMixin.java

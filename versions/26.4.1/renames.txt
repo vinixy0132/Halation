@@ -1,0 +1,86 @@
+# What has another name in 26.4: pattern => what stands there instead. Used on every shared file, in order.
+com\.mojang\.renderpearl\.api\.pipeline\.RenderPipeline; => com.mojang.blaze3d.pipeline.RenderPipeline;
+import net\.minecraft\.client\.renderer\.RenderPipelines; => import net.minecraft.client.gui.GuiPipeline;
+RenderPipelines\.GUI_TEXTURED => GuiPipeline.TEXTURED
+RenderPipelines\.CROSSHAIR => GuiPipeline.CROSSHAIR
+import net\.minecraft\.client\.renderer\.texture\.DynamicTexture; => 
+getTextureManager\(\)\.register\((MirrorTexture\.\w+), new MirrorTexture\((\w+)\)\) => getTextureManager().registerProvider($1, MirrorTexture.of($2))
+Minecraft\.getInstance\(\)\.getTextureManager\(\)\.register\( => DynamicTexture.register(
+rendering\.v1\.level\.LevelRenderContext => rendering.v1.level.LevelSubmitContext
+\bLevelRenderContext\b => LevelSubmitContext
+"core/screenquad" => "core/screentriangle"
+getFluidInCamera\(\) => getFogType()
+minecraft\.mouseHandler\.([xy])pos\(\) => Pointer.$1(minecraft)
+(forUI\(SoundEvents\.\w+)\.value\(\) => $1
+
+# Every drawing into a picture now says beforehand what kind of picture it is.
+getCompiledPipelineNullable\((.*?)\)(;?)$ => getCompiledPipelineNullable($1, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY.subpass(0))$2
+createRenderPass\(\(\) -> ("[^"]*"), => createRenderPass(() -> $1, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY,
+
+# Screens and the HUD ask the canvas for the mouse and the time.
+extractBackground\(GuiGraphicsExtractor graphics, int \w+, int \w+, float \w+\) => extractBackground(GuiGraphicsExtractor graphics)
+extractRenderState\(GuiGraphicsExtractor graphics, int (\w+), int (\w+), float (\w+)\) \{ => extractRenderState(GuiGraphicsExtractor graphics) { int $1 = graphics.mouseX(), $2 = graphics.mouseY(); float $3 = graphics.partialTicks();
+super\.extractRenderState\(graphics, \w+, \w+, \w+\) => super.extractRenderState(graphics)
+[HudLayer]
+extractRenderState\(GuiGraphicsExtractor graphics, DeltaTracker delta\) => extractRenderState(GuiGraphicsExtractor graphics)
+[PvpLook]
+edge\(GuiGraphicsExtractor graphics, DeltaTracker time\) => edge(GuiGraphicsExtractor graphics)
+DynamicTexture texture = .* => HurtColors texture = new HurtColors(minecraft.gameRenderer.overlayTexture());
+import .*PvpTintAccessor; => 
+[ToolKit]
+old -> \(graphics, delta\) -> => old -> graphics ->
+old\.extractRenderState\(graphics, delta\) => old.extractRenderState(graphics)
+SimpleSoundInstance\.forUI\(event, => SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(event),
+[MenuPages]
+SimpleSoundInstance\.forUI\(sound, => SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound),
+[WeaponLook]
+forUI\(SoundEvents\.PLAYER_ATTACK_NODAMAGE, => forUI(net.minecraft.core.Holder.direct(SoundEvents.PLAYER_ATTACK_NODAMAGE),
+\(graphics, delta\) -> WeaponCaption => graphics -> WeaponCaption
+[MenuSkin]
+RenderPipeline pipeline => GuiPipeline pipeline
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; => 
+[SkinGraphicsMixin HudMixin FeelHotbarMixin]
+com/mojang/renderpearl/api/pipeline/RenderPipeline; => net/minecraft/client/gui/GuiPipeline;
+RenderPipeline pipeline => GuiPipeline pipeline
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; => import net.minecraft.client.gui.GuiPipeline;
+[FeelHotbarMixin]
+Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/world/entity/player/Player; => Lnet/minecraft/world/entity/player/Player;
+int x, int y, DeltaTracker delta, Player => int x, int y, Player
+x, y, delta, player => x, y, player
+[SkyTexture]
+encoder\.writeToTexture\(texture, sizes\[i\], i, 0, 0, 0\) => sizes[i].writeToGpuTexture(encoder, texture, i, 0, 0, 0)
+[BlockMap]
+RenderSystem\.getDevice\(\)\.createCommandEncoder\(\)\.writeToTexture\(texture, tile, 0, 0, => tile.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture, 0, 0,
+[SkyPainter]
+# The game draws its sky into a picture of its own or straight into the world.
+compiled\(SHOWN\) => compiled(SHOWN, pass.activeSubpass())
+compiled\((SKY\[part\]|FAR_LAND)\) => compiled($1, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY.subpass(0))
+compiled\(RenderPipeline pipeline\) => compiled(RenderPipeline pipeline, com.mojang.renderpearl.api.pipeline.RenderPassLayout.Subpass subpass)
+RenderSystem\.getCompiledPipelineNullable\(pipeline, .* => RenderSystem.getCompiledPipelineNullable(pipeline, subpass);
+[WorldLook]
+# WorldEndMixin does this here.
+import .*\.LevelRenderEvents; =>
+LevelRenderEvents\.END_MAIN\.register\(.* =>
+[WorldWaterMixin]
+RenderPassLayouts\.COLOR_ONLY => RenderPassLayouts.COLOR_DEPTH
+FeatureRenderDispatcher\.PreparedFrame frame, => ChunkSectionsToRender.ImprovedFogTextures fog, FeatureRenderDispatcher.PreparedFrame frame,
+RenderPass land, Operation => RenderPass land, boolean masked, Operation
+original\.call\(chunks, frame, (land|water)\) => original.call(chunks, fog, frame, $1, masked)
+[AvatarRendererMixin]
+method = "renderHand" => method = "submitHand"
+[FeelHandMixin]
+method = "swingArm" => method = "swingArmWithItem"
+[FeelChatMixin]
+client/gui/Font;IIILnet => client/gui/Font;ILnet
+[FeelViewMixin]
+GpuBufferSlice;Lorg/joml/Vector4f;ZZ\)V => GpuBufferSlice;Z)V
+[SkinScreenMixin]
+int mouseX, int mouseY, float delta, Operation => Operation
+original\.call\(graphics, mouseX, mouseY, delta\) => original.call(graphics)
+[InventoryScreenAccessor]
+import net\.minecraft\.client\.gui\.screens\.inventory\.InventoryScreen; => import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
+@Mixin\(InventoryScreen\.class\) => @Mixin(EntityPortraitWidget.class)
+import net\.minecraft\.world\.entity\.LivingEntity; => import net.minecraft.world.entity.Entity;
+LivingEntity entity => Entity entity
+[*.json]
+minecraft:core/screenquad => minecraft:core/screentriangle

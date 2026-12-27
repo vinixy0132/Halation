@@ -23,10 +23,13 @@ public final class WorldLook {
     }
 
     static void register() {
-        LevelRenderEvents.END_MAIN.register(context -> {
-            WorldGloss.draw();
-            SkyPainter.dissolve(context.gameRenderer(), context.levelState().cloudHeight);
-        });
+        LevelRenderEvents.END_MAIN.register(context -> finish(context.gameRenderer(), context.levelState().cloudHeight));
+    }
+
+    /** Over the finished world, before outlines and the hand. */
+    public static void finish(GameRenderer renderer, float cloudHeight) {
+        WorldGloss.draw();
+        SkyPainter.dissolve(renderer, cloudHeight);
     }
 
     /** Once per frame, when the camera has moved and before anything is drawn. */

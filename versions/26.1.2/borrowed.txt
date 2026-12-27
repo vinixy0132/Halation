@@ -1,0 +1,7 @@
+old com/vinixy/vista/fabric/EntityBoxes.java
+old com/vinixy/vista/fabric/MenuScene.java
+old com/vinixy/vista/gametest/Look.java
+old com/vinixy/vista/fabric/mixin/FeelDropsMixin.java
+old com/vinixy/vista/fabric/mixin/LevelRendererMixin.java
+old com/vinixy/vista/fabric/mixin/OutfitPreviewMixin.java
+old com/vinixy/vista/fabric/mixin/PvpScreenMixin.java

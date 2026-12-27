@@ -1,4 +1,4 @@
-import java.nio.file.Files
+import com.vinixy.neighbour.Neighbour
 
 // The same mod for Minecraft 1.21.11. It is built from the files in "fabric", except those which this folder has its own
 // version of, because the game was different there.
@@ -20,57 +20,29 @@ repositories {
     mavenCentral()
 }
 
-/** Files of the newer version that have no counterpart here. */
-val leftOut = file("left-out.txt").readLines().filter { it.isNotBlank() }
+val newer = Neighbour(project, ":fabric")
 
-class Rename(val files: Set<String>, val from: Regex, val to: String)
-
-/** A line [One Two] before some renames says that they are only for these files. */
-val renames = buildList {
-    var files = emptySet<String>()
-    for (line in file("renames.txt").readLines()) {
-        if (line.startsWith("[")) {
-            files = line.trim('[', ']').split(" ").filter { it != "all" }.toSet()
-        } else if (line.isNotBlank() && !line.startsWith("#")) {
-            add(Rename(files, line.substringBefore(" => ").toRegex(), line.substringAfter(" => ")))
+fun shared(folder: String) = newer.take(folder).apply {
+    configure {
+        filesMatching("*.json") {
+            filter { it.replace("JAVA_25", "JAVA_21").replace("\">=25\"", "\">=21\"") }
+        }
+        // The older game compiles shaders on its own, without numbers for what goes in and out.
+        filesMatching(listOf("**/*.vsh", "**/*.fsh")) {
+            filter { line ->
+                line.replace(Regex("^#extension GL_ARB_separate_shader_objects.*"), "")
+                    .replace(Regex("^layout\\(location = \\d+\\) "), "").replace("gl_VertexIndex", "gl_VertexID")
+                    .replace(Regex("^#include "), "#moj_import ")
+                    // The older game counts depth from the eye outwards.
+                    .replace("if (depth <= 0.0)", "if (depth >= 1.0)")
+            }
         }
     }
 }
-
-/** All files of the newer version except those that have a version of their own here. */
-fun shared(from: String, own: String, to: String) = tasks.register<Sync>("shared" + to.replaceFirstChar { it.uppercase() }) {
-    val here = file(own).toPath()
-    from(rootProject.file("fabric/$from")) {
-        exclude { !it.isDirectory && Files.exists(here.resolve(it.path)) }
-        exclude(leftOut)
-    }
-    inputs.file("renames.txt")
-    filesMatching("**/*.java") {
-        val ours = renames.filter { it.files.isEmpty() || name.removeSuffix(".java") in it.files }
-        filter { line -> ours.fold(line) { text, r -> r.from.replace(text, r.to) } }
-    }
-    filesMatching("*.json") {
-        filter { it.replace("JAVA_25", "JAVA_21").replace("\">=25\"", "\">=21\"") }
-    }
-    // The older game compiles shaders on its own, without numbers for what goes in and out.
-    filesMatching(listOf("**/*.vsh", "**/*.fsh")) {
-        filter { line ->
-            line.replace(Regex("^#extension GL_ARB_separate_shader_objects.*"), "")
-                .replace(Regex("^layout\\(location = \\d+\\) "), "").replace("gl_VertexIndex", "gl_VertexID")
-                .replace(Regex("^#include "), "#moj_import ")
-                // The older game counts depth from the eye outwards.
-                .replace("if (depth <= 0.0)", "if (depth >= 1.0)")
-        }
-    }
-    into(layout.buildDirectory.dir("shared/$to"))
-}
-
-val sharedJava = shared("src/main/java", "src/main/java", "java")
-val sharedResources = shared("src/main/resources", "src/main/resources", "resources")
 
 sourceSets.main {
-    java.srcDir(sharedJava)
-    resources.srcDir(sharedResources)
+    java.srcDir(shared("src/main/java"))
+    resources.srcDir(shared("src/main/resources"))
 }
 
 // gradlew :old:runClientGameTest starts the real game and checks the mod in it
@@ -85,8 +57,8 @@ fabricApi {
 }
 
 sourceSets.named("gametest") {
-    java.srcDir(shared("src/gametest/java", "src/gametest/java", "gametestJava"))
-    resources.srcDir(shared("src/gametest/resources", "src/gametest/resources", "gametestResources"))
+    java.srcDir(shared("src/gametest/java"))
+    resources.srcDir(shared("src/gametest/resources"))
 }
 
 dependencies {

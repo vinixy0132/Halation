@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
@@ -79,6 +80,8 @@ public final class SkyPainter {
     /** This frame's sky without anything else, as large as the screen. */
     private static RenderTarget painted;
     private static boolean drawn;
+    /** What the painted sky is shown with in this frame. */
+    private static GpuBufferSlice covering;
     private static boolean readingOriginal;
 
     private SkyPainter() {
@@ -254,6 +257,14 @@ public final class SkyPainter {
                 return;
             }
         }
+        // Some versions of the game want every value written before the drawing begins.
+        Sight[] now = new Sight[parts.length];
+        Sight[] before = new Sight[parts.length];
+        for (int part = 0; part < parts.length; part++) {
+            now[part] = sight(current, part, previous == null ? 1 : arrived);
+            before[part] = previous == null ? null : sight(previous, part, part == 0 ? 1 : 1 - arrived);
+        }
+        covering = covering(0);
         double view = viewAngle(screen);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista sky",
                 painted.getColorTextureView(), Optional.empty())) {
@@ -262,9 +273,9 @@ public final class SkyPainter {
                 RenderSystem.bindDefaultUniforms(pass);
                 (part == 0 ? clouds : art).bind(pass);
                 if (previous != null) {
-                    draw(pass, previous, part, part == 0 ? 1 : 1 - arrived, view);
+                    before[part].draw(pass, previous, part, view);
                 }
-                draw(pass, current, part, previous == null ? 1 : arrived, view);
+                now[part].draw(pass, current, part, view);
             }
         }
         drawn = true;
@@ -276,7 +287,7 @@ public final class SkyPainter {
         if (pipeline != null) {
             pass.setPipeline(pipeline);
             RenderSystem.bindDefaultUniforms(pass);
-            coverScreen(pass, 0);
+            coverScreen(pass, covering);
         }
     }
 
@@ -290,21 +301,25 @@ public final class SkyPainter {
         if (pipeline == null) {
             return;
         }
+        GpuBufferSlice values = covering(cloudHeight - (float) renderer.mainCamera().position().y);
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Vista far land",
                 renderer.mainRenderTarget().getColorTextureView(), Optional.empty())) {
             pass.setPipeline(pipeline);
             RenderSystem.bindDefaultUniforms(pass);
             pass.setUniform("Sampler1", depth, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            coverScreen(pass, cloudHeight - (float) renderer.mainCamera().position().y);
+            coverScreen(pass, values);
         }
     }
 
-    private static void coverScreen(RenderPass pass, float cloudsAbove) {
+    private static GpuBufferSlice covering(float cloudsAbove) {
+        return RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy(),
+                new Vector4f(1, 1, 1, shown), new Vector3f(0, cloudsAbove, 0), new Matrix4f());
+    }
+
+    private static void coverScreen(RenderPass pass, GpuBufferSlice values) {
         pass.setUniform("Sampler0", painted.getColorTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-        pass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(
-                RenderSystem.getModelViewMatrixCopy(), new Vector4f(1, 1, 1, shown), new Vector3f(0, cloudsAbove, 0),
-                new Matrix4f()));
+        pass.setUniform("DynamicTransforms", values);
         pass.draw(3, 1, 0, 0);
     }
 
@@ -323,7 +338,15 @@ public final class SkyPainter {
         return Math.atan(up * Math.hypot(1, (double) screen.width / screen.height)) + Math.toRadians(10) + drop;
     }
 
-    private static void draw(RenderPass pass, SkyModel sky, int part, float visible, double viewAngle) {
+    /** How a part of a sky is seen: its values on the graphics card, and where the middle of the screen looks to. */
+    private record Sight(GpuBufferSlice values, float x, float y, float z) {
+        void draw(RenderPass pass, SkyModel sky, int part, double viewAngle) {
+            pass.setUniform("DynamicTransforms", values);
+            sky.draw(pass, part, x, y, z, viewAngle);
+        }
+    }
+
+    private static Sight sight(SkyModel sky, int part, float visible) {
         long now = Util.getMillis();
         SkyTones tones = sky.tones;
         Matrix4f view = RenderSystem.getModelViewMatrixCopy();
@@ -340,10 +363,8 @@ public final class SkyPainter {
         more.m20(tones.cloudShade().x).m21(tones.cloudShade().y).m22(tones.cloudShade().z).m23(drop);
         Vector3f glow = tones.glow().mul(tones.glowStrength() * (1 - 0.7F * rain), new Vector3f());
         more.m30(glow.x).m31(glow.y).m32(glow.z);
-        pass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(view,
-                new Vector4f(daylight, visible), tones.toBody(), more));
-        // Where the middle of the screen looks to, among the shapes of this part.
-        sky.draw(pass, part, -view.m02(), -view.m12(), -view.m22(), viewAngle);
+        return new Sight(RenderSystem.getDynamicUniforms().writeTransform(view, new Vector4f(daylight, visible),
+                tones.toBody(), more), -view.m02(), -view.m12(), -view.m22());
     }
 
     private static RenderPipeline[] pipelines() {

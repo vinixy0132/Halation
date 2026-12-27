@@ -1,6 +1,9 @@
 # Vista Client: prints what is playing on this computer, once a second, for the music element of the HUD.
 # It reads the same list that Windows shows next to the volume slider. It changes nothing and sends nothing anywhere.
+param([Parameter(Mandatory)] [int] $Game)
 $ErrorActionPreference = 'Stop'
+# Windows does not say when nobody reads the lines any more, so a crashed game is noticed by looking at the game.
+$owner = [Diagnostics.Process]::GetProcessById($Game)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 Add-Type -AssemblyName System.Drawing
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
@@ -46,7 +49,7 @@ $properties = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMe
 $browsers = 'chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'zen', 'librewolf', 'chromium', 'arc'
 $covers = @{}
 
-while ($true) {
+while (-not $owner.HasExited) {
     $windows = $null
     $sessions = @($manager.GetSessions())
     if ($sessions.Count -eq 0) { $sessions = @($manager.GetCurrentSession()) }
@@ -88,7 +91,7 @@ while ($true) {
             exit
         } catch { }
     }
-    # Writing fails once the game is gone, which ends this script too.
-    try { [Console]::Out.WriteLine('.'); [Console]::Out.Flush() } catch { exit }
+    [Console]::Out.WriteLine('.')
+    [Console]::Out.Flush()
     Start-Sleep -Milliseconds 1000
 }

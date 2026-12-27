@@ -65,11 +65,13 @@ public final class WorldLight {
             return;
         }
         Vector3f lamps = WorldLook.white().lerp(tint, LAMPS);
+        // Some versions of the game want this written before the drawing begins.
+        var values = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(), new Vector4f(tint, open), lamps,
+                new Matrix4f());
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "Vista light", table, Optional.empty())) {
             pass.setPipeline(pipeline);
-            pass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(),
-                    new Vector4f(tint, open), lamps, new Matrix4f()));
+            pass.setUniform("DynamicTransforms", values);
             pass.draw(3, 1, 0, 0);
         }
     }

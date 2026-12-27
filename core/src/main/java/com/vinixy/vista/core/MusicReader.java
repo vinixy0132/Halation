@@ -58,14 +58,18 @@ public final class MusicReader {
     private void start(String system, Path folder) throws IOException {
         String name = system.toLowerCase(Locale.ROOT);
         if (name.startsWith("windows")) {
-            Path script = script("now-playing.ps1", folder);
-            launch(MusicFeed.Format.ENCODED, List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
-                    "-ExecutionPolicy", "Bypass", "-File", script.toString()));
+            launch(MusicFeed.Format.ENCODED, windows(folder, ProcessHandle.current().pid()));
         } else {
             boolean mac = name.startsWith("mac");
             Path script = script(mac ? "now-playing-mac.sh" : "now-playing-linux.sh", folder);
             launch(mac ? MusicFeed.Format.MILLIS : MusicFeed.Format.MICROS, List.of("sh", script.toString()));
         }
+    }
+
+    /** The helper for Windows, which ends together with the game of that number. */
+    static List<String> windows(Path folder, long game) throws IOException {
+        return List.of("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", script("now-playing.ps1", folder).toString(), Long.toString(game));
     }
 
     void launch(MusicFeed.Format format, List<String> command) throws IOException {

@@ -25,7 +25,7 @@ public final class MenuTestPacks extends MenuTestMouse {
         context.runOnClient(minecraft -> minecraft.getResourcePackRepository().setSelected(List.of()));
         page(5);
         tab(3);
-        for (TexturePack.Mode mode : TexturePack.Mode.values()) {
+        for (TexturePack.Mode mode : TexturePack.Mode.offered()) {
             chip("Popular packs for", mode.title);
             picture("packs-" + mode.name().toLowerCase(java.util.Locale.ROOT));
         }

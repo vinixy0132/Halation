@@ -1,0 +1,96 @@
+# What has another name in 1.21.10: pattern => what stands there instead. Used on every shared file, in order.
+net\.minecraft\.resources\.Identifier\b => net.minecraft.resources.ResourceLocation
+net/minecraft/resources/Identifier; => net/minecraft/resources/ResourceLocation;
+\bIdentifier\b => ResourceLocation
+net\.minecraft\.util\.Util\b => net.minecraft.Util
+net\.minecraft\.client\.renderer\.rendertype\.RenderTypes?\b => net.minecraft.client.renderer.RenderType
+net/minecraft/client/renderer/rendertype/RenderTypes?; => net/minecraft/client/renderer/RenderType;
+\bRenderTypes\b => RenderType
+client\.model\.(player|object\.equipment|object\.projectile)\. => client.model.
+client/model/(player|object/equipment|object/projectile)/ => client/model/
+world\.entity\.boss\.enderdragon\.EnderDragonPart => world.entity.boss.EnderDragonPart
+world\.entity\.vehicle\.minecart\. => world.entity.vehicle.
+world\.entity\.projectile\.arrow\. => world.entity.projectile.
+world\.entity\.monster\.zombie\. => world.entity.monster.
+\b(camera|view)\.xRot\(\) => $1.getXRot()
+\b(camera|view)\.yRot\(\) => $1.getYRot()
+amera\(\)\.xRot\(\) => amera().getXRot()
+amera\(\)\.yRot\(\) => amera().getYRot()
+\bcamera\.position\(\) => camera.getPosition()
+amera\(\)\.position\(\) => amera().getPosition()
+\bcamera\.blockPosition\(\) => camera.getBlockPosition()
+
+# SkyValue works out what the game keeps as attributes of the world later on.
+import net\.minecraft\.world\.attribute\..* =>
+\bEnvironmentAttributeProbe\b => SkyValues
+\bEnvironmentAttributes?\b => SkyValue
+\bcamera\.attributeProbe\(\) => new SkyValues(camera)
+(\w+\.getMainCamera\(\))\.attributeProbe\(\) => new SkyValues($1)
+
+# Pictures keep themselves how they are read, and drawings are put together in another way.
+import .*\.GpuSampler; =>
+import .*\.rendertype\.RenderSetup; =>
+\bGpuSampler\b => Sampler
+RenderSystem\.getSamplerCache\(\)\.getClampToEdge\((.*?), true\) => Sampler.sizes($1, com.mojang.blaze3d.textures.AddressMode.CLAMP_TO_EDGE)
+RenderSystem\.getSamplerCache\(\)\.getRepeat\((.*?), true\) => Sampler.sizes($1, com.mojang.blaze3d.textures.AddressMode.REPEAT)
+\bsampler = RenderSystem\.getSamplerCache\(\)\.getClampToEdge\((.*)\); => Sampler.clamp($1).keep(texture);
+RenderSystem\.getSamplerCache\(\)\.getClampToEdge\( => Sampler.clamp(
+\bpass\.bindTexture\( => Sampler.bind(pass, 
+RenderSystem\.getDynamicUniforms\(\)\.writeTransform\( => Uniforms.writeTransform(
+RenderType\.create\(("vista_light"|name), RenderSetup => RenderSetup.create($1, RenderSetup
+
+level\.dimensionType\(\)\.skybox\(\) == DimensionType\.Skybox\.OVERWORLD => level.effects().skyType() == net.minecraft.client.renderer.DimensionSpecialEffects.SkyType.OVERWORLD
+\bTextRenderable\.Styled\b => TextRenderable
+Consumer<Vector3fc> => java.util.Set<Vector3f>
+import net\.minecraft\.world\.item\.component\.SwingAnimation; =>
+
+# The tests
+pressKey\(options -> options\.keyToggleGui\) => pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1)
+mc\.options\.improvedTransparency\(\)\.set\(true\) => mc.options.graphicsMode().set(net.minecraft.client.GraphicsStatus.FABULOUS)
+gamerule minecraft:show_advancement_messages => gamerule announceAdvancements
+
+[WeaponKnife]
+out\.accept\( => out.add(
+[WeaponSkins]
+import .*\.UVPair; =>
+\bUVPair\. => Quads.
+\bnew BakedQuad\( => Quads.of(
+\bq\.packedUV\(i\) => Quads.packedUV(q, i)
+\bq\.position(\d)\(\) => Quads.position(q, $1)
+item\.is\(ItemTags\.SPEARS\) \? Kind\.SPEAR : =>
+[HandFrame]
+player\.getItemInHand\(hand\)\.getSwingAnimation\(\) => SwingAnimation.DEFAULT
+[HandMotion]
+hands\.mainHandItem\.getOrDefault\(DataComponents\.SWING_ANIMATION, SwingAnimation\.DEFAULT\) => SwingAnimation.DEFAULT
+[EntityBoxes]
+solid \? RenderType\.lines\(\) : RenderType\.linesTranslucent\(\) => RenderSetup.lines(width)
+color, width\); => color);
+[MenuPacks MenuStyles MenuWeapons QuickWheel]
+\b(Mode|Kind|PvpStyle)\.values\(\) => NoSpears.in($1.values())
+(\w+)\.getEnumConstants\(\) => NoSpears.in($1.getEnumConstants())
+Items\.\w+_SPEAR => Items.AIR
+[MenuPreview]
+Items\.NETHERITE_SPEAR => Items.TRIDENT
+[MenuStage]
+import .*\.InventoryScreenAccessor; =>
+InventoryScreenAccessor\.vista\$renderState\( => Portrait.of(
+[FeelChatMixin]
+GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ\)V => GuiGraphics;IIIZ)V
+shift = At\.Shift\.AFTER, target = "Lorg/joml/Matrix3x2fStack;pushMatrix => shift = At.Shift.AFTER, ordinal = 0, target = "Lorg/joml/Matrix3x2fStack;pushMatrix
+[FeelRainMixin]
+AtmosphericFogEnvironment\.class\} => AtmosphericFogEnvironment.class, net.minecraft.client.renderer.fog.environment.AirBasedFogEnvironment.class}
+[SkinScreenMixin]
+"init\(II\)V" => "init(Lnet/minecraft/client/Minecraft;II)V"
+\(int width, int height, Operation => (net.minecraft.client.Minecraft minecraft, int width, int height, Operation
+original\.call\(width, height\) => original.call(minecraft, width, height)
+[ToolsHandHeightMixin]
+getItemSwapScale => getAttackStrengthScale
+
+[*.json]
+"EnvironmentAttributeProbeMixin" => "SkyColorMixin", "SkyGlowMixin", "SkyWaterMixin"
+"FeelSkyAirMixin", =>
+"InventoryScreenAccessor", =>
+# Otherwise 1.21.11 would load this file as well, and crash.
+"~\$\{minecraft\}" => "\${minecraft}"
+[WeaponTestPlay]
+: Weapons\.Kind\.values\(\)\) => : java.util.EnumSet.complementOf(java.util.EnumSet.of(Weapons.Kind.SPEAR)))

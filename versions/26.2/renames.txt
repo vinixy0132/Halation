@@ -1,0 +1,103 @@
+# What has another name in 26.2: pattern => what stands there instead. Used on every shared file, in order.
+com([./])mojang[./]renderpearl[./]api[./]commands[./](CommandEncoder|RenderPass) => com$1mojang$1blaze3d$1systems$1$2
+com([./])mojang[./]renderpearl[./]api[./]pipeline[./](BlendFactor|CompareOp) => com$1mojang$1blaze3d$1platform$1$2
+com([./])mojang[./]renderpearl[./]api[./]pipeline[./](IndexType|PrimitiveTopology) => com$1mojang$1blaze3d$1$2
+com([./])mojang[./]renderpearl[./]api[./]pipeline[./]UniformType => com$1mojang$1blaze3d$1shaders$1UniformType
+com([./])mojang[./]renderpearl[./]api[./] => com$1mojang$1blaze3d$1
+\bpose\.rotateDegrees\(Axis\.(\w+), (.*)\); => pose.mulPose(Axis.$1.rotationDegrees($2));
+\bpose\.rotate\((?!\(float\))(.*)\); => pose.mulPose($1);
+
+# Pictures and pipelines on the graphics card.
+\bCompiledRenderPipeline\b => RenderPipeline
+RenderSystem\.getCompiledPipelineNullable\( => Card.ready(
+pass\.setUniform\("Sampler => pass.bindTexture("Sampler
+withUniform\("Sampler(\d)", UniformType\.COMBINED_IMAGE_SAMPLER\) => withSampler("Sampler$1")
+(new TextureTarget\("[^"]+", [\w.]+, [\w.]+), (.*), null\) => $1, false, $2)
+(\w+)\.copyColorFrom\((\w+)\) => Card.copy($2, $1)
+[GlossPass]
+(new TextureTarget\("Vista depth", [\w.]+, [\w.]+), .*,$ => $1, true,
+screen\.getDepthTexture\(\)\.getFormat\(\)\); => screen.getColorTexture().getFormat());
+[SkyPainter]
+Vector3fc sky = (camera.*partialTick\)); => Vector3f sky = SkyTones.color($1);
+[WorldGloss]
+SkyPainter\.fog\((probe\.getValue\(EnvironmentAttributes\.FOG_COLOR, part\))\) => SkyPainter.fog(color($1))
+[WorldLook]
+renderer\.getRequestedPostEffects\(\)\.addFirst\(VistaClient\.id\(mood\)\); => WorldMood.want(VistaClient.id(mood));
+if \(mood != null\) \{ => WorldMood.want(null); if (mood != null) {
+// First, so that the game's own effects still have the last word\. => // The game's own effects still have the last word.
+^( +)LevelRenderEvents\.END_MAIN\.register => $1LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN.register(context -> WorldGloss.beforeWater()); LevelRenderEvents.END_MAIN.register
+[FeelSkyMixin FeelSkyTimeMixin]
+addDynamicLayers => addDefaultLayers
+[FeelViewMixin]
+GraphicsResourceAllocator;Z(\S+CameraRenderState;)(\S+GpuBufferSlice;\S+Vector4f;)ZZ\)V => GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;Z$1Lorg/joml/Matrix4fc;$2Z)V
+, @Local\(argsOnly = true\) GpuTextureView depth =>
+ViewPass\.glass\(depth\) => ViewPass.glass(net.minecraft.client.Minecraft.getInstance().gameRenderer.mainRenderTarget().getDepthTextureView())
+[EnvironmentAttributeProbeMixin]
+\bWorldLook\b => WorldColors
+[WorldFogMixin]
+^import org\.joml\.Vector3fc;$ =>
+\bVector3fc\b => int
+\bSkyPainter\b => WorldColors
+[WorldMoodMixin]
+WorldLook\b => WorldMood
+WorldMood\.mood\( => WorldMood.draw(
+[SuitShell]
+state\.outlineColor\); => state.outlineColor, null);
+^( +OverlayTexture\.NO_OVERLAY, 0)\); => $1, null);
+
+# Hands and what they hold are drawn like in 1.21.11.
+[HandMotion WeaponLook]
+^import net\.minecraft\.client\.renderer\.(entity\.)?state\.(level\.)?(AvatarRenderState|FirstPersonHands\w+);$ =>
+AvatarRenderState|FirstPersonHandsAndItemsRenderState => HandFrame
+LivingEntity\.SwingDescription => HandFrame.Swing
+ATTACK_ANIMATION => SWING_ANIMATION
+[HandsRendererMixin ToolsHandHeightMixin FeelHandMixin]
+client\.renderer\.FirstPersonHandsAndItemsRenderer|client\.player\.FirstPersonHandsAndItems => client.renderer.ItemInHandRenderer
+FirstPersonHandsAndItemsRenderer|FirstPersonHandsAndItems => ItemInHandRenderer
+[ToolsHandsMixin WeaponHandsMixin]
+renderHandsWithItems => submitHandsWithItems
+renderArmWithItem => submitArmWithItem
+[GlossPass SkyPainter ViewPass]
+RenderPipeline\.builder\(\) => Card.pipeline()
+
+# Shaders are compiled one by one, without numbers for what goes in and out.
+[*.vsh *.fsh]
+^#extension GL_ARB_separate_shader_objects.* =>
+^layout\(location = \d+\) =>
+^#include => #moj_import
+gl_VertexIndex => gl_VertexID
+
+[*.json]
+^ +"WeaponPairMixin",$ =>
+"ToolsPumpkinMixin" => "ToolsPumpkinMixin", "ToolsSwingAccessor"
+"WorldWaterMixin" => "WorldMoodMixin"
+[WeaponLayerMixin]
+import net\.minecraft\.client\.resources\.model\.geometry\.ItemQuads; => import java.util.List;import net.minecraft.client.resources.model.geometry.BakedQuad;
+\bItemQuads\b => List<BakedQuad>
+[WeaponKnife]
+foil && glint \? RenderTypes\.entitySolidGlint\(picture\)$ => RenderTypes.entitySolid(picture),
+^ +: RenderTypes\.entitySolid\(picture\), (\(last.*light\)\);)$ =>                 $1 if (foil && glint) collector.submitCustomGeometry(pose, RenderTypes.entityGlint(), $1
+[WeaponSkins]
+^import .*ItemQuads;$ =>
+ItemQuads\.split\( => List.copyOf(
+quads\.all\(\) => quads
+record Dress\(ItemQuads => record Dress(BakedQuad
+new Dress\(quads, => new Dress(quads.getFirst(),
+\bItemQuads\b => List<BakedQuad>
+(\w+)\.setQuads\((.*)\); => WeaponLayer.show($1, $2);
+^ +RenderTypes\.item\w+Glint\(\w+(\.\w+)?\), .*GlintSpecial\(\w+(\.\w+)?\), -1,$ =>                 -1,
+^ +RenderTypes\.itemCutoutGlint\(color\), .*, -1, null, 0\); =>                     -1, true, 0);
+m\.shadeDirectionOverride\(\) => m.shade()
+Direction\.UP, 15\) => true, 15)
+q\.direction\(\), material\) => material.lightEmission() == 15 ? Direction.UP : q.direction(), material)
+pose, foil && glint \? RenderTypes\.entitySolidGlint\(texture\.color\)$ => pose,
+^ +: model\.renderType\(texture\.color\), light, overlay, outline\);$ =>                     model.renderType(texture.color), light, overlay, outline, null); if (foil && glint) collector.submitModel(model, Unit.INSTANCE, pose, RenderTypes.entityGlint(), light, overlay, outline, null);
+FULL_BRIGHT, overlay, outline\); => FULL_BRIGHT, overlay, outline, null);
+
+# The tests.
+[all]
+new OptionsScreen\(title, Minecraft\.getInstance\(\)\.options\) => new OptionsScreen(title, Minecraft.getInstance().options, false)
+InputConstants\.Type\.KEYBOARD => InputConstants.Type.KEYSYM
+\.setPermanentlyInvulnerable\( => .setInvulnerable(
+\.isSwinging\(\) => .swinging
+minecraft\.gameRenderer\.getRequestedPostEffects\(\)\.toString\(\) => minecraft.gameRenderer.currentPostEffect() + " mood_golden_hour"

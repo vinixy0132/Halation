@@ -7,7 +7,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class MusicTest {
@@ -82,6 +85,30 @@ class MusicTest {
         assertEquals("Intro (Live)", MusicFeed.tidyTitle("Intro (Live)"));
         assertEquals("(Official Video)", MusicFeed.tidyTitle("(Official Video)"));
         assertEquals("Adele", MusicFeed.tidyArtist("AdeleVEVO"));
+    }
+
+    /** A game that crashes cannot stop its helper, and nobody would see that it still runs. */
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void windowsHelperEndsWithTheGame() throws Exception {
+        Process game = new ProcessBuilder("cmd.exe", "/c", "pause").start();
+        Process helper = null;
+        try {
+            helper = new ProcessBuilder(MusicReader.windows(dir, game.pid()))
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            String first = helper.inputReader(StandardCharsets.UTF_8).readLine();
+            org.junit.jupiter.api.Assumptions.assumeTrue(first != null, "This computer has no list of what plays");
+            assertTrue(helper.isAlive());
+            // From here on nobody reads its lines, as after a crash.
+            game.descendants().forEach(ProcessHandle::destroyForcibly);
+            game.destroyForcibly();
+            assertTrue(helper.waitFor(15, TimeUnit.SECONDS), "The helper outlived the game");
+        } finally {
+            game.destroyForcibly();
+            if (helper != null) {
+                helper.destroyForcibly();
+            }
+        }
     }
 
     /** Runs the real Linux helper against a pretend playerctl. */

@@ -1,0 +1,7 @@
+old com/vinixy/vista/fabric/FileWindow.java
+old com/vinixy/vista/fabric/HandFrame.java
+old com/vinixy/vista/fabric/mixin/ToolsHandsMixin.java
+old com/vinixy/vista/fabric/mixin/ToolsSwingAccessor.java
+old com/vinixy/vista/fabric/mixin/WeaponHandsMixin.java
+old com/vinixy/vista/fabric/mixin/WorldMoodMixin.java
+old com/vinixy/vista/fabric/mixin/ToolsPiecesMixin.java

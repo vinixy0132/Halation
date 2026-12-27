@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "package": "com.vinixy.vista.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CombatPacketMixin",
+    "ElytraCapeMixin",
+    "EquipmentAccessor",
+    "OutfitPreviewMixin",
+    "PvpBlastMixin",
+    "PvpCrystalMixin",
+    "PvpScreenMixin",
+    "PvpShakeMixin",
+    "PvpTintAccessor",
+    "SkinDownloadMixin",
+    "WorldEndMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
