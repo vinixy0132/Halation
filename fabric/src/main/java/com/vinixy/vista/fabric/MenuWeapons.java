@@ -78,8 +78,9 @@ final class MenuWeapons extends MenuPreview {
                 (f, width, height, moving) -> knife(w) ? knife(w.knife, f, width, height) : WeaponLook.tile(kind, f)).framed(f -> !knife(w));
         Chips kinds = new Chips("Weapon", Arrays.stream(Kind.values())
                 .map(k -> new Chip(k.title, () -> kind == k, () -> kind = k)).toList());
-        Chips hold = new Chips("Hold", List.of(new Chip("Hand", () -> w.hand, () -> w.hand = true),
-                new Chip("No hand", () -> !w.hand, () -> w.hand = false)));
+        Chips hands = Chips.of("Hands", Weapons.Hands.class, () -> w.hands, h -> w.hands = h);
+        Chips arms = new Chips("Arms", List.of(new Chip("Arms", () -> w.arms, () -> w.arms = true),
+                new Chip("Gloves only", () -> !w.arms, () -> w.arms = false)));
         List<Setting> look = List.of(
                 Chips.of("Inspect", Inspect.Style.class, () -> w.inspect, x -> w.inspect = x),
                 new Slider("Inspect speed", 0.5, 2, 0.05, () -> w.inspectSpeed, d -> w.inspectSpeed = d, MenuPages::percent),
@@ -100,7 +101,7 @@ final class MenuWeapons extends MenuPreview {
                 new Toggle("In the hotbar", () -> w.icons, b -> w.icons = b),
                 new Note("Only you see your knives and skins. For the game it stays the same sword."));
         MenuWeapons preview = new MenuWeapons();
-        return List.of(new Tab("Knives", Show.SCREEN, preview, List.of(shapes), List.of(hold)),
+        return List.of(new Tab("Knives", Show.SCREEN, preview, List.of(shapes), List.of(hands, arms)),
                 new Tab("Skins", Show.SCREEN, preview, List.of(skins), List.of(kinds)),
                 new Tab("Inspect", Show.SCREEN, preview, look, List.of()),
                 new Tab("Details", Show.SCREEN, preview, details, List.of()));

@@ -103,8 +103,10 @@ class KnifeTest {
         for (Inspect.Style style : List.of(Inspect.Style.CLASSIC, Inspect.Style.SPIN, Inspect.Style.FLIP)) {
             Set<Inspect.Plan> seen = new HashSet<>();
             for (Knife knife : SHAPES) {
-                assertTrue(seen.add(KnifeMoves.plan(knife, style)), knife + " " + style);
+                assertTrue(seen.add(KnifeMoves.plan(knife, style, false)), knife + " " + style);
             }
+            // In a hand the karambit is turned around, so it needs moves of its own.
+            assertTrue(seen.add(KnifeMoves.plan(Knife.KARAMBIT, style, true)));
         }
     }
 

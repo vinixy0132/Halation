@@ -50,7 +50,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         KnifeMesh mesh = KnifeModel.of(knife);
         float world = where == Where.ICON ? 0 : WorldGloss.mirrored();
         // The lamps of a room would hide the world.
-        float bright = shine ? brightness(light) * (1 - 0.4F * world) : 0;
+        float bright = shine ? (where == Where.ICON ? 0.7F : brightness(light)) * (1 - 0.4F * world) : 0;
         float sun = world > 0 ? 1.4F * WorldGloss.shine(light) : 0;
         // In the interface a player is drawn without an eye that everything is seen from.
         Eye eye = where == Where.ICON ? Eye.FLAT : OutfitWear.inPicture() ? Eye.ANYWHERE : Eye.HERE;
@@ -121,10 +121,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     }
 
     /** Steel in a dark cave has nothing to reflect. */
-    private float brightness(int light) {
-        if (where == Where.ICON) {
-            return 0.7F;
-        }
+    static float brightness(int light) {
         var level = Minecraft.getInstance().level;
         int sky = LightCoordsUtil.sky(light) - (level == null ? 0 : level.getSkyDarken());
         float most = Math.max(LightCoordsUtil.block(light), sky) / 15F;

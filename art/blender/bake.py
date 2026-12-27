@@ -437,6 +437,8 @@ def write(points, faces, normals, sizes, at, wide, tall, art, mark, glow, polish
 
 # How strongly each stuff of steel.py throws back the room around it.
 MIRROR = (.62, 1, .78, .14, .62, .95, .1)
+# Which of them are metal and show more of the light and the dark around them.
+METAL = (0, 1, 2, 5)
 
 
 def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, nor, ao, passes, contrast, flat, soft=None):
@@ -448,7 +450,7 @@ def steel_picture(name, folder, points, faces, normals, sizes, at, wide, tall, n
     nor = nor / np.maximum(long, 1e-6)[..., None]
     kind = np.round(passes['kind'][..., 0] * 10).astype(int)
     wear = passes['kind'][..., 1]
-    metal = np.isin(kind, (0, 1, 2, 5))
+    metal = np.isin(kind, METAL)
     free = np.clip(ao, 0, 1)
     edge = np.clip((passes['edge'][..., 0] - .505) * 9, 0, 1)
     # Light comes from the back of the blade and from the tip, so every ground surface has a tone of its own.

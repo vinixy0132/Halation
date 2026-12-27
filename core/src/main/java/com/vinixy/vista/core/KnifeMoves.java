@@ -510,9 +510,9 @@ public final class KnifeMoves {
     private KnifeMoves() {
     }
 
-    /** A look made for this knife, or null when the common one is used. */
-    static Plan plan(Knife knife, Style style) {
-        return switch (knife) {
+    /** A look made for this knife, or null when the common one is used. hand: whether a hand is seen around it. */
+    static Plan plan(Knife knife, Style style, boolean hand) {
+        return hand && knife == Knife.KARAMBIT ? KarambitMoves.plan(style) : switch (knife) {
             case NONE -> null;
             case BUTTERFLY -> switch (style) {
                 case CLASSIC, RANDOM -> BUTTERFLY_CLASSIC;
@@ -559,8 +559,8 @@ public final class KnifeMoves {
         };
     }
 
-    static Plan draw(Knife knife) {
-        return switch (knife) {
+    static Plan draw(Knife knife, boolean hand) {
+        return hand && knife == Knife.KARAMBIT ? KarambitMoves.DRAW : switch (knife) {
             case NONE -> null;
             case BUTTERFLY -> BUTTERFLY_DRAW;
             case KARAMBIT -> KARAMBIT_DRAW;
@@ -583,23 +583,26 @@ public final class KnifeMoves {
         };
     }
 
-    /** How a knife is held when nothing happens, with a hand around it or alone. Its tip points into the picture. */
+    /**
+     * How a knife is held when nothing happens, with a hand around it or alone. Its tip points into the picture. With a hand
+     * it is further away, so that the arm behind it is seen too.
+     */
     static InspectPose idle(Knife knife, boolean hand) {
         return switch (knife) {
             case NONE -> InspectPose.REST;
-            case BUTTERFLY -> hand ? new InspectPose(-0.227, 0.270, 0.011, 65.6, -35.9, 46.2)
+            case BUTTERFLY -> hand ? new InspectPose(-0.387, 0.240, -0.229, 65.6, -35.9, 46.2)
                     : new InspectPose(-0.200, 0.144, -0.008, 61.5, -35.8, 40.4);
-            case KARAMBIT -> hand ? new InspectPose(-0.209, 0.267, 0.009, 59.6, -38.5, 33.5)
+            case KARAMBIT -> hand ? KarambitMoves.IDLE
                     : new InspectPose(-0.187, 0.159, -0.009, 56.1, -37.6, 31.4);
-            case BAYONET -> hand ? new InspectPose(-0.237, 0.262, 0.009, 66.6, -36.4, 54.3)
+            case BAYONET -> hand ? new InspectPose(-0.397, 0.232, -0.231, 66.6, -36.4, 54.3)
                     : new InspectPose(-0.206, 0.140, -0.010, 61.2, -37.2, 45.4);
-            case FLIP -> hand ? new InspectPose(-0.228, 0.267, 0.008, 60.9, -38.7, 47.2)
+            case FLIP -> hand ? new InspectPose(-0.388, 0.237, -0.232, 60.9, -38.7, 47.2)
                     : new InspectPose(-0.201, 0.142, -0.011, 59.0, -38.1, 41.6);
-            case HUNTING -> hand ? new InspectPose(-0.227, 0.255, 0.014, 70.9, -32.7, 53.5)
+            case HUNTING -> hand ? new InspectPose(-0.387, 0.225, -0.226, 70.9, -32.7, 53.5)
                     : new InspectPose(-0.203, 0.142, -0.009, 65.5, -35.4, 43.6);
-            case KUNAI -> hand ? new InspectPose(-0.242, 0.260, 0.001, 70.8, -41.1, 54.2)
+            case KUNAI -> hand ? new InspectPose(-0.402, 0.230, -0.239, 70.8, -41.1, 54.2)
                     : new InspectPose(-0.213, 0.138, 0.004, 66.8, -39.8, 45.9);
-            case DAGGERS -> hand ? new InspectPose(-0.250, 0.225, -0.110, 99.5, -44.6, 54.0)
+            case DAGGERS -> hand ? new InspectPose(-0.310, 0.265, -0.430, 99.5, -44.6, 54.0)
                     : new InspectPose(-0.265, 0.202, -0.048, 96.5, -40.9, 46.3);
         };
     }
@@ -609,7 +612,8 @@ public final class KnifeMoves {
      * that.
      */
     public static InspectPose held(Knife knife, boolean hand, double moving) {
-        return InspectPose.REST.plus(idle(knife, hand), 1 - moving).plus(rest(knife), moving);
+        InspectPose still = idle(knife, hand);
+        return hand && knife == Knife.KARAMBIT ? still : InspectPose.REST.plus(still, 1 - moving).plus(rest(knife), moving);
     }
 
     /** The butterfly knife turns in circles in its spin. A hand flicks to and fro instead, and the handles do the rest. */
@@ -622,15 +626,28 @@ public final class KnifeMoves {
         return new InspectPose(p.x(), p.y(), p.z(), p.yaw(), p.pitch(), roll);
     }
 
+    /** Slow at the beginning and at the end. */
+    public static double eased(double t) {
+        return KnifeModel.soft(t);
+    }
+
     /** How far an attack has taken the knife away from the way it is held, from 0 to 1. swing is from 0 to 1. */
     public static double reach(double swing) {
         return swing <= 0 || swing >= 1 ? 0 : Math.sin(Math.PI * Math.sqrt(swing));
     }
 
+    /** Whether the attacks of a knife are made for an arm that the game does not swing as well. */
+    public static boolean ownSwing(Knife knife, boolean hand) {
+        return hand && knife == Knife.KARAMBIT;
+    }
+
     /** What an attack adds: two slashes that take turns. swing is from 0 to 1. */
-    public static InspectPose slash(Knife knife, double swing, boolean back) {
+    public static InspectPose slash(Knife knife, boolean hand, double swing, boolean back) {
         if (knife == Knife.NONE || swing <= 0 || swing >= 1) {
             return InspectPose.REST;
+        }
+        if (ownSwing(knife, hand)) {
+            return KarambitMoves.slash(swing, back);
         }
         double reach = reach(swing);
         double sweep = Math.sin(Math.PI * 2 * Math.sqrt(swing));

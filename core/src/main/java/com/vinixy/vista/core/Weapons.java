@@ -14,6 +14,17 @@ public final class Weapons {
         }
     }
 
+    /** How many of your hands are seen when you hold a knife. */
+    public enum Hands {
+        NONE("None"), ONE("One"), TWO("Two");
+
+        public final String title;
+
+        Hands(String title) {
+            this.title = title;
+        }
+    }
+
     public static final int SEEDS = 1000;
     public static final int NAME_LENGTH = 14;
 
@@ -22,8 +33,10 @@ public final class Weapons {
     public Finish sword = Finish.EVENGLOW;
     /** What a sword looks like when you hold it. */
     public Knife knife = Knife.BUTTERFLY;
-    /** A hand in a glove around the knife when you look through your eyes. */
-    public boolean hand = true;
+    /** Hands in gloves when you look through your eyes: around the knife, and the empty one beside it. */
+    public Hands hands = Hands.TWO;
+    /** The arms behind the gloves. */
+    public boolean arms = true;
     public Finish axe = Finish.NONE;
     public Finish mace = Finish.NONE;
     public Finish trident = Finish.NONE;

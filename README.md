@@ -18,7 +18,7 @@ For Minecraft 26.3 and 1.21.11 with Fabric. Press **Right Shift** in the game to
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: `halation-mc1.21.11-0.9.0.jar` for Minecraft 1.21.11, `halation-mc26.3-0.9.0.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: `halation-mc1.21.11-0.10.0.jar` for Minecraft 1.21.11, `halation-mc26.3-0.10.0.jar` for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.3 and 0.8.15 on 1.21.11. On 1.21.11 it also works with VulkanMod 0.6.8.
@@ -49,8 +49,9 @@ Change them under Options, Controls.
 - **World themes:** eight that change sky, land colours, light, mood, menus, font and outfit with one click. Every part can be
   turned off. There are eight skies, and one with your own colours.
 - **Knives:** your sword becomes a butterfly knife, karambit, bayonet, flip knife, hunting knife, kunai or a pair of push
-  daggers, each modelled down to its screws, with its own way of being drawn, inspected and used. A gloved
-  hand holds it, or nothing does (Weapons, Knives, Hold). Or keep the normal sword.
+  daggers, each modelled down to its screws, with its own way of being drawn, inspected and used. Two
+  arms in gloves hold it, in the colour of your theme and of your skin. Under Weapons, Knives you choose two hands, one or
+  none, and arms or gloves only. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
 - **Cosmetics:** 20 for the head, from a crown to a top hat and a samurai helmet, 10 pairs of wings, katanas and a scythe, 41 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.

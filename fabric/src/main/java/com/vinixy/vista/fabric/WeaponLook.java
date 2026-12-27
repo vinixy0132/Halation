@@ -60,6 +60,9 @@ public final class WeaponLook {
     /** Slashes with a knife go to one side and then to the other. */
     private static boolean back;
     private static float lastSwing;
+    /** Seconds in which the empty hand comes up, and how far it has. */
+    private static final double RISE = 0.35;
+    private static double besides;
     /** What you attacked or shot with last. */
     private static Kind used;
     private static Kind shot = Kind.BOW;
@@ -132,6 +135,7 @@ public final class WeaponLook {
             if (item.getItem() != held) {
                 held = item.getItem();
                 kind = WeaponSkins.kind(item);
+                MOTION.inHand(handed());
                 if (w.enabled && w.draw && kind != null) {
                     MOTION.draw(kind, knife());
                 }
@@ -144,16 +148,19 @@ public final class WeaponLook {
             clicked = true;
         }
         boolean busy = busy(minecraft.options, player, body);
+        MOTION.inHand(handed());
         if (busy) {
             MOTION.cancel();
         } else if (clicked && w.enabled && kind != null && minecraft.gui.screen() == null) {
             MOTION.press(w.inspect, kind, knife(), ThreadLocalRandom.current().nextDouble());
         }
-        MOTION.inHand(knife() != Knife.NONE && w.hand);
         pose = MOTION.advance(seconds * w.inspectSpeed, inspect.isDown(), WeaponLook::swish);
         Knife knife = knife();
+        boolean beside = handed() && w.hands == Weapons.Hands.TWO && knife != Knife.DAGGERS && hands.offHandItem.isEmpty();
+        besides = Math.clamp(besides + (beside ? seconds : -seconds) / RISE, 0, 1);
         if (knife != Knife.NONE) {
-            if (body.swingAnimation > 0 && body.swingAnimation < lastSwing || lastSwing == 0) {
+            // Every attack begins at 0, also when the one before is not over.
+            if (body.swingAnimation > 0 && (lastSwing == 0 || body.swingAnimation < lastSwing)) {
                 back = !back;
             }
             lastSwing = body.swingAnimation;
@@ -163,10 +170,10 @@ public final class WeaponLook {
                 hands.oldMainHandHeight = 1;
             }
             double moving = MOTION.moving();
-            InspectPose still = pose.plus(KnifeMoves.held(knife, w.hand, moving), 1);
-            InspectPose slash = KnifeMoves.slash(knife, lastSwing, back);
+            InspectPose still = pose.plus(KnifeMoves.held(knife, handed(), moving), 1);
+            InspectPose slash = KnifeMoves.slash(knife, handed(), lastSwing, back);
             boolean pair = knife == Knife.DAGGERS && WeaponSkins.kind(hands.offHandItem) == Kind.SWORD;
-            InspectPose strike = pose.plus(KnifeMoves.held(knife, w.hand, Math.max(moving, KnifeMoves.reach(lastSwing))), 1)
+            InspectPose strike = pose.plus(KnifeMoves.held(knife, handed(), Math.max(moving, KnifeMoves.reach(lastSwing))), 1)
                     .plus(slash, 1);
             otherPose = pair && back ? strike : still;
             pose = pair && back ? still : strike;
@@ -183,6 +190,25 @@ public final class WeaponLook {
     /** The knife that is shown in place of the weapon in the hand. */
     static Knife knife() {
         return kind == Kind.SWORD && weapons().enabled ? weapons().knife : Knife.NONE;
+    }
+
+    /** Whether a hand is seen around the knife. */
+    private static boolean handed() {
+        return knife() != Knife.NONE && weapons().hands != Weapons.Hands.NONE;
+    }
+
+    /** How far the empty hand has come up, from 0, below the screen, to 1. */
+    static double besides() {
+        return KnifeMoves.eased(besides);
+    }
+
+    /** From 0 to 1, how much a move or an attack takes the other hand's place on the screen. */
+    static double moving() {
+        return MOTION.moving();
+    }
+
+    static double striking() {
+        return KnifeMoves.reach(lastSwing);
     }
 
     /** How far the hand has let go of the knife. */
@@ -212,7 +238,8 @@ public final class WeaponLook {
     /** What an empty second hand seems to hold: the other push dagger. Only for the picture. */
     public static ItemStack other(ItemStack main, ItemStack other) {
         Weapons w = weapons();
-        return other.isEmpty() && w.enabled && w.knife == Knife.DAGGERS && WeaponSkins.kind(main) == Kind.SWORD ? main : other;
+        return other.isEmpty() && w.enabled && w.knife == Knife.DAGGERS && w.hands != Weapons.Hands.ONE
+                && WeaponSkins.kind(main) == Kind.SWORD ? main : other;
     }
 
     /** Moves an item, which is about to be drawn, into its pose. */
@@ -224,7 +251,10 @@ public final class WeaponLook {
             return;
         }
         float side = Minecraft.getInstance().options.mainHand().get() == HumanoidArm.RIGHT == main ? 1 : -1;
-        boolean held = knife() != Knife.NONE && weapons().hand;
+        boolean held = handed();
+        if (main && lastSwing > 0 && KnifeMoves.ownSwing(knife(), held)) {
+            WeaponHand.still(stack, side);
+        }
         InspectPose air = main ? MOTION.air() : InspectPose.REST;
         Matrix4f thrower = null;
         if (held && !air.equals(InspectPose.REST)) {

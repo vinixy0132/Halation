@@ -1,5 +1,6 @@
 package com.vinixy.vista.core;
 
+import com.vinixy.vista.core.Inspect.Plan;
 import com.vinixy.vista.core.Inspect.Style;
 import com.vinixy.vista.core.Inspect.Swish;
 import com.vinixy.vista.core.Weapons.Kind;
@@ -24,6 +25,7 @@ public final class InspectMotion {
     private Style style;
     private Kind kind = Kind.SWORD;
     private Knife knife = Knife.NONE;
+    private Plan plan;
     private boolean drawing;
     private boolean playing;
     private double at;
@@ -59,11 +61,11 @@ public final class InspectMotion {
     public void press(Style wanted, Kind weapon, Knife shape, double random) {
         boolean quick = sincePress < QUICK;
         sincePress = 0;
-        if (playing && !drawing && !quick && at <= Inspect.hold(style, kind, knife) + 0.05) {
+        if (playing && !drawing && !quick && at <= Inspect.hold(plan, kind) + 0.05) {
             return;
         }
         Style next = wanted == Style.RANDOM ? Inspect.pick(random) : wanted;
-        begin(weapon, shape, Inspect.swishes(next, weapon, shape));
+        begin(weapon, shape, Inspect.plan(next, shape, heldInHand));
         style = next;
         drawing = false;
     }
@@ -74,26 +76,27 @@ public final class InspectMotion {
     }
 
     public void draw(Kind weapon, Knife shape) {
-        begin(weapon, shape, Inspect.drawSwishes(weapon, shape));
+        begin(weapon, shape, Inspect.drawPlan(shape, heldInHand));
         drawing = true;
         // It comes from below the screen, so there is nothing to blend with.
         restAge = 10;
         rest = InspectPose.REST;
         restMoving = 0;
         moving = 1;
-        pose = Inspect.draw(weapon, shape, 0);
-        hinges = Inspect.drawHinges(shape, 0);
+        pose = Inspect.pose(plan, weapon, 0);
+        hinges = Inspect.hinges(plan, 0);
     }
 
-    private void begin(Kind weapon, Knife shape, List<Swish> sounds) {
+    private void begin(Kind weapon, Knife shape, Plan moves) {
         leave(BLEND);
         kind = weapon;
         knife = shape;
+        plan = moves;
         playing = true;
         at = 0;
         held = 0;
         sway = 0;
-        swishes = sounds;
+        swishes = Inspect.swishes(moves, weapon);
         nextSwish = 0;
     }
 
@@ -126,6 +129,7 @@ public final class InspectMotion {
         air = InspectPose.REST;
     }
 
+    /** Before a move begins: whether a hand is seen around the weapon. */
     public void inHand(boolean hand) {
         heldInHand = hand;
     }
@@ -164,7 +168,7 @@ public final class InspectMotion {
         if (!looking()) {
             return 0;
         }
-        double end = Inspect.seconds(style, kind, knife) - at;
+        double end = Inspect.seconds(plan, kind) - at;
         return Math.clamp(Math.min((at - 0.25) / 0.25, (end - 0.3) / 0.3), 0, 1);
     }
 
@@ -177,7 +181,7 @@ public final class InspectMotion {
         InspectPose thrown = InspectPose.REST;
         double busy = 0;
         if (playing) {
-            double hold = drawing ? -1 : Inspect.hold(style, kind, knife);
+            double hold = drawing ? -1 : Inspect.hold(plan, kind);
             boolean holding = keyDown && hold >= 0 && at <= hold;
             at += seconds;
             if (holding && at >= hold) {
@@ -191,17 +195,17 @@ public final class InspectMotion {
             while (nextSwish < swishes.size() && swishes.get(nextSwish).at() <= at) {
                 sound.accept(swishes.get(nextSwish++));
             }
-            double end = drawing ? Inspect.drawSeconds(kind, knife) : Inspect.seconds(style, kind, knife);
+            double end = Inspect.seconds(plan, kind);
             if (at >= end) {
                 playing = false;
             } else {
                 busy = KnifeModel.soft(Math.min(drawing ? 1 : at / LEAVE, (end - at) / RETURN));
-                now = drawing ? Inspect.draw(kind, knife, at) : Inspect.pose(style, kind, knife, at);
-                thrown = drawing ? thrown : Inspect.air(style, kind, knife, at);
+                now = Inspect.pose(plan, kind, at);
+                thrown = Inspect.air(plan, kind, at);
                 if (heldInHand && !drawing) {
                     now = KnifeMoves.wrist(knife, style, now);
                 }
-                turned = drawing ? Inspect.drawHinges(knife, at) : Inspect.hinges(style, knife, at);
+                turned = Inspect.hinges(plan, at);
                 if (sway > 0) {
                     double s = sway * sway * (3 - 2 * sway);
                     now = now.plus(new InspectPose(0.012 * Math.sin(held * 0.9), 0.012 * Math.sin(held * 1.7), 0,

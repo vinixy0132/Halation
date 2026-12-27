@@ -457,7 +457,10 @@ public final class VistaSettings {
             whole(all, "weapons.kills." + key, 0, Integer.MAX_VALUE, () -> w.kills(kind), i -> w.kills(kind, i));
         }
         choice(all, "weapons.knife", Knife.class, () -> w.knife, e -> w.knife = e);
-        flag(all, "weapons.hand", () -> w.hand, b -> w.hand = b);
+        // Until 0.9 there was one hand or none. The older versions still read it.
+        flag(all, "weapons.hand", () -> w.hands != Weapons.Hands.NONE, b -> w.hands = b ? w.hands : Weapons.Hands.NONE);
+        choice(all, "weapons.hands", Weapons.Hands.class, () -> w.hands, e -> w.hands = e);
+        flag(all, "weapons.arms", () -> w.arms, b -> w.arms = b);
         whole(all, "weapons.seed", 0, Weapons.SEEDS - 1, () -> w.seed, i -> w.seed = i);
         number(all, "weapons.wear", 0, 1, () -> w.wear, d -> w.wear = d);
         flag(all, "weapons.shine", () -> w.shine, b -> w.shine = b);

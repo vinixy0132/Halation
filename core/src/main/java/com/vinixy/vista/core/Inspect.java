@@ -134,8 +134,9 @@ public final class Inspect {
     private Inspect() {
     }
 
-    private static Plan plan(Style style, Knife knife) {
-        Plan own = KnifeMoves.plan(knife, style);
+    /** The moves of a style. hand: whether a hand is seen around the knife. */
+    static Plan plan(Style style, Knife knife, boolean hand) {
+        Plan own = KnifeMoves.plan(knife, style, hand);
         return own != null ? own : switch (style) {
             case CLASSIC, RANDOM -> CLASSIC;
             case SPIN -> SPIN;
@@ -167,25 +168,21 @@ public final class Inspect {
     }
 
     public static double seconds(Style style, Kind kind, Knife knife) {
-        return plan(style, knife).length() * weight(kind);
+        return seconds(plan(style, knife, false), kind);
     }
 
-    static double drawSeconds(Kind kind, Knife knife) {
-        return drawPlan(knife).length() * weight(kind);
+    static double seconds(Plan plan, Kind kind) {
+        return plan.length() * weight(kind);
     }
 
-    /** The moment at which the weapon stays raised while the key is held. */
-    static double hold(Style style, Kind kind, Knife knife) {
-        return plan(style, knife).hold * weight(kind);
+    /** The moment at which the weapon stays raised while the key is held. Less than 0 when it never is. */
+    static double hold(Plan plan, Kind kind) {
+        return plan.hold * weight(kind);
     }
 
-    static List<Swish> swishes(Style style, Kind kind, Knife knife) {
+    static List<Swish> swishes(Plan plan, Kind kind) {
         double slow = weight(kind);
-        return plan(style, knife).swishes.stream().map(s -> new Swish(s.at * slow, s.pitch / Math.sqrt(slow), s.volume)).toList();
-    }
-
-    static List<Swish> drawSwishes(Kind kind, Knife knife) {
-        return knife != Knife.NONE ? drawPlan(knife).swishes : List.of(new Swish(0.05, 1.2 / Math.sqrt(weight(kind)), 0.6));
+        return plan.swishes.stream().map(s -> new Swish(s.at * slow, s.pitch / Math.sqrt(slow), s.volume)).toList();
     }
 
     public static InspectPose pose(Style style, Kind kind, double seconds) {
@@ -193,37 +190,30 @@ public final class Inspect {
     }
 
     public static InspectPose pose(Style style, Kind kind, Knife knife, double seconds) {
-        return pose(plan(style, knife), kind, seconds / weight(kind));
+        return pose(plan(style, knife, false), kind, seconds);
     }
 
-    static InspectPose draw(Kind kind, Knife knife, double seconds) {
-        return pose(drawPlan(knife), kind, seconds / weight(kind));
-    }
-
-    private static Plan drawPlan(Knife knife) {
-        Plan own = KnifeMoves.draw(knife);
+    /** How a weapon is drawn. */
+    static Plan drawPlan(Knife knife, boolean hand) {
+        Plan own = KnifeMoves.draw(knife, hand);
         return own != null ? own : DRAW;
     }
 
     /** How far the hinges of a knife are turned, in degrees. */
     public static double[] hinges(Style style, Knife knife, double seconds) {
-        return hinges(plan(style, knife), seconds);
+        return hinges(plan(style, knife, false), seconds);
     }
 
-    static double[] drawHinges(Knife knife, double seconds) {
-        return hinges(drawPlan(knife), seconds);
-    }
-
-    private static double[] hinges(Plan plan, double t) {
+    static double[] hinges(Plan plan, double t) {
         return plan.keys[0].length < 9 || t < 0 || t >= plan.length() ? new double[2]
                 : new double[] {channel(plan.keys, 7, t), channel(plan.keys, 8, t)};
     }
 
     /** How far a weapon that flies on its own is from the hand, which goes down and waits for it. */
-    static InspectPose air(Style style, Kind kind, Knife knife, double seconds) {
+    static InspectPose air(Plan plan, Kind kind, double seconds) {
         double t = seconds / weight(kind);
         InspectPose out = InspectPose.REST;
-        for (Flight f : plan(style, knife).flights) {
+        for (Flight f : plan.flights) {
             double s = (t - f.from) / (f.to - f.from);
             if (s > 0 && s < 1) {
                 double turn = turned(s);
@@ -239,7 +229,8 @@ public final class Inspect {
         return 0.75 * s + 0.25 * s * s * (3 - 2 * s);
     }
 
-    private static InspectPose pose(Plan plan, Kind kind, double t) {
+    static InspectPose pose(Plan plan, Kind kind, double seconds) {
+        double t = seconds / weight(kind);
         if (t >= plan.length() - 1e-9 || t < 0 || t == 0 && plan.hold >= 0) {
             return InspectPose.REST;
         }

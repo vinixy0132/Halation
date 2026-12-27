@@ -12,7 +12,7 @@ These scripts build all 125 of the mod's models and the seven knives in Blender 
 - `pals.py`: the other companions
 - `steel.py`: tools for blades, handles and small metal parts
 - `knives.py`: the knives, each part that moves on its own
-- `hands.py`: the hands in gloves around the knives, and the sleeve
+- `hands.py`: the hands in gloves around the knives, the empty hand beside them, and the arm
 - `studio.py`: lights and camera for pictures of a model
 
 Build one piece, for example the rose, into a folder:
@@ -30,7 +30,7 @@ Metal and polished surfaces get a mirror value for every quad on their own, for 
 
 The hands have a program of their own. It measures the finished handles, so run it again after changing one:
 
-    blender -b --factory-startup -P hands.py -- FOLDER hunting sleeve
+    blender -b --factory-startup -P hands.py -- FOLDER hunting free arm
 
 It prints where the wrist is. That number belongs in `KnifeHand.java`.
 

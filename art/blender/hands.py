@@ -1,9 +1,9 @@
-"""The hands in gloves that hold the knives, and the sleeve they come out of.
+"""The hands in gloves around the knives, the empty one next to them, and the bare arm they sit on.
 
-    blender -b --factory-startup -P hands.py -- FOLDER [name]... : a knife, or sleeve. All of them without a name.
+    blender -b --factory-startup -P hands.py -- FOLDER [name]... : a knife, free or arm. All of them without a name.
 
 A hand is a formula for how far every point is from its surface. The fingers close around the real handle, which is
-measured from the finished knife. Hand space: a to the knuckles, u to the thumb, b out of the back of the hand.
+measured from the finished knife. Hand space: x to the knuckles, y to the thumb, z out of the back. A right hand.
 """
 import bpy, gzip, os, struct, sys, time
 import numpy as np
@@ -14,8 +14,10 @@ sys.dont_write_bytecode = True
 import bake
 KNIVES = os.path.join(here, "../../core/src/main/resources/vista/knives")
 V = lambda *a: np.array(a, 'f')
-# What it is made of, the numbers the mod reads: 1 hard plate, 2 the jacket, 3 leather, 4 piping, 5 cloth, 6 rubber.
-PLATE, JACKET, LEATHER, PIPING, CLOTH, RUBBER = 1, 2, 3, 4, 5, 6
+unit = lambda v: np.asarray(v, 'f') / np.linalg.norm(v)
+# What it is made of, the numbers the mod reads: 1 the coloured leather, 2 the knitted back, 3 the light palm, 4 the band
+# around the wrist, 5 thread, 6 holes, 7 skin.
+COLOR, KNIT, LIGHT, TRIM, STITCH, DARK, SKIN = 1, 2, 3, 4, 5, 6, 7
 
 
 def smin(a, b, k):
@@ -82,228 +84,315 @@ def creases(p, way, wide, seed):
 
 
 class Relief:
-    """Sums up what lies on the skin of one bone chain: how much it rises, and what it is made of."""
-
-    def __init__(self, n, stuff=CLOTH):
+    def __init__(self, n, stuff):
         self.up = np.zeros(n, 'f')
         self.kind = np.full(n, stuff, np.int8)
 
-    def panel(self, q, where, stuff, high=.45, cord=True, stitch=None):
+    def panel(self, q, where, stuff, high=.4, seam=.35):
+        """Inside q < 0 lies another piece, sunk in at a seam."""
         q = np.where(where, q, 9)
-        self.up += high * step(.05, -.55, q)
+        self.up += high * step(.0, -.5, q) - seam * bump(q, .55)
         self.kind[q < 0] = stuff
-        if cord:
-            self.up += .34 * bump(q - .34, .42)
-            self.kind[np.abs(q - .34) < .30] = PIPING
-        if stitch is not None:
-            seam = bump(q + 1.15, .34)
-            self.up += seam * (.30 * step(-.35, .35, np.sin(stitch * 4.6)) - .16)
 
-    def ribs(self, s, mid, half, where, n=4):
-        """Folds that let a joint bend."""
-        x = (s - mid) / half
-        self.up += np.where(where & (np.abs(x) < 1), -.42 * np.abs(np.sin(x * n * np.pi / 2)) ** .7 * 1 + .34, 0) * step(1, .8, np.abs(x))
+    def thread(self, d, along, where, wide=.26, pitch=1.9):
+        """A row of stitches where d is 0."""
+        on = where & (np.abs(d) < wide * 2.2)
+        dash = step(-.8, -.5, np.sin(along * 2 * np.pi / pitch))
+        self.up += np.where(on, bump(d, wide * 2.2) * (.3 * dash - .1), 0)
+        self.kind[on & (np.abs(d) < wide) & (dash > .4)] = STITCH
 
 
-class Fist:
-    """Bones of a hand that holds a bar. w and t are its half width and thickness at each finger, top where the first finger is."""
-    PITCH = 8.9
-    SIZE = (.98, 1.04, .98, .85)
-    REACH = (.4, 1.5, .9, -.8)
+class Hand:
+    SIZE = (1.0, 1.05, .99, .86)
 
-    def __init__(self, w, t, top, lean=.30, shift=0.0, gap=0.0, across=False):
-        self.w, self.t, self.top, self.lean, self.shift, self.across = w, t, top, lean, shift, across
-        self.fingers = []
-        for i, s in enumerate(self.SIZE):
-            u = top - i * self.PITCH + (.5 if i == 3 else 0) + (gap / 2 if i < 2 else -gap / 2)
-            r = 4.75 * s
-            wi, ti = w[i], t[i]
-            root = u + (-gap * .3 if i < 2 else gap * .3)
-            y = lambda a: lean * (a - shift)
-            tip = -wi * .15 - self.REACH[i]
-            pts = [V(-7.0 - abs(1 - i) * .7, root + y(-7), ti + 6.4), V(wi + r * .80, u + y(wi + r), ti + r * .34),
-                   V(wi + r * .66, u + y(wi + r), -ti - r * .50), V(tip, u + y(tip), -ti - r * .72)]
-            self.fingers.append((pts, (r * 1.10, r * 1.05, r * .97, r * .84), u, r))
-        self.wrist = V(-26.5, top - 33.5, t[1] + 2.0)
-        w0, t0 = w[0], t[0]
-        if across:
-            # A push dagger: the thumb lies over the first two fingers.
-            self.thumb = [V(-25, top - 18, t0 - 1), V(-13.5, top - 3, -t0 - 6.5), V(-3, top + 1.0, -t0 - 13.0), V(6.5, top - 5.5, -t0 - 13.0)]
-        else:
-            self.thumb = [V(-23.0, top - 21, t0 + 1.5), V(-w0 - 9.6, top - 4.5, -t0 + 1.0), V(-w0 - 2.0, top + 7.0, -t0 - 4.4), V(w0 * .55, top + 10.2, -t0 - 3.4)]
+    def __init__(self, fingers, thumb, wrist, elbow=None, nail=None):
+        self.fingers = [[V(*p) for p in f] for f in fingers]
+        self.thumb = [V(*p) for p in thumb]
+        self.wrist = V(*wrist)
+        mid = (self.fingers[1][0] * .6 + self.fingers[2][0] * .4)
+        self.A = unit(mid - self.wrist)
+        side = self.fingers[0][0] - self.fingers[3][0]
+        self.L = unit(side - (side @ self.A) * self.A)
+        self.B = np.cross(self.A, self.L)
+        self.long = float(np.linalg.norm(mid - self.wrist))
+        self.r = [np.array([5.45, 4.85, 4.3, 3.75]) * s for s in self.SIZE]
+        # Out of the back of the thumb.
+        self.nail = self.B * .75 + self.L * .55 - self.A * .15 if nail is None else V(*nail)
+        # The cuff points to the elbow, which can lie to the side of a straight arm.
+        x = -self.A if elbow is None else unit(V(*elbow))
+        z = unit(self.B - (self.B @ x) * x)
+        self.cuff_at = np.array([x, unit(self.L - (self.L @ x) * x - (self.L @ z) * z), z])
+
+    def frame(self):
+        return np.array([self.A, self.L, self.B])
 
     # ---- one finger
 
     def finger(self, p, i):
-        """Its distance, and the relief of the glove on it."""
-        j, r, u, big = self.fingers[i]
-        d = None
-        best = np.full(len(p), 1e9, 'f')
-        s = np.zeros(len(p), 'f')
+        j, r = self.fingers[i], self.r[i]
         lens = [np.linalg.norm(j[k + 1] - j[k]) for k in range(3)]
         start = np.cumsum([0] + lens)
+        d, best = None, np.full(len(p), 1e9, 'f')
+        s, o, v = (np.zeros(len(p), 'f') for _ in range(3))
+        plane = np.cross(j[1] - j[0], j[2] - j[1]) + np.cross(j[2] - j[1], j[3] - j[2])
+        # To the side the thumb is on; the back of the finger is on the outside of its bends.
+        side = unit(plane) if np.linalg.norm(plane) > 1e-3 else self.L
+        side = side if side @ self.L > 0 else -side
         for k in range(3):
             c, f = cone(p, j[k], j[k + 1], r[k], r[k + 1])
-            d = c if d is None else smin(d, c, 1.5)
-            f = np.clip(f, 0 if k else -9, 1 if k < 2 else 9)
+            d = c if d is None else smin(d, c, 1.3)
+            along = unit(j[k + 1] - j[k])
+            out = np.cross(along, side)
+            q = p - j[k] - np.clip(f, 0, 1)[:, None] * (j[k + 1] - j[k])
             near = c < best
-            s = np.where(near, start[k] + f * lens[k], s)
+            s = np.where(near, start[k] + np.clip(f, 0 if k else -9, 1 if k < 2 else 9) * lens[k], s)
+            o, v = np.where(near, q @ out, o), np.where(near, q @ side, v)
             best = np.where(near, c, best)
-        # The big knuckles stand out a little.
-        for k, much in ((1, .10), (2, .05)):
-            c = np.sqrt(((p - j[k]) ** 2).sum(-1)) - r[k] * (1 + much)
-            d = smin(d, c, 1.2)
-        v = p[:, 1] - u - self.lean * (p[:, 0] - self.shift)
-        # Away from the bar.
-        outer = np.maximum(p[:, 0] - j[1][0], np.maximum(p[:, 2] - j[1][2], j[2][2] - p[:, 2]))
-        outer = np.where(p[:, 0] > j[1][0] - 3, np.maximum(outer, p[:, 0] - j[1][0]), outer) > -.5
+        for k, much in ((1, .07), (2, .04)):
+            d = smin(d, np.sqrt(((p - j[k]) ** 2).sum(-1)) - r[k] * (1 + much), 1.2)
+        turn = np.arctan2(v, o)
+        w = np.interp(s, start, r)
+        arc = np.abs(turn) * w
         k1, k2, end = start[1], start[2], start[3]
-        R = Relief(len(p))
-        w = r[1]
-        # A hard shell on the big knuckle, ribs next to it, leather to the tip.
-        R.panel(oval(s, v, k1 - 5.4, k1 + 4.2, w * .74, 2.2), outer, PLATE, .85, False)
-        R.panel(oval(s, v, k1 - 6.6, k1 + 5.4, w * .88, 2.6), outer & (R.kind != PLATE), RUBBER, .3, False)
-        R.ribs(s, (k1 + 5.6 + k2 + 1.5) / 2, max(1.6, (k2 + 1.5 - k1 - 5.6) / 2), outer)
-        R.panel(oval(s, v, k2 + 2.6, end + r[3] * 1.35, r[3] * .74, 2.4), outer, LEATHER, .42, i == 0, s + v)
+        R = Relief(len(p), COLOR if i == 0 else KNIT)
+        if i:
+            # Leather on top of the finger, knitted sides that stretch.
+            R.panel(oval(s, turn * w, k1 - 11, end + 2.0, 4.6 * self.SIZE[i], 2.2), o > -1, COLOR, .42)
+        # The side that touches things.
+        R.panel(np.maximum(1.98 - np.abs(turn), (k1 * .35 - s) * .2) * w, s > k1 * .3, LIGHT, .25)
+        grip = (R.kind == LIGHT) & (np.abs(turn) > 2.25)
+        R.up += np.where(grip, -.16 * step(.45, .85, np.sin(s * 2.6) * np.sin(turn * w * 2.6)), 0)
+        # Folds over the joints.
+        for mid, half, n in ((k1, 3.6, 4), (k2, 2.4, 3)):
+            x = (s - mid) / half
+            fold = np.abs(np.sin(x * n * np.pi / 2)) ** .8
+            R.up += np.where((np.abs(x) < 1) & (np.abs(turn) < 1.5), .30 - .52 * fold, 0) * step(1, .75, np.abs(x)) * step(1.5, 1.1, np.abs(turn)) * .8
+        # A seam around the tip.
+        x = s - (k2 + 3.4)
+        R.up -= .26 * bump(x, .45) * (np.abs(turn) < 1.95)
+        R.thread(x - 1.0, turn * w, np.abs(turn) < 1.8)
         return d - R.up, R.kind
 
     def thumb_shape(self, p):
         a, b, c, e = self.thumb
-        flat = (e - b) / np.linalg.norm(e - b)
-        up = V(-.35, .35, -1) if not self.across else V(0, 0, -1)
-        up = up - (up @ flat) * flat
-        up = up / np.linalg.norm(up)
-        wide = np.cross(flat, up)
-        l1, l2 = np.linalg.norm(c - b), np.linalg.norm(e - c)
-        d1, f1 = cone(p, b, c, 6.0, 5.2)
-        d2, f2 = cone(p, c, e, 5.25, 4.5, .86, up)
+        d1, f1 = cone(p, b, c, 6.1, 5.3)
+        along = unit(e - c)
+        up = unit(self.nail - (self.nail @ along) * along)
+        d2, f2 = cone(p, c, e, 5.35, 4.35, .84, up)
         d = smin(d1, d2, 1.8)
-        s = np.where(d1 < d2, np.minimum(f1, 1) * l1, l1 + np.maximum(f2, 0) * l2)
-        axis = np.where((d1 < d2)[:, None], b + np.clip(f1, 0, 1)[:, None] * (c - b), c + np.clip(f2, 0, 1)[:, None] * (e - c))
-        o = p - axis
-        v, outer = o @ wide, (o @ up) > -.8
-        R = Relief(len(p))
-        R.panel(oval(s, v, l1 + 3.4, l1 + l2 + 6.2, 3.7, 2.8), outer, LEATHER, .45, True, s + v)
-        R.ribs(s, l1 + .4, 2.6, outer, 4)
-        R.panel(oval(s, v, -3.5, l1 - 2.8, 4.1, 2.4), outer, PLATE, .6, False)
-        R.up -= np.where(R.kind == PLATE, .34 * (bump(s - l1 + 5.6, .42) + bump(s - l1 + 7.6, .42)), 0)
-        R.panel(oval(s, v, -4.8, l1 - 1.5, 5.5, 3.2), outer & (R.kind != PLATE), RUBBER, .3, False)
+        l1, l2 = np.linalg.norm(c - b), np.linalg.norm(e - c)
+        first = d1 < d2
+        s = np.where(first, np.minimum(f1, 1) * l1, l1 + np.maximum(f2, 0) * l2)
+        axis = np.where(first[:, None], b + np.clip(f1, 0, 1)[:, None] * (c - b), c + np.clip(f2, 0, 1)[:, None] * (e - c))
+        q = p - axis
+        wide = np.cross(along, up)
+        turn = np.arctan2(q @ wide, q @ up)
+        R = Relief(len(p), COLOR)
+        R.panel((1.75 - np.abs(turn)) * 5, s > 1, LIGHT, .25)
+        R.up += np.where((R.kind == LIGHT) & (np.abs(turn) > 2), -.16 * step(.45, .85, np.sin(s * 2.6) * np.sin(turn * 12.5)), 0)
+        x = (s - l1) / 3.4
+        R.up += np.where((np.abs(x) < 1) & (np.abs(turn) < 1.3), .26 - .46 * np.abs(np.sin(x * 2 * np.pi)) ** .8, 0) * step(1, .75, np.abs(x)) * step(1.4, 1.0, np.abs(turn)) * .8
+        R.up -= .26 * bump(s - l1 - 4.4, .45) * (np.abs(turn) < 1.7)
+        R.thread(s - l1 - 5.4, turn * 5, np.abs(turn) < 1.6)
         return d - R.up, R.kind
 
     def palm(self, p):
+        W, A, L, B, G = self.wrist, self.A, self.L, self.B, self.long
         out = None
-        for i, (j, r, u, big) in enumerate(self.fingers):
-            root = self.wrist + V(2.5, (1.5 - i) * 3.1, 1.0)
-            c, _ = cone(p, j[0], root, r[0] * 1.03, 5.7)
-            out = c if out is None else smin(out, c, 4)
-        w, t, top = self.w, self.t, self.top
-        # The two cushions that press against the handle, below the thumb and below the little finger.
-        c, _ = cone(p, V(-w[1] - 6.9, top - 13, -t[1] * .2), self.wrist + V(5, 4, -2.5), 6.6, 5.6)
-        out = smin(out, c, 4)
-        c, _ = cone(p, V(-w[3] - 6.9, top - 30, t[3] * .2), self.wrist + V(5, -2.5, -2), 6.6, 5.6)
-        out = smin(out, c, 4)
+        for i, j in enumerate(self.fingers):
+            c, _ = cone(p, j[0], W + A * 4 + L * (1.5 - i) * 4.6 + B * .8, self.r[i][0] * 1.10, 6.6)
+            out = c if out is None else smin(out, c, 4.5)
         a, b, *_ = self.thumb
-        c, _ = cone(p, a, b, 7.2, 6.1)
-        out = smin(out, c, 4.5)
-        R = Relief(len(p))
-        x, y = p[:, 0], p[:, 1] - top
-        inside = p[:, 2] < 2
-        k = -w[1]
-        # Grip patches on both cushions, with small raised dots.
-        for field in ([(k - 5, -9), (k - 5.5, -19), (-20, -25.5), (-24, -24), (-21, -15), (-15, -7.5)], [(k - 5, -24), (k - 5, -37), (-19, -37), (-23, -31), (-19, -28.5)]):
-            q = polygon(x, y, field) - 1.2
-            R.panel(q, inside, RUBBER, .35, False, x + y)
-            a1, a2 = (x * .866 + y * .5) * 1.9, y * 1.9
-            R.up += np.where(inside & (q < -1.9), .27 * step(.30, .62, np.sin(a1 * 1.35) * np.sin(a2 * 1.35)), 0)
-        # The back is one padded shield, a seam runs along the edge of the hand.
-        back = p[:, 2] > t[1] + 6
-        q = polygon(x, y, [(-9.5, 1), (-8.5, -26), (-20, -33), (-25.5, -28), (-20, -7)]) - 1.6
-        R.panel(q, back & (R.kind == CLOTH), LEATHER, .6, True, x + y)
-        for i, (j, r, u, big) in enumerate(self.fingers):
-            root = self.wrist + V(2.5, (1.5 - i) * 3.1, 1.0)
-            _, f = cone(p, j[0], root, 1, 1)
-            on = j[0] + f[:, None] * (root - j[0])
-            # The bones come together at the wrist, and the bars get narrower with them.
-            v = (p[:, 1] - on[:, 1]) / np.clip(1 - .62 * f, .3, 1)
-            R.panel(np.maximum(oval(f * 24, v, 3.4, 15.5 - 1.8 * abs(i - 1), 3.1, 1.5), q + 1.9), back, PLATE, .6, False)
-        # Cloth bunches up between the thumb and the first finger, and where the wrist bends.
-        cloth = (R.kind == CLOTH) & (p[:, 2] < t[1] + 9)
-        far = np.sqrt(((p - self.wrist) ** 2).sum(-1))
-        web = np.sqrt(((p - V(-w[0] - 9, top + 1, t[0] + 3)) ** 2).sum(-1))
-        R.up += np.where(cloth, creases(p, V(.6, .8, .2), 1.5, 4) * (.38 * step(17, 9, far) + .30 * step(11, 4, web)), 0)
+        c, _ = cone(p, a, b, 8.4, 6.6)
+        out = smin(out, c, 5)
+        c, _ = cone(p, W + A * 7 - L * 6.5 - B * 3.5, self.fingers[3][0] - A * 9 - B * 5, 7.4, 6.2)
+        out = smin(out, c, 5)
+        c, _ = cone(p, W + A * 8 - B * 3.5, self.fingers[1][0] - A * 9 - B * 5, 7.6, 6.0)
+        out = smin(out, c, 5)
+        # The skin between the thumb and the first finger.
+        c, _ = cone(p, b * .55 + self.fingers[0][0] * .45 - A * 3, a * .4 + self.fingers[0][0] * .6 - A * 6, 3.6, 5.4)
+        out = smin(out, c, 6)
+        q = p - W
+        x, y, z = q @ A, q @ L, q @ B
+        xn = x / G
+        edge = np.interp(xn, [0, .35, 1], [10.5, 14.5, 19.5])
+        yn = y / edge
+        S = lambda pts: polygon(xn * G, yn * 16, [(u * G, w * 16) for u, w in pts])
+        R = Relief(len(p), COLOR)
+        back = z > -1.5
+        # The back is knitted and dark, with seams that run to the knuckles.
+        knit = S([(-.4, .62), (.10, .46), (.34, .20), (.62, .16), (.86, .34), (1.16, .30), (1.2, -1.6), (-.4, -1.6)]) - .3
+        R.panel(np.maximum(knit, (-1.2 - z) * .8), z > -4, KNIT, -.12, .3)
+        on = (knit < -1.1) & back
+        R.up += np.where((knit < -.4) & back, .075 * np.sin(yn * 16 * 4.4), 0)
+        for lane in (.02, -.34, -.70):
+            u = yn * 16 - (lane + .10 * (1 - xn)) * 16
+            R.up += np.where(on & (xn > .22), .42 * bump(u, .8), 0)
+            R.thread(np.abs(u) - 1.15, x, on & (xn > .22))
+        for at in (.10, .19):
+            u = (xn - at) * G + .8 * (yn + .3) ** 2
+            R.up += np.where(on, .3 * bump(u, .7), 0)
+            R.thread(np.abs(u) - .95, y, on)
+        # A light inlay where the back meets the side.
+        lay = S([(.24, .40), (.40, .235), (.62, .20), (.78, .33), (.60, .42), (.42, .52)]) - .5
+        R.panel(lay, back, LIGHT, .35, .3)
+        # Stitches next to the edge of the leather.
+        R.thread(knit - 1.0, x * .8 + y, back & (R.kind == COLOR))
+        # The coloured side is sewn from three pieces. Their seams run from the cuff to the thumb and to the first finger.
+        flank = np.arctan2(z + 1.5, y)
+        for at, bend in ((.62, .22), (-.42, -.10)):
+            u = (flank - at - bend * np.sin(xn * 2.6)) * 11
+            here = (y > 4) & (xn > -.2) & (xn < 1.1)
+            R.up += np.where(here, .34 * bump(u + .9, 1.6) - .5 * bump(u, .5), 0)
+            R.thread(u - 1.25, x, here & (R.kind == COLOR), .2)
+        # The palm.
+        low = np.interp(yn, [-1.2, -.5, .5, 1.3], [-3.4, -5.2, -7.2, -9.5])
+        R.panel(z - low, xn < 1.3, LIGHT, .3)
+        # Small holes let air in at the heel of the thumb.
+        row = np.sin(x * 1.75) * np.sin((y - z) * 1.25)
+        inside = (R.kind == LIGHT) & (z < low - 1.2) & (y > -2) & (xn < .75)
+        hole = inside & (row > .72)
+        R.up += np.where(inside, -.5 * step(.55, .85, row), 0)
+        R.kind[hole] = DARK
+        # A halo on the side of the thumb.
+        c0 = W + A * G * .30 + L * 10.5 + B * 1.0
+        n = unit(L * .80 + B * .55 - A * .10)
+        e1 = unit(A - (A @ n) * n)
+        e2 = np.cross(n, e1)
+        h = p - c0
+        hx, hy = h @ e1, h @ e2
+        ring = np.abs(np.hypot(hx / 1.55, hy) - 2.35) - .42
+        near = (h @ n) > -5
+        R.panel(ring, near & (R.kind == COLOR), TRIM, .38, .12)
+        # Cloth bunches up around the root of the thumb.
+        web = np.sqrt(((p - (b + self.fingers[0][0]) / 2) ** 2).sum(-1))
+        R.up += np.where(R.kind == COLOR, creases(p, A * .7 + L * .5, 1.7, 4) * .22 * step(15, 5, web), 0)
         return out - R.up, R.kind
+
+    def cuff(self, p):
+        """The end of the glove: the dark back goes on, then an elastic band. Below it the arm comes out."""
+        x, y, z = ((p - self.wrist) @ self.cuff_at.T).T
+        turn = np.arctan2(y, z)
+        wide, flat = np.interp(x, [-2, 5, 15], [11.4, 11.9, 13.4]), np.interp(x, [-2, 5, 15], [9.0, 9.5, 10.9])
+        far, size = np.hypot(y / wide, z / flat), np.sqrt(wide * flat)
+        R = Relief(len(p), COLOR)
+        edge = .60 - .035 * x
+        R.panel(np.where(turn > -1.9, np.maximum((turn - edge) * size, (-1.9 - turn) * size), 9), x < 9.6, KNIT, -.12, .3)
+        on = R.kind == KNIT
+        R.up += np.where(on, .075 * np.sin(turn * size * 4.4), 0)
+        for lane in (.02, -.42, -.86):
+            u = (turn - lane) * size
+            R.up += np.where(on, .42 * bump(u, .8), 0)
+            R.thread(np.abs(u) - 1.15, x, on)
+        R.thread((turn - edge) * size - 1.0, x, (R.kind == COLOR) & (x < 9))
+        R.up += np.where(x < 9, creases(p * V(1, .5, .5), V(1, .3, .1), 2.3, 6) * .30, 0) * step(9, 6, x)
+        band = np.abs(x - 11.4) - 1.8
+        R.panel(band, x > -99, TRIM, .75, .4)
+        R.up += np.where(band < -.2, .10 * np.sin(turn * 60), 0)
+        d = np.maximum((far - 1) * size - R.up, x - 13.2)
+        hole = (far - 1) * size + 1.2
+        return np.maximum(np.maximum(d, -3 - x), -np.maximum(hole, 7 - x)), R.kind
 
     def distance(self, p, kinds=False):
         p = p.astype('f')
-        out = kind = None
         parts = [self.finger(p, i) for i in range(4)]
-        for d, k in parts:
-            if out is None:
-                out, kind, near = d, k, d
-            else:
-                kind = np.where(d < near, k, kind)
-                near = np.minimum(near, d)
-                out = smin(out, d, .7)
-        palm, k = self.palm(p)
-        kind = np.where(palm < near, k, kind)
-        near = np.minimum(near, palm)
-        out = smin(out, palm, 2.2)
-        d, k = self.thumb_shape(p)
+        out, kind = parts[0]
+        near = out
+        for d, k in parts[1:]:
+            kind = np.where(d < near, k, kind)
+            near = np.minimum(near, d)
+            out = smin(out, d, .6)
+        for (d, k), soft in ((self.palm(p), 2.4), (self.thumb_shape(p), 1.8)):
+            kind = np.where(d < near, k, kind)
+            near = np.minimum(near, d)
+            out = smin(out, d, soft)
+        d, k = self.cuff(p)
         kind = np.where(d < near, k, kind)
-        near = np.minimum(near, d)
-        out = smin(out, d, 1.6)
-        # A ball in the cuff of the sleeve, so the wrist can bend any way.
-        d = np.sqrt((((p - self.wrist) / V(1.08, 1.08, .92)) ** 2).sum(-1)) - 9.2
-        kind = np.where(d < near, CLOTH, kind)
-        out = smin(out, d, 3)
+        # Melts into the hand, but the band stays sharp.
+        x = (p - self.wrist) @ self.cuff_at[0]
+        out = np.where(x < 8, smin(out, d, 5), np.minimum(out, d))
+        # Nothing of the hand reaches into the opening.
+        q = (p - self.wrist) @ self.cuff_at.T
+        out = np.where(x > 7, d, out)
         return (out, kind) if kinds else out
 
     def box(self):
-        return np.array([-40., self.top - 48, -24]), np.array([22., self.top + 18, 26])
+        every = np.array([q for f in self.fingers for q in f] + self.thumb + [self.wrist, self.wrist + self.cuff_at[0] * 13])
+        return every.min(0) - 14, every.max(0) + 14
 
 
-class Sleeve:
-    """The knitted cuff of the glove, its strap and the sleeve of a jacket. The wrist is at 0, a runs to the elbow, b out of
-    the back of the hand."""
+class Arm:
+    """The bare arm. The wrist is at 0, x runs to the elbow, y away from
+    the thumb, z out of the back of the hand."""
     LONG = 235
 
     def distance(self, p, kinds=False):
         p = p.astype('f')
-        a = p[:, 0]
-        turn = np.arctan2(p[:, 1], -p[:, 2])
-        far = np.hypot(p[:, 1] / 1.12, p[:, 2] / .97)
-        # The cuff is a tube, open towards the hand.
-        R = Relief(len(p))
-        R.up += .34 * np.sin(turn * 30) * step(-4.2, -2.6, a) + .55 * step(-3.0, -3.6, a)
-        R.panel(np.abs(a - 4.6) - 2.9, a > -99, LEATHER, .85, True, turn * 10)
-        tab = oval(a, (turn - .75) * 10, 2.4, 6.8, 6.5, 1.2)
-        R.panel(tab, a > -99, RUBBER, .5, False)
-        R.up += np.where((tab < -1) & (np.abs(np.sin((turn - .75) * 10 * 1.3)) > .6), .25, 0)
-        tube = far - 10.8 - R.up
-        cuff = np.maximum(np.maximum(tube, np.abs(a - 5) - 9), -np.maximum(far - 9.1, a - 3))
-        # The sleeve: a hem, then folds that get softer towards the elbow.
-        S = Relief(len(p))
-        wide = 12.4 + 2.6 * step(9, 55, a)
-        S.panel(np.abs(a - 11.4) - 1.7, a > -99, CLOTH, .5, False)
-        S.kind[np.abs(a - 13.9) < .34] = PIPING
-        S.up += .3 * bump(a - 13.9, .5)
-        # Two sets of folds that cross each other and fade in and out, so that no ring goes all the way around.
-        one = creases(p * V(1, 1.5, 1.5), V(1, .45, .2), 3.1, 9) * step(-.5, .7, noise(p * V(.10, .13, .13), 5))
-        two = creases(p * V(1, 1.3, 1.3), V(1, -.6, .35), 4.4, 12) * step(-.4, .8, noise(p * V(.08, .12, .12), 7))
-        S.up += (one * 1.25 + two * 1.1 + noise(p * V(.09, .16, .16), 3) * .5) * step(14.6, 21, a) * step(130, 60, a)
-        # Stitches next to the hem.
-        S.up += np.where(np.abs(a - 10.5) < .3, .26 * step(-.3, .3, np.sin(turn * 52)) - .12, 0)
-        shell = np.maximum(np.maximum(far - wide - 1.0 - S.up, np.abs(a - 9.4 - self.LONG / 2) - self.LONG / 2), -np.maximum(far - wide + 1.0, a - 13))
-        out = np.minimum(cuff, shell)
-        kind = np.where(cuff < shell, R.kind, np.where(S.kind == CLOTH, JACKET, S.kind))
-        return (out, kind) if kinds else out
+        x, y, z = p.T
+        turn = np.arctan2(-y, z)
+        # Wider and rounder to the elbow, with the muscle on the side of the thumb.
+        at = np.linspace(0, 235, 48)
+        soft = lambda v: np.interp(x, at, np.convolve(np.pad(np.interp(at, [0, 14, 40, 75, 110, 150, 235], v), 3, 'edge'), np.ones(7) / 7, 'valid'))
+        w, t = soft([10.0, 10.6, 13.2, 18.0, 20.6, 21.0, 21.5]), soft([7.6, 8.2, 10.8, 15.8, 18.6, 19.6, 20.5])
+        r = np.hypot(y / w, z / t)
+        much = step(24, 95, x)
+        swell = 1.5 * much * np.maximum(0, np.cos(turn - 1.0)) ** 2 - .9 * much * bump(turn - .15, .5) + .7 * much * bump(turn + .6, .7)
+        # Two cords on the inside of the wrist, and the bone on the outside.
+        cords = .30 * step(60, 22, x) * bump(np.abs(np.abs(turn) - np.pi) - .20, .14)
+        bone = .8 * bump(np.hypot(x - 19, (turn + .75) * 10), 6)
+        d = (r - 1) * np.sqrt(w * t) - swell - cords - bone - .18 * noise(p * .07, 3)
+        d = np.maximum(d, np.abs(x - 6 - self.LONG / 2) - self.LONG / 2)
+        return (d, np.full(len(p), SKIN, np.int8)) if kinds else d
 
     def box(self):
-        return np.array([-6., -22, -22]), np.array([self.LONG + 12., 22, 22])
+        return np.array([-1., -25, -25]), np.array([self.LONG + 9., 25, 25])
 
+
+def bent(roots, sizes, curls, splay, tilt=(0, 0, 0, 0)):
+    """Fingers from their knuckles, how far each joint is bent and how far they spread, all in degrees."""
+    out = []
+    for m, lens, c, s in zip(roots, sizes, curls, splay):
+        s = np.radians(s)
+        d = V(np.cos(s), np.sin(s), 0)
+        at, angle, pts = V(*m), 0, [V(*m)]
+        for much, long in zip(c, lens):
+            angle += np.radians(much)
+            at = at + long * (np.cos(angle) * d - np.sin(angle) * V(0, 0, 1))
+            pts.append(at)
+        out.append(pts)
+    return out
+
+
+LENGTHS = [(20, 12.5, 7.5), (22, 14, 8), (20.5, 13.2, 8), (16, 9.8, 6.8)]
+
+
+def relaxed(elbow=None):
+    """An empty hand, held loosely."""
+    roots = [(38, 13.2, 2.6), (40, 4.2, 3.8), (37.5, -4.8, 3.0), (33.5, -13, .9)]
+    f = bent(roots, LENGTHS, [(16, 22, 16), (24, 30, 20), (31, 36, 24), (38, 38, 26)], [3, 1, -2, -6])
+    return Hand(f, [(7, 9.5, -4.5), (19.5, 21, -9.5), (33.5, 27.5, -13), (43.5, 29.0, -15)], (0, 0, 0), elbow)
+
+
+def karambit(elbow=None):
+    """Around a karambit held with its blade down, the first finger in the ring. The handle runs along y through 0."""
+    top, t = 0.0, 5.0
+    f = []
+    for i, (w, at) in enumerate(((8.4, 3.4), (7.6, 2.6), (7.6, .4), (7.8, -2.0))):
+        s = Hand.SIZE[i]
+        r = 4.75 * s
+        u = top - i * 9.6 + (.6 if i == 3 else 0)
+        f.append([(at - 9.5 - abs(1 - i) * .8, u + (1.5 - i) * .5, t + 7.6), (at + w + r * .75, u, t + r * .55), (at + w + r * .60, u, -t - r * .55), (at - 2 - i * .4, u, -t - r * .85)])
+    return Hand(f, [(-33, 1.5, -1.5), (-17.5, 11.5, -5.5), (-4.5, 10.5, -13.5), (7.0, 6.0, -16.0)], (-46, -16.5, 5.5), elbow)
+
+
+# ---- Around the handles
 
 # Where the first finger lies, for each knife.
-TOP = {"butterfly": -20, "karambit": -17, "bayonet": -22, "flip": -20, "hunting": -21, "kunai": -14}
+TOP = {"butterfly": -20, "bayonet": -22, "flip": -20, "hunting": -21, "kunai": -14}
+# From the wrist to the elbow when the knife is held still, on the knife. KnifeHand.java has the same numbers.
+AIM = {"butterfly": (.519, -.855, .008), "karambit": (.792, .508, -.338), "bayonet": (.381, -.923, .054),
+       "flip": (.440, -.896, -.063), "hunting": (.413, -.898, .156), "kunai": (.336, -.940, -.055),
+       "daggers": (.139, -.969, -.205), "free": (-.991, -.011, .136)}
 
 
 def handle(knife):
@@ -316,12 +405,50 @@ def handle(knife):
     return np.concatenate([p + (5.4, 0, 0), p * (-1, 1, -1) - (5.4, 0, 0)]) if knife == "butterfly" else p
 
 
-def fist(knife):
-    if knife == "daggers":
-        return Fist([5.0] * 4, [4.8] * 4, 13.5, lean=.0, gap=6.0, across=True)
-    p, top = handle(knife), TOP[knife]
-    near = [p[np.abs(p[:, 1] - top + i * Fist.PITCH) < 4] for i in range(4)]
-    return Fist([-s[:, 0].min() for s in near], [s[:, 2].max() for s in near], top)
+PITCH = 8.9
+
+
+def fist(w, t, top, elbow, gap=0.0, across=False):
+    """A hand that holds a bar. w and t are its half width and thickness at each finger, top where the first finger is."""
+    lean = 0 if across else .30
+    fingers = []
+    for i, s in enumerate(Hand.SIZE):
+        u = top - i * PITCH + (.5 if i == 3 else 0) + (gap / 2 if i < 2 else -gap / 2)
+        r, wi, ti = 4.75 * s, w[i], t[i]
+        root = u + (-gap * .3 if i < 2 else gap * .3)
+        tip = -wi * .15 - (.4, 1.5, .9, -.8)[i]
+        fingers.append([(-7.0 - abs(1 - i) * .7, root - lean * 7, ti + 6.4), (wi + r * .80, u + lean * (wi + r), ti + r * .34),
+                        (wi + r * .66, u + lean * (wi + r), -ti - r * .50), (tip, u + lean * tip, -ti - r * .72)])
+    w0, t0 = w[0], t[0]
+    if across:
+        # A push dagger: the thumb lies over the first two fingers.
+        thumb = [(-27, top - 18, t0 - 1), (-13.5, top - 3, -t0 - 6.5), (-3, top + 1.0, -t0 - 13.0), (6.5, top - 5.5, -t0 - 13.0)]
+    else:
+        thumb = [(-25.0, top - 23, t0 + 1.5), (-w0 - 9.6, top - 4.5, -t0 + 1.0), (-w0 - 2.0, top + 7.0, -t0 - 4.4), (w0 * .55, top + 10.2, -t0 - 3.4)]
+    return Hand(fingers, thumb, (-33, top - 38.5, t[1] + 1.5) if not across else (-40, top - 17, t[1] + 1.5), elbow,
+                (0, 0, -1) if across else (-.35, .35, -1))
+
+
+def grip(name):
+    """A hand, its axes on the knife, and what lies at 0 there."""
+    if name == "free":
+        h = relaxed()
+        h = relaxed(V(*AIM[name]) @ h.frame())
+        return h, h.frame().astype(float), h.wrist.astype(float)
+    if name == "karambit":
+        # The blade comes out below the hand. The ring lies around the first finger.
+        c, s = np.cos(np.radians(13)), np.sin(np.radians(13))
+        axes = (np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) @ np.diag([-1., -1, 1])).T
+        origin = np.array([15.2, 0, 0]) - axes.T @ np.array([5.4, -58, 0])
+        return karambit(V(*AIM[name]) @ axes), axes, origin
+    if name == "daggers":
+        # They lie across the fist, 20 below their blade.
+        axes, origin = np.array([(0, -1, 0), (1, 0, 0), (0, 0, 1.)]), np.array([20.0, 0, 0])
+        return fist([5.0] * 4, [4.8] * 4, 13.5, V(*AIM[name]) @ axes, 6.0, True), axes, origin
+    p, top = handle(name), TOP[name]
+    near = [p[np.abs(p[:, 1] - top + i * PITCH) < 4] for i in range(4)]
+    axes = np.diag([-1., 1, -1])
+    return fist([-s[:, 0].min() for s in near], [s[:, 2].max() for s in near], top, V(*AIM[name]) @ axes), axes, np.zeros(3)
 
 
 def surface(f, step):
@@ -345,9 +472,9 @@ def surface(f, step):
     return p * step + lo, [list(map(int, q)) for q in quads] + [list(map(int, q)) for q in tris]
 
 
-# How strongly each stuff throws back the world: plate, jacket, leather, piping, cloth, rubber.
-MIRROR = (0, .32, .02, .15, .10, .02, .08)
-WEAR = (0, .5, .1, .34, .2, .1, .25)
+# How strongly each stuff throws back the world: leather, knit, palm, band, thread, holes, skin.
+MIRROR = (0, .10, .01, .06, .03, .03, 0, .02)
+WEAR = (0, .20, .08, .10, .10, .10, 0, .0)
 # Four directions that together say which way a surface faces.
 AROUND = np.array([(1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1)], 'f') * .11
 
@@ -370,14 +497,14 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     full = f.distance if bar is None else lambda q: np.minimum(f.distance(q), bar(q))
     far = lambda a, b: np.linalg.norm(P[a] - P[b])
 
-    # What only the handle can see, and the sleeve far from the hand, needs less detail.
+    # What only the handle can see needs less detail.
     middle = np.array([P[list(dict.fromkeys(v))].mean(0) for v, _ in faces])
     out = np.array([np.cross(P[v[2]] - P[v[0]], P[v[3]] - P[v[1]]) for v, _ in faces])
     out /= np.maximum(1e-9, np.linalg.norm(out, axis=1, keepdims=True))
     room = full(fro(middle + out * 2.6) + origin) / 2.6
     sizes = []
     for (v, _), free, m in zip(faces, room, middle):
-        s = 1.5 if free < .12 else sharp * .4 if name == "sleeve" and m[2] > 48 else sharp
+        s = 1.5 if free < .12 else sharp
         half = v[2] == v[3]
         w = max(far(v[0], v[1]), 0 if half else far(v[3], v[2]))
         h = max(far(v[1], v[2]), 0 if half else far(v[0], v[3]))
@@ -421,7 +548,7 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
         return p
     knit = 1 + .10 * np.sin(q[:, 0] * 5.1 + q[:, 2] * 3) * np.sin(q[:, 1] * 5.1 - q[:, 2] * 2.2)
     grain = 1 + .05 * noise(q * 2.6, 3)
-    level = .5 * np.where(np.isin(K, (CLOTH, JACKET)), knit, grain) * (1 + .035 * noise(q * .3, 8))
+    level = .5 * np.where(K == KNIT, knit, grain) * (1 + .035 * noise(q * .3, 8))
     passes = {'kind': picture(K / 10, np.choose(K, WEAR)), 'tone': picture(level), 'edge': picture(.505 + np.clip(C, 0, 3) * .045)}
     knife = lambda p: np.column_stack([p[:, 0], p[:, 2], -p[:, 1]])
     blender = lambda p: np.column_stack([p[:, 0], -p[:, 2], p[:, 1]])
@@ -429,7 +556,7 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
     def soft(p):
         p = (fro(blender(p / size)) + origin).astype('f')
         return knife(to(sum(f.distance(p + t * 5)[:, None] * t for t in AROUND)))
-    bake.MIRROR = MIRROR
+    bake.MIRROR, bake.METAL = MIRROR, ()
     bake.steel_picture(name, folder, P * size, faces, normals, sizes, at, wide, tall, picture(*to(N).T), picture(A)[..., 0], passes, .62,
                        lambda p: p[:, :2] * 0, soft)
     bpy.data.objects.remove(high)
@@ -437,24 +564,21 @@ def paint(name, f, folder, axes, origin=0.0, bar=None, sharp=6.5, quads=1500, si
 
 
 def make(name, folder):
-    if name == "sleeve":
+    if name == "arm":
         # x out of its back, y to the elbow. The numbers in the file end at 136, so it is saved at half its size.
-        paint(name, Sleeve(), folder, [(0, 0, 1), (1, 0, 0), (0, 1, 0)], size=.5)
+        paint(name, Arm(), folder, [(0, 0, 1), (1, 0, 0), (0, 1, 0)], sharp=3, quads=420, size=.5)
         return
-    f = fist(name)
-    w, t = max(f.w) - 1.5, max(f.t) - 1.5
+    f, axes, origin = grip(name)
+    w, t = (3.6, 3.2) if name == "karambit" else (max(abs(f.fingers[i][1][0]) for i in range(4)) - 5.5, 3.2)
     bar = lambda p: np.hypot(np.maximum(np.abs(p[:, 0]) - w, 0), np.maximum(np.abs(p[:, 2]) - t, 0)) - 1.5
-    if name == "daggers":
-        # They lie across the fist, 20 below their blade.
-        axes, origin = np.array([(0, -1, 0), (1, 0, 0), (0, 0, 1)]), np.array([20.0, 0, 0])
-    else:
-        axes, origin = np.array([(-1, 0, 0), (0, 1, 0), (0, 0, -1)]), np.zeros(3)
-    paint("hand-" + name, f, folder, axes, origin, bar)
-    print("wrist for KnifeHand.java:", name, (axes @ (f.wrist - origin)).round(1).tolist(), flush=True)
+    paint("hand-" + name, f, folder, axes, origin, None if name == "free" else bar)
+    print("for KnifeHand.java:", name, "wrist", (axes @ (f.wrist - origin)).round(1).tolist(), "back", (axes @ f.cuff_at[2]).round(3).tolist(),
+          "elbow", (axes @ f.cuff_at[0]).round(3).tolist(), flush=True)
 
 
-folder, *names = sys.argv[sys.argv.index("--") + 1:]
-for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o)
-for name in names or [*TOP, "daggers", "sleeve"]:
-    make(name, folder)
+if __name__ == "__main__":
+    folder, *names = sys.argv[sys.argv.index("--") + 1:]
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    for name in names or [*TOP, "karambit", "daggers", "free", "arm"]:
+        make(name, folder)

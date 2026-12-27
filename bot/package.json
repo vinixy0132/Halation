@@ -1,0 +1,6 @@
+{
+  "name": "halation-bot",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test bot.test.js" }
+}

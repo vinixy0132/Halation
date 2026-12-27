@@ -1,0 +1,14 @@
+{
+  "name": "halation-bot",
+  "main": "bot.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "LINK", "class_name": "Link" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Link"] }],
+  "services": [{ "binding": "WARDROBE", "service": "halation-wardrobe" }],
+  // APP and PUBLIC_KEY are on the bot's page at Discord and no secret. The token is one: "wrangler secret put DISCORD_TOKEN".
+  "vars": { "GUILD": "1586564609492652154", "APP": "1586576546800341084", "PUBLIC_KEY": "17e1e00c8c3c940e9ca03709dedd81afd6543143722aae5594d04470a0afa452" },
+  "observability": { "enabled": false }
+}

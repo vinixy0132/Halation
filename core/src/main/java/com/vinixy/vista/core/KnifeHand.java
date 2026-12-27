@@ -6,19 +6,22 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The hand in a glove that holds a knife, and the sleeve it comes out of. Made in Blender by art/blender/hands.py with its
- * fingers closed around the handle of each knife, and measured like the knife itself.
+ * A hand in a glove, around a knife or empty, and the bare arm behind it. Made in Blender by art/blender/hands.py with the
+ * fingers closed around the handle of each knife, and measured like the knife itself. The end of the glove bends with the
+ * arm, so the two never come apart.
  */
 public final class KnifeHand {
-    /** For each stuff: its colour, and how much of the light on it turns white. */
-    private static final int[] COLORS = {0, 0x34323D, 0x434050, 0x2F2C36, 0x6A45CC, 0x63616F, 0x27252D};
-    private static final double[] GLEAM = {0, 0.62, 0.16, 0.42, 0.3, 0.2, 0.34};
+    /** For each stuff: its colour, and how much of the light on it turns white. Leather and skin have their own colours. */
+    private static final int LEATHER = 1;
+    private static final int SKIN = 7;
+    private static final int[] COLORS = {0, 0, 0x33313B, 0xC6C7D0, 0x8D8D98, 0xE2E2EA, 0x1B1A20, 0};
+    private static final double[] GLEAM = {0, 0.34, 0.14, 0.30, 0.2, 0.3, 0.1, 0.26};
 
     /** A knife unit in blocks. */
-    private static final double UNIT = 0.68 / 104;
+    public static final double UNIT = 0.68 / 104;
     /** Knife units from the wrist to the elbow: the elbow rests up to the first, and no arm gets longer than the second. */
-    private static final double EASY = 108;
-    private static final double LONGEST = 145;
+    private static final double EASY = 131;
+    private static final double LONGEST = 162;
     /** How soon the elbow follows, and how far to the middle, down and forward it goes. It stays beside the screen. */
     private static final double SOFT = 60;
     private static final double[] ALONG = {0.22, 0.10, 0.26};
@@ -26,50 +29,160 @@ public final class KnifeHand {
     /** How far below the middle of the screen a hand that reaches out may be, at a distance of 1. */
     private static final double LOW = 0.2;
     /** Degrees that a wrist bends easily, and how many more it can be forced to. */
-    private static final double BENDS = 75;
+    private static final double BENDS = 58;
     private static final double STIFF = 22;
 
-    /** A picture and the surfaces it lies on, for the right and for the left hand. */
-    public final KnifeMesh.Part right;
-    public final KnifeMesh.Part left;
+    /** Between these distances from the wrist, towards the arm, the glove goes over from the way of the hand to that of the arm. */
+    private static final double HAND_ENDS = -3;
+    private static final double ARM_BEGINS = 8;
+
     public final int width;
     public final int height;
     private final KnifeMesh.Sheet sheet;
+    private final Side right;
+    private final Side left;
 
-    private KnifeHand(String file, float size) {
+    private KnifeHand(String file, Knife knife, float size) {
         KnifeMesh mesh = new KnifeMesh(1, List.of(new Piece(file, 0)));
         sheet = mesh.body;
-        right = mesh.body(0);
-        for (int i = 0; i < right.all().length; i++) {
-            right.all()[i] *= i % KnifeMesh.STRIDE < 3 ? size : 1;
+        KnifeMesh.Part part = mesh.body(0);
+        for (int i = 0; i < part.all().length; i++) {
+            part.all()[i] *= i % KnifeMesh.STRIDE < 3 ? size : 1;
         }
-        left = mirrored(right);
+        right = new Side(part, knife, false);
+        left = new Side(mirrored(part), knife, true);
         width = sheet.width;
         height = sheet.height;
     }
 
-    /** Reads the hand of a knife, or without a knife the sleeve. That takes a moment, so it is not for the drawing thread. */
+    /**
+     * Reads the hand around a knife, or without a knife the empty one. That takes a moment, so it is not for the drawing
+     * thread.
+     */
     public static KnifeHand of(Knife knife) {
-        // The sleeve is too long for the numbers in a file, so it is only half as large there.
-        return knife == Knife.NONE ? new KnifeHand("sleeve", 2)
-                : new KnifeHand("hand-" + knife.name().toLowerCase(Locale.ROOT), 1);
+        return new KnifeHand("hand-" + (knife == Knife.NONE ? "free" : knife.name().toLowerCase(Locale.ROOT)), knife, 1);
     }
 
-    public int[] pixels() {
+    /** Reads the bare arm: x out of its back, y from the wrist to the elbow. */
+    public static KnifeHand arm() {
+        // It is too long for the numbers in a file, so it is only half as large there.
+        return new KnifeHand("arm", null, 2);
+    }
+
+    /** The surfaces the picture lies on. */
+    public KnifeMesh.Part part(boolean leftHand) {
+        return (leftHand ? left : right).part;
+    }
+
+    /**
+     * Turns the end of the glove to where the arm comes from.
+     *
+     * @param towards the way from the wrist to the elbow, on the knife, with a length of 1
+     * @return whether any corner has moved
+     */
+    public boolean bend(boolean leftHand, double[] towards) {
+        return (leftHand ? left : right).bend(towards);
+    }
+
+    /** The colour of a glove that suits a colour of the menu: as strong as dyed leather, not as bright as light. */
+    public static int leather(int accent) {
+        double r = accent >> 16 & 255;
+        double g = accent >> 8 & 255;
+        double b = accent & 255;
+        double most = Math.max(r, Math.max(g, b));
+        double least = Math.min(r, Math.min(g, b));
+        // Away from grey, then down to the light of a cloth.
+        double grey = least * 0.62;
+        double much = Math.min(1, 218 / Math.max(1, most));
+        return (int) Math.round((r - grey) * much) << 16 | (int) Math.round((g - grey) * much) << 8
+                | (int) Math.round((b - grey) * much);
+    }
+
+    public int[] pixels(int leather, int skin) {
         int[] out = new int[width * height];
         for (int i = 0; i < out.length; i++) {
             int stuff = sheet.stuff[i];
+            int color = stuff == LEATHER ? leather : stuff == SKIN ? skin : COLORS[stuff];
             double tone = sheet.tone[i] / 127.0;
             double dark = Math.min(1, tone * 2);
             double white = Math.max(0, tone - 0.5) * 2 * GLEAM[stuff];
             int rgb = 0xFF;
             for (int shift = 16; shift >= 0; shift -= 8) {
-                double c = (COLORS[stuff] >> shift & 255) * dark;
+                double c = (color >> shift & 255) * dark;
                 rgb = rgb << 8 | (int) Math.round(c + (255 - c) * white);
             }
             out[i] = rgb;
         }
         return out;
+    }
+
+    /** The surfaces of a right or a left hand. */
+    private static final class Side {
+        final KnifeMesh.Part part;
+        /** How they are when the hand rests, where the corners that bend begin, and how far each of them goes along. */
+        private final float[] still;
+        private final int[] bending;
+        private final double[] much;
+        private final double[] wrist;
+        private final double[] rest;
+        private double[] now;
+
+        Side(KnifeMesh.Part part, Knife knife, boolean leftHand) {
+            this.part = part;
+            wrist = knife == null ? null : wrist(knife, leftHand);
+            rest = knife == null ? null : towards(knife, leftHand);
+            now = rest;
+            still = knife == null ? null : part.all().clone();
+            int[] corners = new int[knife == null ? 0 : part.firsts().length];
+            double[] far = new double[corners.length];
+            int n = 0;
+            for (int c = 0; c < corners.length; c++) {
+                int i = part.firsts()[c];
+                double along = 0;
+                for (int k = 0; k < 3; k++) {
+                    along += (still[i + k] - wrist[k]) * rest[k];
+                }
+                if (along > HAND_ENDS) {
+                    far[n] = KnifeModel.soft(Math.min(1, (along - HAND_ENDS) / (ARM_BEGINS - HAND_ENDS)));
+                    corners[n++] = i;
+                }
+            }
+            bending = Arrays.copyOf(corners, n);
+            much = Arrays.copyOf(far, n);
+        }
+
+        boolean bend(double[] towards) {
+            if (now == null || Arrays.equals(now, towards)) {
+                return false;
+            }
+            now = towards.clone();
+            double[] axis = {rest[1] * now[2] - rest[2] * now[1], rest[2] * now[0] - rest[0] * now[2],
+                rest[0] * now[1] - rest[1] * now[0]};
+            double length = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+            double angle = Math.atan2(length, rest[0] * now[0] + rest[1] * now[1] + rest[2] * now[2]);
+            for (int k = 0; k < 3; k++) {
+                axis[k] /= Math.max(1e-9, length);
+            }
+            float[] all = part.all();
+            for (int n = 0; n < bending.length; n++) {
+                double s = Math.sin(angle * much[n]);
+                double c = Math.cos(angle * much[n]);
+                turn(all, bending[n], wrist, axis, s, c);
+                turn(all, bending[n] + 3, null, axis, s, c);
+                turn(all, bending[n] + 9, null, axis, s, c);
+            }
+            return true;
+        }
+
+        private void turn(float[] all, int i, double[] middle, double[] axis, double s, double c) {
+            double x = still[i] - (middle == null ? 0 : middle[0]);
+            double y = still[i + 1] - (middle == null ? 0 : middle[1]);
+            double z = still[i + 2] - (middle == null ? 0 : middle[2]);
+            double along = (axis[0] * x + axis[1] * y + axis[2] * z) * (1 - c);
+            all[i] = (float) (x * c + (axis[1] * z - axis[2] * y) * s + axis[0] * along + (middle == null ? 0 : middle[0]));
+            all[i + 1] = (float) (y * c + (axis[2] * x - axis[0] * z) * s + axis[1] * along + (middle == null ? 0 : middle[1]));
+            all[i + 2] = (float) (z * c + (axis[0] * y - axis[1] * x) * s + axis[2] * along + (middle == null ? 0 : middle[2]));
+        }
     }
 
     /** Along z, with the corners the other way around so that the outside stays outside. */
@@ -93,24 +206,71 @@ public final class KnifeHand {
         return new KnifeMesh.Part(all, same, firsts);
     }
 
-    /** The middle of the wrist, on the knife. The numbers come from art/blender/hands.py. */
+    /** The middle of the wrist, on the knife. The numbers here and below come from art/blender/hands.py. */
     public static double[] wrist(Knife knife, boolean leftHand) {
-        double[] at = switch (knife) {
+        return of(leftHand, switch (knife) {
             case NONE -> new double[3];
-            case BUTTERFLY -> new double[] {26.5, -53.5, -5.8};
-            case KARAMBIT -> new double[] {26.5, -50.5, -7};
-            case BAYONET -> new double[] {26.5, -55.5, -7.2};
-            case FLIP -> new double[] {26.5, -53.5, -6.4};
-            case HUNTING -> new double[] {26.5, -54.5, -7.2};
-            case KUNAI -> new double[] {26.5, -47.5, -5.8};
-            case DAGGERS -> new double[] {20, -46.5, 6.8};
-        };
-        return leftHand ? new double[] {at[0], at[1], -at[2]} : at;
+            case BUTTERFLY -> new double[] {33.0, -58.5, -5.3};
+            case KARAMBIT -> new double[] {61.3, -28.2, 5.5};
+            case BAYONET -> new double[] {33.0, -60.5, -6.7};
+            case FLIP -> new double[] {33.0, -58.5, -5.9};
+            case HUNTING -> new double[] {33.0, -59.5, -6.7};
+            case KUNAI -> new double[] {33.0, -52.5, -5.2};
+            case DAGGERS -> new double[] {3.5, -60.0, 6.3};
+        });
     }
 
-    /** Out of the back of the hand, on the knife. */
-    public static double[] back(Knife knife, boolean leftHand) {
-        return new double[] {0, 0, knife == Knife.DAGGERS != leftHand ? 1 : -1};
+    /** From the wrist to the elbow when the hand rests, on the knife. */
+    public static double[] towards(Knife knife, boolean leftHand) {
+        return of(leftHand, unit(switch (knife) {
+            case NONE -> new double[] {-0.991, -0.011, 0.136};
+            case BUTTERFLY -> new double[] {0.519, -0.855, 0.008};
+            case KARAMBIT -> new double[] {0.792, 0.508, -0.338};
+            case BAYONET -> new double[] {0.381, -0.923, 0.054};
+            case FLIP -> new double[] {0.440, -0.896, -0.063};
+            case HUNTING -> new double[] {0.413, -0.898, 0.156};
+            case KUNAI -> new double[] {0.336, -0.940, -0.055};
+            case DAGGERS -> new double[] {0.139, -0.969, -0.205};
+        }));
+    }
+
+    /** Out of the back of the wrist when the hand rests, on the knife. */
+    private static double[] back(Knife knife, boolean leftHand) {
+        return of(leftHand, switch (knife) {
+            case NONE -> new double[] {0.136, 0.002, 0.991};
+            case BUTTERFLY -> new double[] {0.147, 0.080, -0.986};
+            case KARAMBIT -> new double[] {0.338, 0.096, 0.936};
+            case BAYONET -> new double[] {0.195, 0.023, -0.981};
+            case FLIP -> new double[] {0.131, 0.133, -0.982};
+            case HUNTING -> new double[] {0.217, -0.069, -0.974};
+            case KUNAI -> new double[] {0.158, 0.114, -0.981};
+            case DAGGERS -> new double[] {0.005, -0.206, 0.978};
+        });
+    }
+
+    /** Out of the back of an arm that comes from another way: turned along with the end of the glove. */
+    public static double[] back(Knife knife, boolean leftHand, double[] towards) {
+        double[] from = towards(knife, leftHand);
+        double[] b = back(knife, leftHand);
+        // The shortest turn from one direction to the other.
+        double sum = 1 + from[0] * towards[0] + from[1] * towards[1] + from[2] * towards[2];
+        double[] both = {from[0] + towards[0], from[1] + towards[1], from[2] + towards[2]};
+        double much = (b[0] * both[0] + b[1] * both[1] + b[2] * both[2]) / Math.max(1e-6, sum);
+        double own = 2 * (b[0] * from[0] + b[1] * from[1] + b[2] * from[2]);
+        double[] out = new double[3];
+        for (int k = 0; k < 3; k++) {
+            out[k] = b[k] - much * both[k] + own * towards[k];
+        }
+        return unit(out);
+    }
+
+    private static double[] of(boolean leftHand, double[] v) {
+        return leftHand ? new double[] {v[0], v[1], -v[2]} : v;
+    }
+
+    private static double[] unit(double[] v) {
+        double length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return new double[] {v[0] / length, v[1] / length, v[2] / length};
     }
 
     /**
@@ -137,9 +297,14 @@ public final class KnifeHand {
         return out;
     }
 
-    /** Out of a straight arm, on the knife. */
-    public static double[] straight(Knife knife) {
-        return knife == Knife.DAGGERS ? new double[] {0, 1, 0} : new double[] {-0.857, 0.515, 0};
+    /** Where the knuckles are when the wrist is straight, on the knife. */
+    public static double[] straight(Knife knife, boolean leftHand) {
+        return of(leftHand, switch (knife) {
+            case NONE -> new double[] {1, 0, 0};
+            case KARAMBIT -> new double[] {-0.937, -0.299, 0.184};
+            case DAGGERS -> new double[] {-0.143, 0.979, 0.147};
+            default -> new double[] {-0.725, 0.675, -0.138};
+        });
     }
 
     /** How far to turn a hand back, in degrees, when a move bends its wrist by so many. */
@@ -154,10 +319,6 @@ public final class KnifeHand {
 
     /** Where the hand goes along the knife when that turns freely: down until the first finger is in the ring. */
     public static double[] slide(Knife knife, double loose) {
-        return switch (knife) {
-            case KARAMBIT -> new double[] {KnifeModel.RING_X * loose, (KnifeModel.RING_Y + 17) * loose};
-            case KUNAI -> new double[] {0, (KnifeShapes.LOOP_Y + 14) * loose};
-            default -> new double[2];
-        };
+        return knife == Knife.KUNAI ? new double[] {0, (KnifeShapes.LOOP_Y + 14) * loose} : new double[2];
     }
 }

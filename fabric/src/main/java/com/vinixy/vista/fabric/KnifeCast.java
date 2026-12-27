@@ -87,6 +87,15 @@ final class KnifeCast {
         return cast;
     }
 
+    /** The corners of a part are somewhere else now. */
+    static void changed(KnifeMesh.Part part) {
+        KnifeCast[] casts = KNOWN.get(part);
+        if (casts != null) {
+            casts[0].eye = null;
+            casts[1].eye = null;
+        }
+    }
+
     private void move(Matrix3f turn) {
         for (int c = 0; c < firsts.length; c++) {
             int i = firsts[c];

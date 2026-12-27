@@ -160,15 +160,16 @@ public final class PlayTestGallery implements FabricClientGameTest {
         context.getInput().resizeWindow(1920, 1080);
         context.runOnClient(mc -> {
             mc.options.guiScale().set(3);
-            // These pictures are taken without a graphics card, so the frame rate would say nothing.
-            s.elements.stream().filter(e -> e.id.equals("fps")).forEach(e -> e.enabled = false);
+            // The frame rate of a test says nothing, and the song that plays right now belongs to nobody else.
+            s.elements.stream().filter(e -> e.id.equals("fps") || e.id.equals("music")).forEach(e -> e.enabled = false);
         });
         context.getInput().pressKey(options -> options.keyToggleGui);
         server.runCommand("gamerule show_advancement_messages false");
+        // The second hand is only there while it holds nothing.
         server.runCommand("item replace entity @p hotbar.0 with netherite_sword");
         server.runCommand("item replace entity @p hotbar.1 with end_crystal 64");
         server.runCommand("item replace entity @p hotbar.2 with golden_apple 32");
-        server.runCommand("item replace entity @p weapon.offhand with totem_of_undying");
+        server.runCommand("item replace entity @p hotbar.3 with totem_of_undying");
         context.getInput().lookAt(150F, 2F);
         Object[][] knives = {{Knife.KARAMBIT, Finish.WYRMHIDE, WorldTheme.BLOSSOM}, {Knife.BUTTERFLY, Finish.EVENGLOW, WorldTheme.VOID_GARDEN},
             {Knife.BAYONET, Finish.STAR_ATLAS, WorldTheme.NORTHLIGHT}};

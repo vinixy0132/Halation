@@ -17,6 +17,14 @@ public final class MenuTestWeapons extends MenuTestMouse {
             context.waitTicks(40);
             picture("knives-" + knife.ordinal());
         }
+        for (String[] choice : new String[][] {{"None", "NONE"}, {"One", "ONE"}, {"Two", "TWO"}}) {
+            chip("Hands", choice[0]);
+            check(w.hands == Weapons.Hands.valueOf(choice[1]), "clicking " + choice[0] + " gave " + w.hands);
+        }
+        chip("Arms", "Gloves only");
+        check(!w.arms, "the arms are still there");
+        chip("Arms", "Arms");
+        check(w.arms, "the arms did not come back");
         tab(1);
         tile("Skin", Finish.THOUSAND_FOLDS.ordinal());
         check(w.sword == Finish.THOUSAND_FOLDS, "the skin is " + w.sword);
