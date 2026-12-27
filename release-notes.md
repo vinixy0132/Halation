@@ -4,11 +4,12 @@ Halation for Minecraft 1.21.11 and 26.3 with Fabric.
 
 - Minecraft 1.21.11: `halation-mc1.21.11-0.8.0.jar`
 - Minecraft 26.3: `halation-mc26.3-0.8.0.jar`
+- Only for owners of a Paper server: `halation-share-0.8.0.jar` goes into the `plugins` folder of the server, not into `mods`. Players do not need it.
 
 **New in 0.8.0**
 
 - Your own picture as a cape: drop a PNG, a JPG, a moving GIF or a cape file onto the menu (Wear, Cape).
-- Friends can see your cosmetics if they have Halation too (Wear, Friends). It works in a world you open to friends, and on servers with the small plugin from the folder `paper`.
+- Friends can see your cosmetics if they have Halation too (Wear, Friends). It works in a world you open to friends, and on servers with the small plugin `halation-share-0.8.0.jar`.
 - Ten ways to swing (Tools, Fight).
 - A flash and a push of the camera when you smash with a mace or a totem saves you (PvP, View).
 - Glass hands, motion blur, and dropped items that tumble and lie on the ground (View).
@@ -19,5 +20,5 @@ Everything new is off until you pick it. When sharing is on, the server is told 
 
 **Good to know**
 
-- The plugin for servers is new and has not been tried on a public server yet. Its file is not here; the README says how to build it.
+- The plugin for servers was tested on Paper 1.21.11 and Leaf 26.3, on one computer with one game and two test connections. It has not been tried on a public server, behind a proxy or with many players yet.
 - If another mod already does motion blur, lying items, time, weather or swing styles, use only one of the two for each.

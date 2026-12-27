@@ -23,6 +23,9 @@ For Minecraft 26.3 and 1.21.11 with Fabric. Press **Right Shift** in the game to
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.3 and 0.8.15 on 1.21.11. On 1.21.11 it also works with VulkanMod 0.6.8.
 
+Only for owners of a Paper server: `halation-share-0.8.0.jar` from the [releases](https://github.com/vinixy0132/Halation/releases) goes into the `plugins` folder of
+the server, not into `mods`. Restart the server afterwards. It has no commands and no settings.
+
 ## Keys
 
 | Key | What it does |
@@ -55,7 +58,7 @@ Change them under Options, Controls.
   and a kill counter on the weapon.
 - **Cosmetics:** 20 for the head, from a crown to a top hat and a samurai helmet, 10 pairs of wings, katanas and a scythe, 41 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
 - **Friends:** players who have Halation can see each other's cosmetics, in a world you open to friends and on servers with the
-  small plugin from the folder `paper`. Off until you switch it on under Wear, Friends. A server is only told what you wear, and a
+  small plugin `halation-share-0.8.0.jar`. Off until you switch it on under Wear, Friends. A server is only told what you wear, and a
   cape with your own picture is never sent. Armour of other players always stays visible.
 - **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, knives, crowns, blades and
   helmets that mirror the world around you, shadows from the sun, shine and a soft glow, each with its own setting under View. Off until you switch it on,
@@ -93,7 +96,8 @@ Settings are saved as you change them, in `config/vista.properties`, where colou
   only accepts exactly the file that was tried with this version.
 - The music display asks your own computer what is playing. It uses PowerShell on Windows and `playerctl` on Linux.
 - Some other mods also do motion blur, lying items, time, weather or swing styles. Use only one of the two for each.
-- The plugin for servers is new and has not been tried on a public server yet.
+- The plugin for servers was tested on Paper 1.21.11 and Leaf 26.3, on one computer with one game and two test connections. It
+  has not been tried on a public server, behind a proxy or with many players yet.
 - With push daggers, the second one is only drawn while your other hand is empty.
 
 The menu font is [Sora](https://github.com/sora-xor/sora-font), under the SIL Open Font License (included in the jar).
