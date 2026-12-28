@@ -566,8 +566,12 @@ export class Link {
   /** The role is known by its id, so the team can give it another name. A role that is gone is made again. */
   async role(there) {
     const known = await this.store.get("plus");
-    const role = there.find((r) => r.id === known) ?? there.find((r) => r.name === PLUS)
-      ?? await discord(this.env, "POST", `/guilds/${this.env.GUILD}/roles`, { name: PLUS, permissions: "0" });
+    let role = there.find((r) => r.id === known) ?? there.find((r) => r.name === PLUS);
+    if (!role) {
+      role = await discord(this.env, "POST", `/guilds/${this.env.GUILD}/roles`, { name: PLUS, permissions: "0" });
+      // The list is kept for a few minutes. Without the new role in it, the next rounds would make it again.
+      there.push(role);
+    }
     if (role.id !== known) {
       await this.store.put("plus", role.id);
       this.compared = 0;

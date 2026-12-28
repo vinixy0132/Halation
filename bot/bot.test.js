@@ -705,6 +705,11 @@ test("the role is made when it is missing, and known by its id under any name", 
     await turn(made.link);
     assert.deepEqual(extra.map((r) => [r.name, r.permissions]), [[PLUS, "0"]]);
     assert.equal(made.store.kept.get("plus"), extra[0].id);
+    for (let round = 0; round < 2; round++) {
+      time += 121_000;
+      await made.link.chores();
+    }
+    assert.equal(extra.length, 1, "a list from before the role does not make it again");
     extra = [];
     const known = await online({ plus: "600" });
     await turn(known.link);
