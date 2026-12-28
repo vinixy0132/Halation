@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 /**
  * Shows on the player's Discord profile that they play with Halation. It only talks to the Discord app on the same computer,
@@ -32,7 +33,15 @@ public final class DiscordStatus {
     private static final String APP = "1586576546800341084";
     private static final String LOGO = "https://raw.githubusercontent.com/vinixy0132/Halation/main/pictures/logo.png";
     private static final String BUTTONS = "[{\"label\":\"Get Halation\",\"url\":\"https://github.com/vinixy0132/Halation\"},"
-            + "{\"label\":\"Join the Discord\",\"url\":\"https://discord.gg/8Gx9AyDNM6\"}]";
+            + "{\"label\":\"Join the Discord\",\"url\":\"https://discord.gg/vzXRBbhazs\"}]";
+    /** Discord fetches the picture of a server from here itself. The mod never asks this page for anything. */
+    private static final String PICTURES = "https://api.mcsrvstat.us/icon/";
+    private static final Pattern NAME = Pattern.compile("([a-z0-9-]+\\.)+[a-z][a-z0-9-]*(:\\d{1,5})?");
+    /** Ends of names that only work in someone's home, or that belong to a server someone rents or runs for friends. */
+    private static final List<String> PRIVATE = List.of(".local", ".localhost", ".lan", ".home", ".internal", ".arpa",
+            ".aternos.me", ".exaroton.me", ".minehut.gg", ".ply.gg", ".playit.gg", ".ngrok.io", ".ngrok-free.app", ".e4mc.link",
+            ".duckdns.org", ".ddns.net");
+    private static final int LONGEST = 100;
     private static final int HELLO = 0;
     private static final int MESSAGE = 1;
     private static final int GOODBYE = 2;
@@ -45,8 +54,12 @@ public final class DiscordStatus {
     /** Says the same again now and then, which shows whether Discord was restarted. */
     private static final long AGAIN = 60_000;
 
-    /** What friends read: two lines, and one for the picture. */
-    public record Shown(String first, String second, String about) {
+    /**
+     * What friends read: two lines, and one that appears when they point at the logo.
+     *
+     * @param server whose picture is shown with the logo in its corner, or null for the logo alone
+     */
+    public record Shown(String first, String second, String about, String server) {
     }
 
     private record Link(InputStream in, OutputStream out, Closeable end) {
@@ -205,26 +218,51 @@ public final class DiscordStatus {
      */
     static String message(Shown what, long game, long started) {
         String activity = what == null ? "null" : "{\"details\":" + quoted(what.first) + ",\"state\":" + quoted(what.second)
-                + ",\"created_at\":" + started + ",\"timestamps\":{\"start\":" + started + "},\"assets\":{\"large_image\":\""
-                + LOGO + "\",\"large_text\":" + quoted(what.about) + "},\"buttons\":" + BUTTONS + "}";
+                + ",\"created_at\":" + started + ",\"timestamps\":{\"start\":" + started + "},\"assets\":{" + pictures(what)
+                + "},\"buttons\":" + BUTTONS + "}";
         return "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":" + game + ",\"activity\":" + activity + "},\"nonce\":\"" + started
                 + "\"}";
+    }
+
+    private static String pictures(Shown what) {
+        String logo = "_image\":\"" + LOGO + "\",";
+        if (what.server == null) {
+            return "\"large" + logo + "\"large_text\":" + quoted(what.about);
+        }
+        return "\"large_image\":" + quoted(PICTURES + what.server) + ",\"large_text\":" + quoted(withoutPort(what.server))
+                + ",\"small" + logo + "\"small_text\":" + quoted(what.about);
+    }
+
+    /** The server as friends may read it, or null if its address is a number or looks like one that is not for everybody. */
+    public static String openServer(String address) {
+        String name = address == null ? "" : address.strip().toLowerCase(Locale.ROOT);
+        if (name.length() > LONGEST || !NAME.matcher(name).matches()) {
+            return null;
+        }
+        String bare = withoutPort(name);
+        return PRIVATE.stream().anyMatch(end -> bare.endsWith(end)) ? null : name;
+    }
+
+    public static String withoutPort(String server) {
+        int port = server.indexOf(':');
+        return port < 0 ? server : server.substring(0, port);
     }
 
     private static String quoted(String text) {
         return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
-    /** The second line: what the player has chosen, or the version of the game without any of it. */
-    public static String look(VistaSettings s, String otherwise) {
+    /** For the logo: which Halation it is and what the player has chosen. */
+    public static String about(VistaSettings s, String version) {
         List<String> parts = new ArrayList<>();
+        parts.add("Halation " + version);
         if (s.visuals.theme != WorldTheme.VANILLA) {
             parts.add(title(s.visuals.theme.name()));
         }
         if (s.weapons.enabled && s.weapons.knife != Knife.NONE) {
             parts.add(s.weapons.knife.title);
         }
-        return parts.isEmpty() ? otherwise : String.join(", ", parts);
+        return String.join(", ", parts);
     }
 
     private static String title(String name) {

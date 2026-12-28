@@ -59,6 +59,8 @@ public final class VistaSettings {
     public boolean wheel = true;
     /** Whether the player's Discord profile says that they use the mod. */
     public boolean discord = true;
+    /** Whether it names the server too. */
+    public boolean discordServer = true;
     private Set<Quick> quick = Quick.usual();
     /** Where the drop-down panels have been dragged to and which are folded, as the menu wrote it down. */
     public String panels = "";
@@ -387,6 +389,7 @@ public final class VistaSettings {
         flag(all, "share.show", () -> share.mine, b -> share.mine = b);
         flag(all, "share.see", () -> share.others, b -> share.others = b);
         flag(all, "share.discord", () -> discord, b -> discord = b);
+        flag(all, "share.discordServer", () -> discordServer, b -> discordServer = b);
         flag(all, "share.left", () -> share.left, b -> share.left = b);
         choice(all, "feel.swing", SwingStyle.class, () -> feel.swing, e -> feel.swing = e);
         flag(all, "feel.glassHands", () -> feel.glassHands, b -> feel.glassHands = b);

@@ -23,8 +23,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class DiscordStatusTest {
-    private static final DiscordStatus.Shown WORLD = new DiscordStatus.Shown("In a world", "Golden Hour", "Halation");
-    private static final DiscordStatus.Shown SERVER = new DiscordStatus.Shown("On a server", "Golden Hour", "Halation");
+    private static final DiscordStatus.Shown WORLD = new DiscordStatus.Shown("Minecraft 26.3", "In a world", "Halation", null);
+    private static final DiscordStatus.Shown SERVER = new DiscordStatus.Shown("Minecraft 26.3", "On play.example.net",
+            "Halation", "play.example.net:25566");
 
     /** Answers like the Discord app, and asks once in between whether the other side is still there. */
     private static final class Pretend implements AutoCloseable {
@@ -98,13 +99,13 @@ class DiscordStatusTest {
             status.show(WORLD);
             status.turn(0);
             assertTrue(discord.next().startsWith("0{\"v\":1,\"client_id\":\"1586576546800341084\"}"));
-            assertTrue(discord.next().contains("\"details\":\"In a world\",\"state\":\"Golden Hour\""));
+            assertTrue(discord.next().contains("\"details\":\"Minecraft 26.3\",\"state\":\"In a world\""));
             status.show(SERVER);
             status.turn(1_000);
             assertEquals(null, discord.heard.poll(200, TimeUnit.MILLISECONDS) instanceof String s && !s.startsWith("4") ? s : null,
                     "Discord takes only a few changes at a time");
             status.turn(4_500);
-            assertTrue(discord.next().contains("On a server"));
+            assertTrue(discord.next().contains("On play.example.net"));
             status.show(null);
             status.turn(4_600);
             assertTrue(discord.next().contains("\"activity\":null"), "taking it off does not wait");
@@ -148,12 +149,12 @@ class DiscordStatusTest {
         VistaSettings s = new VistaSettings();
         assertTrue(s.discord);
         s.weapons.enabled = false;
-        assertEquals("Minecraft 26.3", DiscordStatus.look(s, "Minecraft 26.3"));
+        assertEquals("Halation 1.0", DiscordStatus.about(s, "1.0"));
         s.weapons.enabled = true;
         s.weapons.knife = Knife.KARAMBIT;
         s.visuals.theme = WorldTheme.VOID_GARDEN;
-        assertEquals("Void Garden, Karambit", DiscordStatus.look(s, "Minecraft 26.3"));
-        String all = DiscordStatus.message(new DiscordStatus.Shown("a \"b\" \\", "c", "d"), 5, 6);
+        assertEquals("Halation 1.0, Void Garden, Karambit", DiscordStatus.about(s, "1.0"));
+        String all = DiscordStatus.message(new DiscordStatus.Shown("a \"b\" \\", "c", "d", null), 5, 6);
         assertTrue(all.contains("\"a \\\"b\\\" \\\\\""));
         assertFalse(all.contains("null"));
         // Without it a launcher that was open before the game would stay on the profile.
@@ -161,12 +162,37 @@ class DiscordStatusTest {
     }
 
     @Test
+    void showsTheServersPictureWithTheLogoInItsCorner() {
+        String server = DiscordStatus.message(SERVER, 5, 6);
+        assertTrue(server.contains("\"large_image\":\"https://api.mcsrvstat.us/icon/play.example.net:25566\""));
+        assertTrue(server.contains("\"large_text\":\"play.example.net\",\"small_image\":\"https://raw."));
+        assertTrue(server.contains("\"small_text\":\"Halation\"}"));
+        String world = DiscordStatus.message(WORLD, 5, 6);
+        assertTrue(world.contains("\"assets\":{\"large_image\":\"https://raw."));
+        assertFalse(world.contains("small_image"));
+    }
+
+    @Test
+    void namesOnlyServersThatAreForEverybody() {
+        assertEquals("play.example.net", DiscordStatus.openServer(" Play.Example.net "));
+        assertEquals("example.net:25566", DiscordStatus.openServer("example.net:25566"));
+        for (String kept : new String[] {null, "", "localhost", "127.0.0.1", "93.184.216.34:25565", "[2001:db8::1]:25565",
+                "2001:db8::1", "pc.local", "nas.lan:25565", "friends.aternos.me", "me.duckdns.org", "a.net/../x", "a\"b.net",
+                "a.net:123456", "x".repeat(120) + ".net"}) {
+            assertEquals(null, DiscordStatus.openServer(kept), kept);
+        }
+    }
+
+    @Test
     void theSwitchIsKept() throws IOException {
         Path file = Files.createTempFile("vista", ".properties");
         VistaSettings s = new VistaSettings();
+        assertTrue(s.discordServer);
         s.discord = false;
+        s.discordServer = false;
         s.save(file);
         assertFalse(VistaSettings.load(file).discord);
+        assertFalse(VistaSettings.load(file).discordServer);
         Files.delete(file);
     }
 }

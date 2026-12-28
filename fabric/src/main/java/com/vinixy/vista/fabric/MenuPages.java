@@ -256,8 +256,10 @@ final class MenuPages {
                 new Note("Only your outfit and a proof of whose account it is are sent. Never your login or your own cape picture."),
                 new Heading("Discord"),
                 new Toggle("Show on my profile", () -> VistaClient.settings().discord, b -> VistaClient.settings().discord = b),
-                new Note("Friends on Discord see Halation, your theme and your knife, and whether you are in a world or on a server. "
-                        + "Never which server.")),
+                new Toggle("Show the server", () -> VistaClient.settings().discordServer,
+                        b -> VistaClient.settings().discordServer = b),
+                new Note("Friends on Discord see Halation, your Minecraft version, your theme and your knife, and the name and "
+                        + "picture of the server. Realms, home servers and addresses made of numbers are never named.")),
                 List.of());
     }
 

@@ -41,6 +41,10 @@ public final class MenuTestFriends extends MenuTestMouse {
         context.waitTicks(10);
         picture("friends-discord-off");
         s.discord = true;
+        int[] server = row("Show the server");
+        click(server[0] + server[2] - 12, server[1] + server[3] / 2.0);
+        check(!s.discordServer, "the switch for the server on Discord does nothing");
+        s.discordServer = true;
     }
 
     private static Object[] states() {
