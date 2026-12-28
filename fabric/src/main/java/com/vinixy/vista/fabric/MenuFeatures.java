@@ -254,6 +254,7 @@ final class MenuFeatures {
                 Show.FRONT, null));
         Share share = VistaClient.settings().share;
         all.add(value(MenuIcon.WEAR, "Friends", share::title, whole("Wear/Friends"), Show.FRONT, null));
+        all.add(value(MenuIcon.PLUS, "Halation Plus", () -> Plus.member() ? "On" : "Locked", whole("Wear/Plus"), Show.PLUS, null));
         all.add(action(MenuIcon.NONE, "Take all off", MenuPages::undress));
         return all;
     }

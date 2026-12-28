@@ -2,6 +2,7 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Atlas.Sprite;
 import com.vinixy.vista.core.Colors;
+import com.vinixy.vista.core.HalationPlus;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -27,6 +28,11 @@ final class MenuTiles<E> extends Setting {
 
     /** Items whose picture is square and reaches its own edges, so it needs room around it. */
     private Predicate<E> framed = item -> false;
+    /** Whether an item is on. Usually that is the one that is chosen. */
+    private Predicate<E> on;
+    /** Whether an item is only tried on, and whether it belongs to Halation Plus. */
+    private Predicate<E> tried = TryOn::has;
+    private Predicate<E> marked = HalationPlus::has;
     private final Kind kind;
     private final List<E> items;
     private final Supplier<E> get;
@@ -50,6 +56,7 @@ final class MenuTiles<E> extends Setting {
         this.label = label;
         this.icon = icon;
         this.picture = picture;
+        on = item -> item.equals(get.get());
         over = new double[items.size()];
         chosen = new double[items.size()];
         seen = new double[items.size()];
@@ -85,6 +92,19 @@ final class MenuTiles<E> extends Setting {
         return this;
     }
 
+    /** For shelves with more than one item on. */
+    MenuTiles<E> on(Predicate<E> which) {
+        on = which;
+        return this;
+    }
+
+    /** For a shelf with nothing but pieces of Halation Plus, where a sign on each would say nothing. */
+    MenuTiles<E> tried(Predicate<E> which) {
+        tried = which;
+        marked = item -> false;
+        return this;
+    }
+
     @Override
     int chosenEnd(int width) {
         int index = items.indexOf(get.get());
@@ -99,7 +119,7 @@ final class MenuTiles<E> extends Setting {
         for (int i = 0; i < items.size(); i++) {
             int left = x + PAD + i % columns(width) * (w + GAP);
             int top = y + 3 + i / columns(width) * (h + GAP);
-            boolean selected = items.get(i).equals(get.get());
+            boolean selected = on.test(items.get(i));
             over[i] = ease(over[i], i == mouse ? 1 : 0, seconds);
             chosen[i] = ease(chosen[i], selected ? 1 : 0, seconds * 1.2);
             moving[i] = i == mouse || selected ? moving[i] + seconds : 0;
@@ -115,7 +135,7 @@ final class MenuTiles<E> extends Setting {
         E item = items.get(i);
         canvas.sprite(Sprite.GLOW, x - 12, y - 10, w + 24, h + 24, Colors.fade(theme.accent(), 0.3 * chosen[i]));
         int rim = Colors.mix(Colors.mix(0x1CFFFFFF, 0x60FFFFFF, over[i]), theme.accent(), chosen[i]);
-        canvas.panel(x - 1, y - 1, w + 2, h + 2, 7, rim);
+        canvas.panel(x - 1, y - 1, w + 2, h + 2, 7, tried.test(item) ? MenuPlus.GOLD : rim);
         int back = Colors.mix(theme.surface(), Colors.WHITE, 0.055 + 0.05 * over[i]);
         canvas.panel(x, y, w, h, 6, back);
         MenuIcon plain = icon.apply(item);
@@ -153,6 +173,9 @@ final class MenuTiles<E> extends Setting {
         int color = Colors.mix(Colors.mix(theme.muted(), theme.text(), over[i]), bright, chosen[i]);
         name(canvas, label.apply(item), x + (kind == Kind.CARD ? 7 : 2), y + h - (kind == Kind.CARD ? 7 : 4),
                 w - (kind == Kind.CARD ? 20 : 4), color);
+        if (marked.test(item)) {
+            mark(canvas, x + 3, y + 3, Plus.member());
+        }
         if (chosen[i] > 0.05) {
             int size = (int) Math.round(11 * chosen[i]);
             int cx = x + w - 9;
@@ -160,6 +183,18 @@ final class MenuTiles<E> extends Setting {
             canvas.panel(cx - size / 2, cy - size / 2, size, size, size / 2, theme.accent());
             canvas.icon(MenuIcon.CHECK, cx - 4, cy - 4, 7, Colors.fade(theme.ink(), chosen[i]));
         }
+    }
+
+    /** A small gold sign on what belongs to Halation Plus, with a lock for everybody who cannot wear it. */
+    private static void mark(GuiCanvas canvas, int x, int y, boolean open) {
+        double size = 0.68;
+        int lock = open ? 0 : 7;
+        int wide = (int) Math.ceil(canvas.textWidth("Plus", true) * size) + 6 + lock;
+        canvas.panel(x, y, wide, 9, 4, MenuPlus.GOLD);
+        if (!open) {
+            canvas.icon(MenuIcon.LOCK, x + 3, y + 2, 5, MenuPlus.INK);
+        }
+        canvas.scaled("Plus", x + 3 + lock, y + 6.8, size, MenuPlus.INK, true);
     }
 
     /** Long names get a little smaller, and the longest are cut. */

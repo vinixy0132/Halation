@@ -129,7 +129,7 @@ class WornTest {
             assertTrue(Math.max(solid.reach, light.reach) < limit + 0.5,
                     at + " reaches " + Math.max(solid.reach, light.reach));
             assertTrue(solid.vertices + light.vertices <= QUADS * 4, at + " has " + (solid.vertices + light.vertices) / 4);
-            if (!item.contains("MASK")) {
+            if (!item.contains("MASK") && !item.contains("BANDANA")) {
                 assertEquals(0, solid.blocking, at + " hides the face");
             }
         }

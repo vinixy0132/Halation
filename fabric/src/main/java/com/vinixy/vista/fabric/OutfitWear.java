@@ -75,7 +75,9 @@ public final class OutfitWear {
     private static final Vector3fc PICTURE_LIGHT = new Vector3f(-0.45F, -0.60F, -0.66F);
 
     /** The local player. */
-    static final OutfitWear ME = new OutfitWear(-1);
+    static final OutfitWear ME = new OutfitWear(-1, "");
+    /** The local player in the menu, with pieces that are only tried on. */
+    static final OutfitWear TRIED = new OutfitWear(-1, "_tried");
     /** Set while the game draws the player into the interface instead of the world. */
     private static boolean inPicture;
 
@@ -117,15 +119,22 @@ public final class OutfitWear {
     private Vec3 before = Vec3.ZERO;
 
     OutfitWear(int place) {
+        this(place, "_" + place);
+    }
+
+    private OutfitWear(int place, String name) {
         this.place = place;
-        String name = place < 0 ? "" : "_" + place;
         id = VistaClient.id("outfit" + name);
         wingsId = VistaClient.id("elytra" + name);
     }
 
     /** What the player in this picture wears, or null when that is not known. */
     static OutfitWear of(AvatarRenderState state) {
-        return CosmeticsLayer.isMe(state) ? ME : Guests.of(state.id);
+        if (CosmeticsLayer.isMe(state)) {
+            // Until the pieces are made, the figure keeps on what it had.
+            return inPicture && TryOn.any() && (TRIED.worn != null || !any(TRIED.visuals)) ? TRIED : ME;
+        }
+        return Guests.of(state.id);
     }
 
     /** Gives back everything that is on the graphics card. */

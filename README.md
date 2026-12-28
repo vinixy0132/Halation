@@ -18,7 +18,7 @@ For Minecraft 1.21.4 to 1.21.11 and 26.1.2 to 26.4.1 with Fabric. Press **Right 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.15.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.16.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.1.2 and newer, 0.8.15 on 1.21.11, 0.7.3 on 1.21.6 to 1.21.10 and 0.6.13 on 1.21.4 and 1.21.5. On
@@ -55,11 +55,15 @@ Change them in the menu under Tools, Keys (World, Keys in the other three menus)
   none, and arms or gloves only. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
-- **Cosmetics:** 20 for the head, from a crown to a top hat and a samurai helmet, 10 pairs of wings, katanas and a scythe, 41 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
+- **Cosmetics:** 22 for the head, from a crown to a top hat and a samurai helmet, 16 pairs of wings, katanas and a scythe, 53 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
 - **Friends:** players who have Halation see each other's cosmetics on every Minecraft server, and in a world you open to
   friends. Off until you switch it on under Wear, Friends. It goes over Halation's own small server, so the Minecraft server
   needs nothing for it and hears nothing of it. A cape with your own picture is never sent. Armour of other players always stays
   visible.
+- **Halation Plus:** six more pieces: an eclipse behind the head, an oni mask, wings of twelve blades, a cape with a black hole,
+  a suit mended with gold and a pair of koi. Everybody can try them on in the menu and sees them on others. To wear them you need
+  the role Halation Plus on [our Discord](https://discord.gg/vzXRBbhazs). Under Wear, Plus, "Link" gives you a code, and `/link`
+  on Discord takes it.
 - **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, knives, crowns, blades and
   helmets that mirror the world around you, shadows from the sun, shine and a soft glow, each with its own setting under View. Off until you switch it on,
   because it needs a good graphics card. It rests while an Iris shader pack is on.
@@ -105,6 +109,8 @@ Settings are saved as you change them, in `config/vista.properties`, where colou
 - While "Others see mine" is on, Halation's server keeps the id of your account and what you wear, and anyone can look that up
   there. It never gets your login, your name or where you play. Switching it off deletes it. The server is in the folder
   `wardrobe`. It runs on a free plan, so on a very busy day outfits can stop until midnight UTC.
+- If you link Discord, the server also keeps the id of your Discord account and whether you have the role Halation Plus. Nobody can
+  look that up. "Unlink" deletes it. The mod asks about it every ten minutes, and never before you press "Link".
 - Sharing needs an account that the game can sign in with, and does not work next to mods that take away the key for secure
   chat, such as No Chat Reports. You can still see others then.
 - With push daggers, the second one is only drawn while your other hand is empty.
@@ -120,7 +126,7 @@ only holds the files that have to be different there, and its `renames.txt` says
 `gradlew build -Pgames=` leaves the ones in `versions` out, and `-Pgames=26.4.1` builds only that one of them.
 
 - `core` has everything that does not need the game, with unit tests.
-- `wardrobe` is the small server that knows who wears what, made for Cloudflare Workers. It is not part of the jars.
+- `wardrobe` is the small server that knows who wears what and who has Halation Plus, made for Cloudflare Workers. It is not part of the jars.
 - `fabric` connects it to Minecraft. `gradlew :fabric:runClientGameTest` starts the real game and enters a world, and
   saves screenshots in `fabric/build/run/clientGameTest/screenshots`. The other tests
   in `fabric/src/gametest` run when you name them in its `fabric.mod.json`.

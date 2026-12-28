@@ -2,7 +2,7 @@
 // The class Link keeps one connection to Discord open, because only that shows the bot as online.
 
 import { PANELS, answered, card, download, install, note, shorter, shown, update, welcome } from "./cards.js";
-import { COMMANDS, HELP, INVITE, KINDS, LOG, PAGE, PINGS } from "./texts.js";
+import { BIO, COMMANDS, FACE, HELP, INVITE, KINDS, LOG, PAGE, PINGS, PLUS } from "./texts.js";
 import { TEAM, answers, clean, form, history, start, team, transcript } from "./tickets.js";
 
 const API = "https://discord.com/api/v10";
@@ -11,6 +11,8 @@ const MINUTE = 60_000;
 /** The role that gets the ping for what is posted in a channel. */
 const PING = { announcements: PINGS[0], "sneak-peeks": PINGS[1] };
 const BIGGEST = 10 * 1024 * 1024;
+/** How often the cosmetics server gets the whole list of people with Halation Plus. Single changes reach it right away. */
+const COMPARE = 30 * MINUTE;
 /** The only thing the bot wants to hear about: who joins and who leaves. It gets no messages. */
 const MEMBERS = 1 << 1;
 /** Discord says these mean that trying again cannot help, such as a wrong token. */
@@ -83,6 +85,10 @@ async function answer(call, env, context) {
       const now = await release(env);
       return show(now ? card(download(now)) : note(`GitHub does not answer right now. The files are here: <${PAGE}/releases/latest>`), env);
     }
+    case "link":
+      return only(await linked(call, env));
+    case "unlink":
+      return only(await unlinked(call.member.user.id, env));
     case "install":
       return show(card(install()), env);
     case "invite":
@@ -106,6 +112,46 @@ async function answer(call, env, context) {
 
 const only = (content) => ({ type: 4, data: { content, flags: ONLY_YOU, allowed_mentions: { parse: [] } } });
 const show = async (message, env) => ({ type: 4, data: await fill(message, env) });
+
+/** The cosmetics server through the door that is only open to this bot. */
+const club = (env, what, body) => env.CLUB.fetch(`https://wardrobe/club/${what}`, { method: "POST", body, signal: AbortSignal.timeout(2000) });
+
+/** Connects the Discord account with the Minecraft account that showed this code. */
+async function linked(call, env) {
+  const code = call.data.options[0].value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  try {
+    const role = await link(env).fetch("https://link/plus").then((r) => r.json());
+    const plus = role !== null && call.member.roles.includes(role);
+    const { status } = await club(env, "link", `${call.member.user.id} ${code} ${plus ? 1 : 0}`);
+    if (status === 404) {
+      return "That code does not work. It counts for 10 minutes and only once. Get a new one in the game under Wear, Plus.";
+    }
+    if (status === 429) {
+      return "That were too many codes. Please wait a minute.";
+    }
+    if (status !== 204) {
+      throw new Error(`club ${status}`);
+    }
+    return plus ? `Linked. You have **${PLUS}**, the pieces unlock in your game in a few seconds.`
+      : `Linked. You don't have the role **${PLUS}** yet. When you get it, the pieces unlock by themselves.`;
+  } catch (e) {
+    console.error("link", e.message);
+    return "That did not work. Please try again in a minute.";
+  }
+}
+
+async function unlinked(user, env) {
+  try {
+    const { status } = await club(env, "unlink", user);
+    if (status !== 204 && status !== 404) {
+      throw new Error(`club ${status}`);
+    }
+    return status === 204 ? "Your accounts are not linked any more." : "Your account was not linked.";
+  } catch (e) {
+    console.error("unlink", e.message);
+    return "That did not work. Please try again in a minute.";
+  }
+}
 
 /** Posts for the team, with a picture if there is one. */
 async function post(call, env) {
@@ -397,6 +443,9 @@ export class Link {
     if (pathname === "/now") {
       return Response.json(await this.store.get("now") ?? null);
     }
+    if (pathname === "/plus") {
+      return Response.json(await this.store.get("plus") ?? null);
+    }
     if (pathname === "/number") {
       const number = (await this.store.get("tickets") ?? 0) + 1;
       await this.store.put("tickets", number);
@@ -487,11 +536,57 @@ export class Link {
           await this.remember();
           return this.member(d, t === "GUILD_MEMBER_ADD").catch((e) => console.error("member", e.message));
         }
+        if (t === "GUILD_MEMBER_UPDATE" && d.guild_id === this.env.GUILD) {
+          return this.changed(d).catch((e) => this.missed(e));
+        }
     }
   }
 
   remember() {
     return this.store.put("session", { ...this.session, last: this.last });
+  }
+
+  /** Tells the cosmetics server when somebody got or lost Halation Plus. Other changes of a member do not matter. */
+  async changed({ user, roles: has }) {
+    const role = await this.store.get("plus");
+    const plus = Boolean(role) && has.includes(role);
+    this.plus ??= new Map();
+    if (role && this.plus.get(user.id) !== plus) {
+      await told(club(this.env, "member", `${user.id} ${plus ? 1 : 0}`));
+      this.plus.set(user.id, plus);
+    }
+  }
+
+  /** The whole list goes out with the next chores then. */
+  missed(e) {
+    console.error("plus", e.message);
+    this.compared = 0;
+  }
+
+  /** The role is known by its id, so the team can give it another name. A role that is gone is made again. */
+  async role(there) {
+    const known = await this.store.get("plus");
+    const role = there.find((r) => r.id === known) ?? there.find((r) => r.name === PLUS)
+      ?? await discord(this.env, "POST", `/guilds/${this.env.GUILD}/roles`, { name: PLUS, permissions: "0" });
+    if (role.id !== known) {
+      await this.store.put("plus", role.id);
+      this.compared = 0;
+    }
+  }
+
+  /** Sends the whole list of people with Halation Plus, for whatever happened while the bot was away. */
+  async compare() {
+    const role = await this.store.get("plus");
+    if (!role || Date.now() < (this.compared ?? 0) + COMPARE) {
+      return;
+    }
+    const all = [];
+    for (let after = "0", page; page === undefined || page.length === 1000; after = page.at(-1)?.user.id) {
+      page = await discord(this.env, "GET", `/guilds/${this.env.GUILD}/members?limit=1000&after=${after}`);
+      all.push(...page.filter((m) => m.roles.includes(role)).map((m) => m.user.id));
+    }
+    await told(club(this.env, "members", all.join(" ")));
+    this.compared = Date.now();
   }
 
   /** Greets who is new, and tells the team who came and went. */
@@ -502,6 +597,10 @@ export class Link {
     if (came && !user.bot) {
       // The team hears of it even when the greeting fails.
       await greet(user, env).catch((e) => console.error("greet", e.message));
+    }
+    if (!came) {
+      this.plus?.delete(user.id);
+      await club(env, "unlink", user.id).catch((e) => this.missed(e));
     }
     // The first bits of an id are the time it was made, in milliseconds since 2015.
     const made = Math.floor(Number((BigInt(user.id) >> 22n) + 1420070400000n) / 1000);
@@ -520,12 +619,12 @@ export class Link {
       this.last = old.last;
       return this.send(6, { token, session_id: old.id, seq: old.last });
     }
-    const version = (await this.store.get("version")) ?? (await find())?.version;
+    const now = (await this.store.get("now")) ?? (await find());
     this.send(2, {
       token,
       intents: MEMBERS,
       properties: { os: "linux", browser: "halation", device: "halation" },
-      presence: presence(version),
+      presence: presence(now ?? undefined),
     });
   }
 
@@ -603,6 +702,7 @@ export class Link {
     } catch (e) {
       console.error("chores", e.message);
     }
+    await this.compare().catch((e) => console.error("compare", e.message));
   }
 
   /** Brings the server up to date with a release, and tells about it once if it is new. */
@@ -613,7 +713,12 @@ export class Link {
     }
     if (version !== known) {
       await this.store.put("version", version);
-      this.send(3, presence(version));
+    }
+    // A connection that is picked up again still shows what the last version of the bot wrote there.
+    const status = JSON.stringify(presence(now));
+    if (await this.store.get("status") !== status) {
+      this.send(3, presence(now));
+      await this.store.put("status", status);
     }
     const env = this.env;
     if (await this.store.get("commands") !== JSON.stringify(COMMANDS)) {
@@ -625,6 +730,8 @@ export class Link {
     for (const name of wanted.filter((n) => !there.some((r) => r.name === n))) {
       there.push(await discord(env, "POST", `/guilds/${env.GUILD}/roles`, { name, permissions: "0" }));
     }
+    await this.role(there);
+    await this.dress().catch((e) => console.error("profile", e.message));
     // Without them every link would be missing, so it is better to wait for the next round.
     await channels(env);
     const log = shorter(await this.store.get("log") ?? LOG);
@@ -632,6 +739,23 @@ export class Link {
       await this.pinned(name, await fill(card(parts({ now, wanted, log })), env))
         .catch((e) => console.error("panel", name, e.message));
     }
+  }
+
+  /** The bot's own profile. Discord is slow to forgive changes to it, so a refused one waits for an hour. */
+  async dress() {
+    const looks = `${BIO} ${FACE}`;
+    if (await this.store.get("profile") === looks || Date.now() < (this.dressed ?? 0) + 60 * MINUTE) {
+      return;
+    }
+    this.dressed = Date.now();
+    const picture = await fetch(FACE);
+    if (!picture.ok) {
+      throw new Error(`banner ${picture.status}`);
+    }
+    const bytes = Array.from(new Uint8Array(await picture.arrayBuffer()), (b) => String.fromCharCode(b)).join("");
+    await discord(this.env, "PATCH", "/users/@me", { banner: `data:image/png;base64,${btoa(bytes)}` });
+    await discord(this.env, "PATCH", "/applications/@me", { description: BIO });
+    await this.store.put("profile", looks);
   }
 
   /** One message in a channel that is changed instead of posted again. */
@@ -674,6 +798,14 @@ export class Link {
   }
 }
 
+/** Fails when the cosmetics server did not take the news. */
+async function told(asked) {
+  const { status } = await asked;
+  if (status !== 204) {
+    throw new Error(`club ${status}`);
+  }
+}
+
 function face({ id, avatar }) {
   return avatar ? `https://cdn.discordapp.com/avatars/${id}/${avatar}.png?size=256`
     : `https://cdn.discordapp.com/embed/avatars/${(BigInt(id) >> 22n) % 6n}.png`;
@@ -685,8 +817,10 @@ async function print(token) {
   return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function presence(version) {
-  return { since: null, afk: false, status: "online", activities: [{ type: 0, name: version ? `Halation ${version}` : "Halation" }] };
+/** What stands under the bot's name. A bot can only set a name and one more line, pictures and buttons are for players. */
+function presence({ version, games = [] } = {}) {
+  const state = version && (games.length > 1 ? `${version} for ${games[0]} to ${games.at(-1)}` : `Version ${version}`);
+  return { since: null, afk: false, status: "online", activities: [{ type: 0, name: "Minecraft with Halation", ...(state && { state }) }] };
 }
 
 function compare(a, b) {

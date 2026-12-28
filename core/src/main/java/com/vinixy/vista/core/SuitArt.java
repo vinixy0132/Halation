@@ -197,6 +197,7 @@ public final class SuitArt {
             case MAGMA -> new Magma(dye);
             case FROST -> new Frost(dye);
             case RUNES -> new Runes(dye);
+            case KINTSUGI -> new Kintsugi(dye);
         };
     }
 
@@ -205,6 +206,7 @@ public final class SuitArt {
             case MAGMA -> head ? MAGMA_HEAD : MAGMA_BODY;
             case FROST -> head ? FROST_HEAD : FROST_BODY;
             case RUNES -> head ? RUNE_HEAD : RUNE_BODY;
+            case KINTSUGI -> head ? KINTSUGI_HEAD : KINTSUGI_BODY;
             default -> head ? STAR_HEAD : STAR_BODY;
         };
     }
@@ -873,6 +875,140 @@ public final class SuitArt {
             };
             double wave = Math.max(0, Math.cos(turn - way * Math.TAU));
             return 0.3 + 0.7 * wave * Math.sqrt(wave);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ kintsugi
+
+    /** # black porcelain, w white porcelain, g gold, d dark cloth, c the stones, l thin lines of light. */
+    private static final String[][] KINTSUGI_BODY = cut(
+            "gggdgggg gggggggg gggggggg gggggggg gggggggg dddddddd dddddddd",
+            "dggg#### ######## #g###### ######## ######## gggggggg gggggggg",
+            "ddgg#### ######## #g###### ######## ######## ######## ########",
+            "gddgg### ######## #gg##### ######## ######## ######## ########",
+            "cgdgg### ######## ##g##### g######g ######## ######## ########",
+            "ccgdg### ######## ##gg#### gggggggg gggggggg ######## ########",
+            "ccgdgg## ######## ###g#### llllllll llllllll ######## ########",
+            "cggddg## ######## ###gg### gggggggg gggggggg ######## ########",
+            "gwwgdgg# ######## ####g### ######## ######## ######## ########",
+            "gwwwgdgg gggggggg ####gggg ######## ######## ######## ########",
+            "gwwwwgdd llllllll ggggllll gggggggg gggggggg ggggg### ########",
+            "gwwwgggg gggggggg llllgggg dddddddd dddddddd ####gggg gggggggg",
+            "gggggddd dddddddd ggggdddd dddddddd dddddddd gggggggg gggggggg",
+            "llllllll llllllll llllllll dddddddd dddddddd dddddddd dddddddd",
+            "gggggggg gggggggg gggggggg gggggggg gggggggg dddddddd dddddddd",
+            "gcc##ggg gggggggg ggggggg# ###gg### ######## dddggddd dddddddd",
+            "gccg#### ######## ######## ##gwwg## ######## ddgccgdd dddddddd",
+            "ggggg### ######## ######## ##gwwg## ######## gggggggg gggggggg",
+            "######gg ######## ######## ###gg### ######## ######## ########",
+            "dggggg## gggggggg gg###ggg ######## ######## ##gwwg## ########",
+            "dddddggg dddddddd ddgggddd gggggggg gggggggg ##gwwg## ########",
+            "dddddddd dddddddd dddddddd dddddddd dddddddd ###gg### ########",
+            "dddddddd dddddddd dddddddd ######## ######## gggggggg gggggggg",
+            "dddddddd dddddddd dddddddd gggggggg gggggggg ######## ########");
+    private static final String[][] KINTSUGI_HEAD = cut(
+            "gggggggg g############### ######## gl######",
+            "#g###### ################ ######## gl######",
+            "cgg##### ################ ######## ggl#####",
+            "ccggg### #####gggggggg### ######## #ggl####",
+            "cggddggg ggggggllllllgggg gggggggg ##ggl###",
+            "gg....gg llllllggggggllll llllllll ###gg###",
+            "g......g gggggg#######ggg gggggggg ####g###",
+            "........ ####g########### ######## ####gg##",
+            "........ ###g.g########## ######## #####g##",
+            "........ ##g...g######### ######## #####gg#",
+            "........ ##g...g######### ######## ######g#",
+            "........ ##gg...g######## ######## ######gg",
+            "......g# ###gg.gg######## ######## #######g",
+            ".....gg# ####ggg######### ######## #######g",
+            "....gg## ################ gggggggg ########",
+            "...ggg## gggggggggggggggg llllllll ########");
+
+    /** Porcelain that broke once and was put together again with gold. The gold carries light away from the heart. */
+    private static final class Kintsugi implements Look {
+        private final int[] black = Pix.ramp(0x2B2438, 9);
+        private final int[] white = Pix.ramp(0xE9DFD0, 9);
+        private final int[] cloth = Pix.ramp(0x1D1830, 9);
+        private final int[] gold;
+        private final int[] stone;
+        private final int light;
+
+        Kintsugi(Dye dye) {
+            gold = dye.main(0xE8A02E, 9);
+            stone = dye.main(0x8A4DFF, 9);
+            light = dye.light(0xFFA874FF);
+        }
+
+        /** How far inside a golden seam this is: 0 outside, 1 on its ridge. The large breaks have fine ones between them. */
+        private static double seam(Spot s) {
+            double wide = 0.02 + 0.045 * s.cloud(2.4, 262);
+            double large = 1 - smooth(wide * 0.3, wide * 1.5, s.pieces(3.6, 4.4, 263)[0]);
+            double fine = (1 - smooth(0.012, 0.05, s.pieces(1.7, 2.0, 267)[0])) * smooth(0.5, 0.6, s.cloud(2.8, 271));
+            return Math.max(large, 0.8 * fine);
+        }
+
+        private int glazed(Spot s, int[] ramp, double tone) {
+            double[] piece = s.pieces(3.6, 4.4, 263);
+            // Every piece sits a little differently, so each one catches the light in its own place.
+            double window = Math.sin((s.x * 0.8 + s.y * 0.55 - s.z * 0.6) * 0.9 + 6 * piece[1]);
+            double gloss = smooth(0.8, 0.86, window) * (0.4 + 0.6 * smooth(0.8, 1, window));
+            double shade = tone + 0.12 * (piece[1] - 0.5) + 0.3 * s.lit + 0.08 * (s.cloud(1.8, 272) - 0.5)
+                    - 0.2 * (1 - smooth(0.05, 0.2, piece[0])) - 0.25 * (1 - smooth(0, 0.2, s.edge));
+            return Colors.mix(tone(ramp, shade), 0xFFEDE4FF, 0.17 * gloss);
+        }
+
+        @Override
+        public int body(Spot s) {
+            return switch (s.c) {
+                case '.' -> 0;
+                case 'g' -> {
+                    // Polished, with the world mirrored in soft bands instead of the scratches other metals have.
+                    double band = 0.5 + 0.5 * Math.sin((s.y * 0.9 + s.x * 0.5 - s.z * 0.4) * 1.5 + 2.5 * s.cloud(4, 273));
+                    int plate = tone(gold, 0.48 + 0.42 * s.lit + 0.3 * band * band - 0.3 * (1 - smooth(0, 0.16, s.edge)));
+                    yield Colors.mix(plate, gold[1], 0.55 * groove(s, 0.55));
+                }
+                case 'd' -> {
+                    double weave = 0.5 + 0.25 * Math.sin((s.x + s.z + s.y) * 13) + 0.25 * Math.sin((s.x + s.z - s.y) * 13);
+                    yield tone(cloth, 0.22 + 0.14 * weave + 0.14 * s.cloud(2.5, 274) + 0.15 * s.lit
+                            - 0.2 * (1 - smooth(0, 0.3, s.edge)));
+                }
+                case 'c' -> {
+                    double facet = s.pieces(0.8, 0.8, 275)[1];
+                    yield Colors.mix(tone(stone, 0.35 + 0.4 * facet + 0.3 * s.lit), Colors.WHITE, 0.4 * smooth(0.8, 1, facet));
+                }
+                case 'l' -> tone(stone, 0.4 + 0.4 * smooth(0, 0.6, s.edge));
+                default -> {
+                    int glaze = s.c == 'w' ? glazed(s, white, 0.72) : glazed(s, black, 0.4);
+                    double seam = seam(s);
+                    double rough = Noise.flat((s.x + s.z) * 5, s.y * 5, 276);
+                    yield Colors.mix(glaze, tone(gold, 0.35 + 0.5 * seam + 0.25 * (rough - 0.5)), smooth(0.12, 0.5, seam));
+                }
+            };
+        }
+
+        /** The heart beats, and its light runs along the gold down to the hands and feet. */
+        private static double beat(Spot s, double turn) {
+            double far = s.part == HEAD ? 7 - s.y * 0.4 : Math.hypot(s.x * 0.8, s.y - 3);
+            double wave = Math.cos(turn - far * 0.42);
+            return smooth(0.45, 1, wave);
+        }
+
+        @Override
+        public int light(Spot s, double turn) {
+            double beat = beat(s, turn);
+            return switch (s.c) {
+                case '.', 'd' -> 0;
+                case 'c' -> fade(Colors.mix(light, Colors.WHITE, 0.5 * beat + 0.3 * smooth(0.4, 1, s.edge)),
+                        (0.45 + 0.5 * beat) * smooth(0, 0.3, s.edge));
+                case 'l' -> fade(Colors.mix(light, Colors.WHITE, 0.35 * beat), (0.6 + 0.35 * beat) * smooth(0, 0.35, s.edge));
+                case 'g' -> fade(gold[8], 0.8 * glint(s, turn, 0.03) + 0.18 * beat);
+                default -> {
+                    double seam = seam(s);
+                    double glint = 0.35 * glint(s, turn, 0.02);
+                    double hot = smooth(0.2, 0.8, seam) * (0.18 + 0.82 * beat);
+                    yield hot > glint ? fade(Colors.mix(gold[7], Colors.WHITE, 0.55 * beat * seam), hot) : fade(0xFFF2EAFF, glint);
+                }
+            };
         }
     }
 }

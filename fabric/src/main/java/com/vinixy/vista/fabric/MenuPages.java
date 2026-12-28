@@ -7,7 +7,9 @@ import com.vinixy.vista.core.Clutter;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Crosshair;
 import com.vinixy.vista.core.Daytime;
+import com.vinixy.vista.core.DiscordStatus;
 import com.vinixy.vista.core.Feel;
+import com.vinixy.vista.core.HalationPlus;
 import com.vinixy.vista.core.HandView;
 import com.vinixy.vista.core.HitEffect;
 import com.vinixy.vista.core.HudElement;
@@ -38,6 +40,7 @@ import com.vinixy.vista.fabric.Setting.Note;
 import com.vinixy.vista.fabric.Setting.Slider;
 import com.vinixy.vista.fabric.Setting.Swatches;
 import com.vinixy.vista.fabric.Setting.Toggle;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -49,6 +52,7 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -143,6 +147,7 @@ final class MenuPages {
 
     /** Takes everything off. */
     static void undress() {
+        TryOn.clear();
         Visuals v = VistaClient.settings().visuals;
         v.head = Visuals.HeadCosmetic.NONE;
         v.back = Visuals.BackCosmetic.NONE;
@@ -239,7 +244,51 @@ final class MenuPages {
         Setting auras = shelf("Aura", Visuals.Aura.class, () -> v.aura, a -> v.aura = a, aura);
         all.add(new Tab("Aura", Show.FRONT, null, List.of(auras), foot));
         all.add(share(VistaClient.settings().share));
+        all.add(plus());
         return all;
+    }
+
+    /** One of the pieces on the page of Halation Plus, which come from different shelves. */
+    private record Piece<E extends Enum<E>>(E item, BiConsumer<Visuals, E> put, Shot shot, Show show) {
+        void press() {
+            MenuStage.plus = show;
+            boolean on = HalationPlus.worn(VistaClient.settings().visuals).contains(item);
+            TryOn.wear(on ? item.getDeclaringClass().getEnumConstants()[0] : item, put);
+        }
+    }
+
+    private static Tab plus() {
+        List<Piece<?>> pieces = List.of(
+                new Piece<>(Visuals.HeadCosmetic.ECLIPSE_HALO, (x, e) -> x.head = e, Shot.FACE, Show.BACK),
+                new Piece<>(Visuals.HeadCosmetic.ONI_MASK, (x, e) -> x.head = e, Shot.FACE, Show.FRONT),
+                new Piece<>(Visuals.BackCosmetic.BLADE_WINGS, (x, e) -> x.back = e, Shot.BEHIND, Show.BACK),
+                new Piece<>(Visuals.Cape.EVENT_HORIZON, (x, e) -> x.cape = e, Shot.CAPE, Show.BACK),
+                new Piece<>(Visuals.Suit.KINTSUGI, (x, e) -> x.suit = e, Shot.WHOLE, Show.FRONT),
+                new Piece<>(Visuals.Companion.SPIRIT_KOI, (x, e) -> x.companion = e, Shot.AROUND, Show.FRONT));
+        Visuals v = VistaClient.settings().visuals;
+        MenuTiles<Piece<?>> shelf = new MenuTiles<Piece<?>>("Plus pieces", MenuTiles.Kind.SHELF, pieces, () -> null, Piece::press,
+                p -> Setting.label(p.item), p -> null, (p, w, h, moving) -> look(p, w, h))
+                .on(p -> HalationPlus.worn(v).contains(p.item)).tried(p -> TryOn.has(p.item));
+        Chip discord = new Chip("Open the Discord", () -> false, () -> ConfirmLinkScreen.confirmLinkNow(
+                Minecraft.getInstance().gui.screen(), URI.create(DiscordStatus.INVITE), true));
+        return new Tab("Plus", Show.PLUS, null, List.of(new MenuPlus(),
+                new Setting.When(() -> Plus.state() == Plus.State.CODE,
+                        new Note("Type /link in the Halation Discord and put this code in. This page notices by itself.")),
+                new Setting.When(() -> Plus.state() == Plus.State.ALONE,
+                        new Note("The role Halation Plus on our Discord unlocks these pieces. Link gives you a code to type there.")),
+                new Setting.When(() -> Plus.state() == Plus.State.LINKED,
+                        new Note("They unlock by themselves as soon as you have the role Halation Plus.")),
+                new Setting.When(() -> !Plus.linked(), new Chips("", List.of(discord))),
+                new Setting.When(Plus::linked, new Chips("", List.of(discord, new Chip("Unlink", () -> false, Plus::unlink)))),
+                new Heading("Pieces"), shelf,
+                new Note("Everybody can try them on here and sees them on members. Turn on Others see mine under Friends to show "
+                        + "yours."),
+                new Note("Linking keeps your Minecraft id and your Discord id together on our server until you unlink.")),
+                List.of());
+    }
+
+    private static <E extends Enum<E>> Identifier look(Piece<E> p, int w, int h) {
+        return look(p.item, p.put, p.shot, w, h);
     }
 
     private static Tab share(Share s) {
@@ -269,27 +318,29 @@ final class MenuPages {
 
     private static <E extends Enum<E>> Tab worn(String name, Show show, List<Setting> foot, Class<E> type, Supplier<E> get,
                                                 BiConsumer<Visuals, E> put, Shot shot) {
-        Visuals v = VistaClient.settings().visuals;
-        MenuTiles.Picture<E> picture = (item, w, h, moving) -> {
-            boolean own = v.ownColors && !v.rainbow;
-            int color = own ? 0 : tint(v, item);
-            CapePicture mine = item == Visuals.Cape.MY_PICTURE ? v.picture : null;
-            return Pictures.get(new Worn(item, mine, own, color, w, h), w, h, true, () -> {
-                Visuals only = new Visuals();
-                only.picture = mine;
-                put.accept(only, item);
-                only.ownColors = own;
-                only.cosmeticColor = color;
-                return MenuArt.worn(only, shot, w, h);
-            });
-        };
         return new Tab(name, show, null, List.of(shelf(name, type, get, e -> {
             if (e == Visuals.Cape.MY_PICTURE) {
                 MenuCape.wear();
             } else {
-                put.accept(v, e);
+                TryOn.wear(e, put);
             }
-        }, picture)), foot);
+        }, (item, w, h, moving) -> look(item, put, item == Visuals.Companion.SPIRIT_KOI ? Shot.AROUND : shot, w, h))), foot);
+    }
+
+    /** One piece by itself, in the colours of the moment. */
+    private static <E extends Enum<E>> Identifier look(E item, BiConsumer<Visuals, E> put, Shot shot, int w, int h) {
+        Visuals v = VistaClient.settings().visuals;
+        boolean own = v.ownColors && !v.rainbow;
+        int color = own ? 0 : tint(v, item);
+        CapePicture mine = item == Visuals.Cape.MY_PICTURE ? v.picture : null;
+        return Pictures.get(new Worn(item, mine, own, color, w, h), w, h, true, () -> {
+            Visuals only = new Visuals();
+            only.picture = mine;
+            put.accept(only, item);
+            only.ownColors = own;
+            only.cosmeticColor = color;
+            return MenuArt.worn(only, shot, w, h);
+        });
     }
 
     /** Above the shelf, the player's own picture and how it is cut. */
@@ -322,6 +373,9 @@ final class MenuPages {
             // Among so many, the player's own would be hard to find at the end.
             items.add(1, items.removeLast());
         }
+        List<E> best = items.stream().filter(HalationPlus::has).toList();
+        items.removeAll(best);
+        items.addAll(type == Visuals.Cape.class ? 2 : 1, best);
         return new MenuTiles<>(name, MenuTiles.Kind.SHELF, items, get, set,
                 e -> Setting.label(e).replace(" wings", ""), MenuPages::plain, picture);
     }

@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Feeds the local player's movement to the world effects and draws them. */
 final class EffectsLayer {
+    private static final Visuals NOTHING = new Visuals();
     static final WorldEffects EFFECTS = new WorldEffects();
     private final Lantern lantern = new Lantern();
     private final RealGround ground = new RealGround();
@@ -61,7 +62,9 @@ final class EffectsLayer {
     }
 
     private void tick(Minecraft minecraft) {
+        Plus.tick();
         OutfitWear.ME.tick(minecraft.player, VistaClient.settings().visuals);
+        OutfitWear.TRIED.tick(minecraft.player, TryOn.any() ? TryOn.over(VistaClient.settings().visuals) : NOTHING);
         Guests.tick(minecraft);
         ground.nextTick();
         LocalPlayer player = minecraft.player;

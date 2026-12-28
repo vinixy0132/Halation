@@ -7,6 +7,17 @@ export const FABRIC = "https://fabricmc.net/use/installer/";
 export const jar = (game, version) => `${PAGE}/releases/download/v${version}/halation-mc${game}-${version}.jar`;
 
 export const PINGS = ["Update pings", "Sneak peek pings"];
+/** Whoever has this role can wear the pieces of Halation Plus. The team gives it out, the bot only makes it. */
+export const PLUS = "Halation Plus";
+
+/** What the bot's profile says and the wide picture above it. A new picture needs a new name to be noticed. */
+export const FACE = `${PAGE.replace("github.com", "raw.githubusercontent.com")}/main/pictures/discord/bot.png`;
+export const BIO = `Skies, knives and cosmetics for Minecraft. Free and only visual.
+
+/download - the newest file
+/help - answers to common problems
+/ticket - talk to the team in private
+/link - unlock Halation Plus`;
 
 export const RULES = [
   ["Be nice", "No insults, hate or harassment."],
@@ -26,6 +37,11 @@ export const HELP = {
 - Your friend switches on "I see theirs" on the same page.
 - Mods that take away the key for secure chat, such as No Chat Reports, stop sharing.
 - A change can take 20 seconds to show up.`],
+  plus: ["What is Halation Plus", `Six extra cosmetics for people with the role Halation Plus. Everyone can look at them in the menu and sees them on members.
+To wear them, link your Discord account once:
+- In the game: Wear, Plus, "Link". You get a code.
+- Here: type \`/link\` with that code.
+- If you have the role, the pieces unlock within a few seconds. The role goes with your Discord account, so linking another Minecraft account moves it there.`],
   fps: ["Low FPS", `- Add Sodium: <https://modrinth.com/mod/sodium>
 - Pick the preset "Max FPS" under Themes, Presets.
 - Switch off the high quality mode under View. It needs a good graphics card.`],
@@ -63,7 +79,7 @@ export const FAQ = [
   ["Is it a cheat?", HELP.safe[1]],
   ["How do I open the menu?", HELP.menu[1]],
   ["Can my friends see my cosmetics?", `Yes. ${HELP.friends[1]}`],
-  ["What do you keep about me?", `Only while "Others see mine" is on: the id of your account and what you wear, and anyone can look that up. Never your login, your name or where you play. Switching it off deletes it.`],
+  ["What do you keep about me?", `Only while "Others see mine" is on: the id of your account and what you wear, and anyone can look that up. Never your login, your name or where you play. Switching it off deletes it. If you link Discord for Halation Plus, the id of your Discord account is kept next to it until you type \`/unlink\` or leave this server.`],
   ["How do I get more FPS?", HELP.fps[1]],
   ["Does it work with other mods?", "Tested with Sodium, and with VulkanMod on 1.21.11. Reflections and shine rest while an Iris shader pack is on."],
   ["My game crashes", HELP.crash[1]],
@@ -101,6 +117,12 @@ export const COMMANDS = [
       choices: Object.entries(HELP).map(([value, [name]]) => ({ name, value })),
     }],
   },
+  {
+    name: "link",
+    description: "Link your Minecraft account for Halation Plus",
+    options: [{ type: 3, name: "code", description: "The code from the game: Wear, Plus, Link", required: true, min_length: 8, max_length: 12 }],
+  },
+  { name: "unlink", description: "Undo the link to your Minecraft account" },
   { name: "ticket", description: "Get help from the team in private" },
   { name: "status", description: "See whether Halation's server is up and which version is the newest" },
   { name: "invite", description: "Get the link to this server" },

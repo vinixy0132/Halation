@@ -508,6 +508,7 @@ abstract class MenuBase extends Screen {
     @Override
     public void removed() {
         MenuKey.stop();
+        TryOn.clear();
         VistaClient.save();
         MenuArt.forget();
     }

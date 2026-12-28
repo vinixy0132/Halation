@@ -106,6 +106,19 @@ enum MenuIcon {
             return min(frame(x, y, 0, 0, 0.78, 0.78, 0.26), dots, disc(x, y, 0, 0, 0.13));
         }
     },
+    LOCK {
+        @Override
+        double shape(double x, double y) {
+            double arch = Math.max(ring(x, y, 0, -0.3, 0.44), y + 0.2);
+            return min(Math.max(Math.abs(x) - 0.66, Math.abs(y - 0.36) - 0.5), arch);
+        }
+    },
+    PLUS {
+        @Override
+        double shape(double x, double y) {
+            return min(ring(x, y, 0, 0, 0.82), line(x, y, -0.36, 0, 0.36, 0), line(x, y, 0, -0.36, 0, 0.36));
+        }
+    },
     CHECK {
         @Override
         double shape(double x, double y) {

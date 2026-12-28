@@ -3,6 +3,7 @@
 A Cloudflare Worker in the Halation account. It costs nothing and runs all the time.
 
 - `/download`, `/install`, `/help`, `/ticket`, `/status`, `/invite` for everyone, `/post` and `/greet` for the team.
+- Halation Plus: `/link` with the code from the game connects a Discord account with a Minecraft account, `/unlink` takes that back. The bot makes the role "Halation Plus" once, without any rights, and knows it by its id afterwards, so it can be renamed and coloured. The team gives it to people by hand, the bot never does. It tells the cosmetics server right away when somebody gets or loses the role, and compares the whole list every half hour. Leaving the server ends the link.
 - Private help: the button in #help, the one under an answer of `/help` and `/ticket` open a short form. The answers start a private thread in #help that only its writer and the team can see, with a ping for Developer, Moderator and Helper. One open ticket for each person. "Close ticket" locks it, nothing is deleted. #mod-log gets a line for each one opened and closed, and #transcripts, which only the team can see, a text file with everything that was written.
 - Greets new members in #welcome and tells the team in #mod-log who came and went. `/greet` does it by hand for someone who joined while the bot was away.
 - Looks at the GitHub releases every two minutes. A new one is announced in #announcements with a ping for "Update pings", and #changelog and #download follow by themselves, with a button for each Minecraft version.
@@ -13,7 +14,7 @@ A Cloudflare Worker in the Halation account. It costs nothing and runs all the t
 
 ## Putting it online
 
-1. `wrangler deploy` in this folder, signed in to the Halation account.
+1. `wrangler deploy` in this folder, signed in to the Halation account. The cosmetics server in `wardrobe` has to be online before, because the bot uses its door `club`.
 2. Once: `wrangler secret put DISCORD_TOKEN`, and paste the token from the bot's page in Discord's Developer Portal. It is never written down here.
 
 The channels are found by the last part of their names, after the line, so `╭╴welcome` and `welcome` are the same to the bot. Change that part only together with `bot.js` and `cards.js`.

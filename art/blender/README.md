@@ -8,6 +8,7 @@ These scripts build all 125 of the mod's models and the seven knives in Blender 
 - `trim.py`: ornaments, woven cloth, stitches and plates
 - `katana.py`, `noir.py`, `heads.py`, `rings.py`, `tails.py`, `hats.py`, `crowns.py`, `garden.py`: katanas, masks, hats, flowers and
   other things for the head, tails and bows
+- `plain.py`: the plain pieces for PvP
 - `plumes.py`, `wings.py`, `dragons.py`, `ice.py`, `butterfly.py`, `mecha.py`: wings, the scythe, the dragon's tail and the small dragon
 - `pals.py`: the other companions
 - `steel.py`: tools for blades, handles and small metal parts

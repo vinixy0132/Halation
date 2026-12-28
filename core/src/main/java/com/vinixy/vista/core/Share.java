@@ -8,6 +8,10 @@ public final class Share {
     public boolean others;
     /** Mine is still on the server and has to be taken back once "mine" is off, even if the game was closed since. */
     public boolean left;
+    /** The Minecraft account that was linked with Discord last, without dashes. */
+    public String link = "";
+    /** Whether that account has Halation Plus. */
+    public boolean plus;
 
     /** For the menu. */
     public String title() {

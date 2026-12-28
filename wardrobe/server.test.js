@@ -4,7 +4,8 @@ import { createSign, generateKeyPairSync } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { KEYS } from "./mojang.js";
-import worker, { Wardrobe } from "./server.js";
+import { PLUS, plain } from "./plus.js";
+import worker, { Wardrobe, club } from "./server.js";
 
 const ANNA = "ab" + "1".repeat(30);
 const BEN = "ab" + "2".repeat(30);
@@ -37,7 +38,9 @@ function open(db = new DatabaseSync(":memory:")) {
     return { status: reply.status, text: await reply.text() };
   };
   const login = async (who) => (await ask("POST", "/login", proof(who, (await ask("GET", "/hello")).text))).text;
-  return { ask, login, db };
+  /** What only the bot can say. */
+  const bot = async (path, body) => (await club.fetch(new Request(`https://wardrobe${path}`, { method: "POST", body }), env)).status;
+  return { ask, login, db, bot };
 }
 
 test("an outfit is seen by others, changed and taken back", async () => {
@@ -147,4 +150,122 @@ test("outfits outlast a restart and go after 60 days", async () => {
   const ben = await two.login(BEN);
   await two.ask("PUT", "/mine", "tail=KITSUNE", ben);
   assert.equal((await two.ask("POST", "/see", "ab")).text, `${BEN} tail=KITSUNE`);
+});
+
+const LEA = "100000000000000001";
+const MAX = "100000000000000002";
+
+test("a code from the game links a Discord account, and the role decides about Plus", async () => {
+  const { ask, login, bot } = open();
+  const anna = await login(ANNA);
+  const state = async (token = anna) => (await ask("GET", "/plus", undefined, token)).text;
+  assert.equal(await state(), "none");
+  const code = (await ask("POST", "/code", "", anna)).text;
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+  assert.equal(await bot("/club/link", `${LEA} ${code} 0`), 204);
+  assert.equal(await state(), "linked");
+  assert.equal(await bot("/club/member", `${LEA} 1`), 204);
+  assert.equal(await state(), "plus");
+  assert.equal(await bot("/club/member", `${LEA} 0`), 204);
+  assert.equal(await state(), "linked");
+  assert.equal(await bot("/club/link", `${MAX} ${code} 1`), 404, "a code works once");
+  assert.equal(await state(), "linked");
+});
+
+test("codes run out, and only the newest one counts", async () => {
+  const { ask, login, bot } = open();
+  const anna = await login(ANNA);
+  const first = (await ask("POST", "/code", "", anna)).text;
+  const second = (await ask("POST", "/code", "", anna)).text;
+  assert.equal(await bot("/club/link", `${LEA} ${first} 1`), 404);
+  time += 10 * 60_000 + 1;
+  assert.equal(await bot("/club/link", `${LEA} ${second} 1`), 404);
+  assert.equal(await bot("/club/link", `${LEA}  1`), 404);
+  assert.equal(await bot("/club/link", `${LEA} ' 1`), 404);
+  assert.equal(await bot("/club/link", `lea ${second} 1`), 400);
+  assert.equal(await bot("/club/link", `${LEA} ${second}`), 400);
+  assert.equal(await bot("/club/link", ""), 400);
+});
+
+test("guessing codes ends quickly", async () => {
+  const { bot } = open();
+  const all = [];
+  for (let i = 0; i < 9; i++) {
+    all.push(await bot("/club/link", `${LEA} AAAAAAA${i} 1`));
+  }
+  assert.deepEqual(all, [...Array(8).fill(404), 429]);
+});
+
+test("one Discord account belongs to one Minecraft account, the last link wins", async () => {
+  const { ask, login, bot, db } = open();
+  const [anna, ben] = [await login(ANNA), await login(BEN)];
+  const state = async (token) => (await ask("GET", "/plus", undefined, token)).text;
+  const code = async (token) => (await ask("POST", "/code", "", token)).text;
+  await bot("/club/link", `${LEA} ${await code(anna)} 1`);
+  await bot("/club/link", `${LEA} ${await code(ben)} 1`);
+  assert.deepEqual([await state(anna), await state(ben)], ["none", "plus"]);
+  await bot("/club/link", `${MAX} ${await code(ben)} 0`);
+  assert.deepEqual([await state(anna), await state(ben)], ["none", "linked"]);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM links").get().n, 1);
+});
+
+test("others see pieces of Plus on members only, and right away", async () => {
+  const { ask, login, bot } = open();
+  const [anna, ben] = [await login(ANNA), await login(BEN)];
+  await ask("PUT", "/mine", "head=ONI_MASK cape=EVENT_HORIZON tail=FOX suit=KINTSUGI still", anna);
+  await ask("PUT", "/mine", "back=BLADE_WINGS friend=SPIRIT_KOI color=37dbe4", ben);
+  const see = async () => (await ask("POST", "/see", "ab")).text;
+  assert.equal(await see(), `${ANNA} tail=FOX still`, "Ben has nothing left to show");
+  await bot("/club/link", `${LEA} ${(await ask("POST", "/code", "", anna)).text} 1`);
+  assert.equal(await see(), `${ANNA} head=ONI_MASK cape=EVENT_HORIZON tail=FOX suit=KINTSUGI still`);
+  await bot("/club/member", `${LEA} 0`);
+  assert.equal(await see(), `${ANNA} tail=FOX still`);
+  for (const [kind, pieces] of Object.entries(PLUS)) {
+    for (const piece of pieces) {
+      assert.equal(plain(`${kind}=${piece} rainbow`), "");
+      assert.equal(plain(`${kind}=${piece} tail=CAT`), "tail=CAT");
+    }
+  }
+});
+
+test("the list of everybody with the role corrects what was missed", async () => {
+  const { ask, login, bot } = open();
+  const [anna, ben] = [await login(ANNA), await login(BEN)];
+  await bot("/club/link", `${LEA} ${(await ask("POST", "/code", "", anna)).text} 0`);
+  await bot("/club/link", `${MAX} ${(await ask("POST", "/code", "", ben)).text} 1`);
+  const both = async () => [(await ask("GET", "/plus", undefined, anna)).text, (await ask("GET", "/plus", undefined, ben)).text];
+  assert.equal(await bot("/club/members", `${LEA} 100000000000000009`), 204);
+  assert.deepEqual(await both(), ["plus", "linked"]);
+  assert.equal(await bot("/club/members", "nonsense"), 400);
+  assert.deepEqual(await both(), ["plus", "linked"]);
+  assert.equal(await bot("/club/members", ""), 204);
+  assert.deepEqual(await both(), ["linked", "linked"]);
+});
+
+test("a link can be taken back from both sides", async () => {
+  const { ask, login, bot, db } = open();
+  const anna = await login(ANNA);
+  const link = async () => bot("/club/link", `${LEA} ${(await ask("POST", "/code", "", anna)).text} 1`);
+  await link();
+  assert.equal((await ask("DELETE", "/link", undefined, anna)).status, 204);
+  assert.equal((await ask("GET", "/plus", undefined, anna)).text, "none");
+  await link();
+  assert.equal(await bot("/club/unlink", LEA), 204);
+  assert.equal(await bot("/club/unlink", LEA), 404);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM links").get().n, 0);
+});
+
+test("nobody gets to the door of the bot from the internet, or asks about somebody else", async () => {
+  const { ask, login, db } = open();
+  const anna = await login(ANNA);
+  const code = (await ask("POST", "/code", "", anna)).text;
+  for (const path of ["/club/link", "/club/member", "/club/members", "/club/unlink", "//club/link", "/x/../club/link", "/%63lub/link", "/CLUB/link"]) {
+    assert.equal((await ask("POST", path, `${LEA} ${code} 1`, anna)).status, 404, path);
+  }
+  assert.equal(db.prepare("SELECT count(*) AS n FROM links").get().n, 0);
+  assert.equal((await ask("GET", "/plus")).status, 401);
+  assert.equal((await ask("POST", "/code", "", `${ANNA}.${time + DAY}.00`)).status, 401);
+  assert.equal((await ask("DELETE", "/link", undefined, "x")).status, 401);
+  const inside = await club.fetch(new Request("https://wardrobe/mine", { method: "PUT", body: "head=CROWN" }), {});
+  assert.equal(inside.status, 404, "the bot has no business with outfits");
 });

@@ -27,6 +27,8 @@ public final class VistaSettings {
     private static final String BRAND = "client.look";
     /** Only the player turns this on or off: no preset, fighting style or saved setup does. */
     private static final String RED_EDGE = "pvp.lowHealth";
+    private static final String LINK = "share.link";
+    private static final String PLUS = "share.plus";
 
     /** Which of its names and colours the client shows. */
     public Brand brand = Brand.HALATION;
@@ -391,6 +393,8 @@ public final class VistaSettings {
         flag(all, "share.discord", () -> discord, b -> discord = b);
         flag(all, "share.discordServer", () -> discordServer, b -> discordServer = b);
         flag(all, "share.left", () -> share.left, b -> share.left = b);
+        all.add(new Entry(LINK, () -> share.link, text -> share.link = text.matches("[0-9a-f]{32}") ? text : ""));
+        flag(all, PLUS, () -> share.plus, b -> share.plus = b);
         choice(all, "feel.swing", SwingStyle.class, () -> feel.swing, e -> feel.swing = e);
         flag(all, "feel.glassHands", () -> feel.glassHands, b -> feel.glassHands = b);
         number(all, "feel.glass", 0, 1, () -> feel.glass, d -> feel.glass = d);
@@ -512,8 +516,8 @@ public final class VistaSettings {
     }
 
     /**
-     * Takes over a saved setup. Kills are counted, not set up, so they stay, and so do the menu and the red edge. Returns
-     * whether there was one.
+     * Takes over a saved setup. Kills are counted, not set up, so they stay, and so do the menu, the red edge and who is
+     * linked with Discord. Returns whether there was one.
      */
     public boolean restore(Path file) throws IOException {
         Properties p = new Properties();
@@ -530,7 +534,8 @@ public final class VistaSettings {
         }
         for (Entry e : entries()) {
             String text = p.getProperty(e.key);
-            if (text != null && !e.key.startsWith("weapons.kills.") && !e.key.startsWith("menu.") && !e.key.equals(RED_EDGE)) {
+            if (text != null && !e.key.startsWith("weapons.kills.") && !e.key.startsWith("menu.") && !e.key.equals(RED_EDGE)
+                    && !e.key.equals(LINK) && !e.key.equals(PLUS)) {
                 e.read.accept(text.strip());
             }
         }

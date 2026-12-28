@@ -7,6 +7,9 @@ for it. It is made for the free plan of Cloudflare Workers: `server.js` with one
 
 - The id of the Minecraft account and the outfit in short words, such as `head=CROWN cape=AURORA`. Deleted when "Others see
   mine" is switched off, or after 60 days without the player.
+- For players who linked Discord: the id of the Minecraft account, the id of the Discord account and whether it has the role
+  Halation Plus. Deleted with "Unlink" in the game, with `/unlink` on Discord, or when somebody leaves the Discord. A code to link
+  with is kept for 10 minutes.
 - Nothing else: no names, no logins, no pictures, and not where somebody plays. Internet addresses are only counted in memory for a
   minute, so that nobody can flood it.
 
@@ -17,6 +20,14 @@ nobody can sign in any more, look there first.
 
 Outfits are asked for by the first two signs of an id, so the
 server does not learn who stands next to whom.
+
+## Halation Plus
+
+`plus.js` lists the pieces that only members can wear. They stay in a player's outfit, but the server leaves them out of what others
+get to see as long as the player is no member. The mod has the same list, and one of its tests compares the two.
+
+The bot of the Discord server says who has the role. It comes in by a door of its own, the entrypoint `club`, which only another
+Worker in the same Cloudflare account can use. The address on the internet answers 404 for everything behind it.
 
 ## Test
 

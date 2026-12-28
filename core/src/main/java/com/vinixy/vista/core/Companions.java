@@ -18,6 +18,7 @@ final class Companions {
             case CRYSTAL -> crystal(dye, paper);
             case GHOST -> ghost(dye, paper);
             case MINI_DRAGON -> dragon(dye, paper);
+            case SPIRIT_KOI -> Regalia.koi(dye, paper);
             case NONE -> (pose, on) -> {
             };
         };

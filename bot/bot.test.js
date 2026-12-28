@@ -3,29 +3,34 @@ import { beforeEach, test } from "node:test";
 import { generateKeyPairSync, sign } from "node:crypto";
 import bot, { Link, news, newer } from "./bot.js";
 import { PANELS, card, shorter } from "./cards.js";
-import { COMMANDS, HELP, KINDS, PINGS } from "./texts.js";
+import { COMMANDS, HELP, KINDS, PINGS, PLUS } from "./texts.js";
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
 const GUILD = "77";
 const ROLE_LIST = [...PINGS, "Minecraft 1.21.11", "Minecraft 26.3"].map((name, i) => ({ name, id: String(100 + i), permissions: "0" }))
-  .concat({ name: "Developer", id: "997", permissions: "8" }, { name: "Helper", id: "996", permissions: "17179869184" }, { name: "Moderator", id: "999", permissions: "8" }, { name: "Minecraft 1.0", id: "998", permissions: "8" });
+  .concat({ name: PLUS, id: "600", permissions: "0" }, { name: "Developer", id: "997", permissions: "8" }, { name: "Helper", id: "996", permissions: "17179869184" }, { name: "Moderator", id: "999", permissions: "8" }, { name: "Minecraft 1.0", id: "998", permissions: "8" });
 const CHANNELS = ["announcements", "roles", "changelog", "older-versions", "bug-reports", "download", "welcome", "mod-log", "sneak-peeks", "how-to-install",
   "rules", "general", "help", "ideas", "faq", "start-here", "known-bugs", "presets", "screenshots", "transcripts"].map((name, i) => ({ name, id: String(200 + i) }));
 const LINES = ["╭╴", "├╴", "╰╴", ""];
 
-let calls, release, games, extra, wardrobe, refuse, watched, threads, keeper, written;
+let calls, release, games, extra, wardrobe, refuse, watched, threads, keeper, written, club, clubSays, people;
 const env = {
   PUBLIC_KEY, GUILD, APP: "55", DISCORD_TOKEN: "test-token",
   LINK: { idFromName: (name) => name, get: () => ({ fetch: async (url, options) =>
     new URL(url).pathname === "/now" ? Response.json(watched) : keeper.fetch(new Request(url, options)) }) },
+  CLUB: { fetch: async (url, { body }) => {
+    club.push(`${new URL(url).pathname} ${body}`);
+    if (clubSays instanceof Error) throw clubSays;
+    return new Response(null, { status: clubSays });
+  } },
   WARDROBE: { fetch: async () => { if (wardrobe instanceof Error) throw wardrobe; return new Response("", { status: wardrobe }); } },
 };
 
 /** Stands in for Discord, GitHub and the gateway. */
 let time = 1_800_000_000_000;
 beforeEach(() => {
-  calls = []; release = "0.9.0"; games = ["26.3", "1.21.11"]; extra = []; wardrobe = 200; refuse = () => null; watched = null; threads = {}; written = [];
+  calls = []; release = "0.9.0"; games = ["26.3", "1.21.11"]; extra = []; wardrobe = 200; refuse = () => null; watched = null; threads = {}; written = []; club = []; clubSays = 204; people = [];
   keeper = makeLink().link;
   // What the bot remembers for five minutes is old again for every test.
   time += 3_600_000;
@@ -67,6 +72,10 @@ beforeEach(() => {
       const { searchParams: ask } = new URL(url);
       const from = written.findIndex((m) => m.id === ask.get("before")) + 1;
       return Response.json(written.slice(from, from + Number(ask.get("limit"))));
+    }
+    if (pathname.endsWith("/members")) {
+      const from = people.findIndex((p) => p.user.id === new URL(url).searchParams.get("after")) + 1;
+      return Response.json(people.slice(from, from + 1000));
     }
     if (pathname.endsWith("/emojis")) return Response.json([{ id: "31", name: "download" }]);
     if (pathname.endsWith("/channels")) return Response.json(CHANNELS.map((c, i) => ({ ...c, name: LINES[i % 4] + c.name })));
@@ -138,7 +147,7 @@ test("answers Discord's check and turns away what is not signed", async () => {
 });
 
 test("every command has an answer that Discord takes and that pings nobody", async () => {
-  for (const { name, options } of COMMANDS.filter((c) => !["post", "ticket", "greet"].includes(c.name))) {
+  for (const { name, options } of COMMANDS.filter((c) => !["post", "ticket", "greet", "link", "unlink"].includes(c.name))) {
     for (const { value } of options?.[0].choices ?? [{}]) {
       const data = await command(name, value && [{ name: "topic", value }]);
       if (name === "invite") {
@@ -421,7 +430,8 @@ test("signs in, shows itself online and keeps the connection alive", async () =>
   const { link, store, socket } = await online();
   assert.equal(socket.sent[0].op, 2);
   assert.equal(socket.sent[0].d.intents, 2);
-  assert.deepEqual([socket.sent[0].d.presence.status, socket.sent[0].d.presence.activities[0].name], ["online", "Halation 0.9.0"]);
+  assert.deepEqual([socket.sent[0].d.presence.status, socket.sent[0].d.presence.activities[0].name], ["online", "Minecraft with Halation"]);
+  assert.equal(socket.sent[0].d.presence.activities[0].state, "0.9.0 for 1.21.11 to 26.3");
   assert.equal(store.alarm, time + 20_000);
   await ready(socket);
   await link.alarm();
@@ -500,7 +510,7 @@ test("sets up commands and every panel once, and changes them when something is 
   const { link, store } = await online();
   await turn(link);
   const names = Object.keys(PANELS);
-  assert.deepEqual(talk(), ["PUT /applications/55/guilds/77/commands", ...names.map((n) => `POST /channels/${at(n)}/messages`)]);
+  assert.deepEqual(talk(), ["PUT /applications/55/guilds/77/commands", "PATCH /users/@me", "PATCH /applications/@me", ...names.map((n) => `POST /channels/${at(n)}/messages`)]);
   for (const name of names) {
     checked(said(name)[0]);
     assert.deepEqual(said(name)[0].allowed_mentions, { parse: [] });
@@ -611,4 +621,114 @@ test("long notes are cut at a line, versions are compared as numbers", () => {
   assert.ok(long.length <= 1300 && long.endsWith("notes"));
   assert.equal(news("nothing here"), "");
   assert.ok(newer("0.10.0", "0.9.9") && !newer("0.9.0", "0.9.0") && !newer("0.8.9", "0.9.0"));
+});
+
+const LEA = "1586564609492652155";
+const typed = async (name, code, have = []) => (await (await send({
+  type: 2, guild_id: GUILD, data: { name, options: code && [{ name: "code", value: code }] }, member: { user: { id: LEA }, roles: have },
+})).json()).data;
+
+test("a code links the accounts and says whether the person has Halation Plus", async () => {
+  keeper = makeLink({ plus: "600" }).link;
+  const yes = await typed("link", " abcd-efgh ", ["1", "600"]);
+  assert.match(yes.content, /^Linked\. You have/);
+  assert.equal(yes.flags, 64);
+  assert.match((await typed("link", "ABCDEFGH", ["1"])).content, /^Linked\. You don't have/);
+  assert.deepEqual(club, [`/club/link ${LEA} ABCDEFGH 1`, `/club/link ${LEA} ABCDEFGH 0`]);
+  for (const [status, words] of [[404, /does not work/], [429, /too many/], [500, /did not work/], [new Error("away"), /did not work/]]) {
+    clubSays = status;
+    assert.match((await typed("link", "ABCDEFGH", ["600"])).content, words);
+  }
+  clubSays = 204;
+  assert.match((await typed("unlink")).content, /not linked any more/);
+  assert.equal(club.at(-1), `/club/unlink ${LEA}`);
+  clubSays = 404;
+  assert.match((await typed("unlink")).content, /was not linked/);
+});
+
+test("without the role on the server nobody has Halation Plus", async () => {
+  assert.match((await typed("link", "ABCDEFGH", ["600"])).content, /You don't have/);
+  assert.deepEqual(club, [`/club/link ${LEA} ABCDEFGH 0`]);
+});
+
+test("the bot never hands out Halation Plus itself", async () => {
+  assert.match((await click(PLUS)).content, /can't give you/);
+  assert.ok(!calls.some((c) => c.path.includes("/members/")));
+});
+
+test("getting and losing the role reaches the cosmetics server once each", async () => {
+  const { socket } = await online({ plus: "600" });
+  await ready(socket);
+  const change = (roles, s, guild_id = GUILD) => socket.get(0, { guild_id, user: { id: LEA }, roles }, { s, t: "GUILD_MEMBER_UPDATE" });
+  await change(["1"], 2);
+  await change(["1", "600"], 3);
+  await change(["1", "600", "2"], 4);
+  await change([], 5);
+  await change(["600"], 6, "1");
+  assert.deepEqual(club.filter((c) => c.startsWith("/club/member ")), [`/club/member ${LEA} 0`, `/club/member ${LEA} 1`, `/club/member ${LEA} 0`]);
+  clubSays = 500;
+  await change(["600"], 7);
+  clubSays = 204;
+  await change(["600"], 8);
+  assert.equal(club.at(-1), `/club/member ${LEA} 1`, "told again after it failed");
+});
+
+test("someone who leaves is unlinked", async () => {
+  const { socket } = await online({ plus: "600" });
+  await ready(socket);
+  await socket.get(0, { guild_id: GUILD, user: { id: LEA, username: "lea", global_name: "Lea", avatar: null } }, { s: 2, t: "GUILD_MEMBER_REMOVE" });
+  assert.ok(club.includes(`/club/unlink ${LEA}`));
+});
+
+test("the whole list goes out at the start and every half hour, page by page", async () => {
+  people = Array.from({ length: 1500 }, (_, i) => ({ user: { id: String(10n ** 17n + BigInt(i)) }, roles: i % 700 === 0 ? ["600"] : [] }));
+  const { link } = await online();
+  const lists = () => club.filter((c) => c.startsWith("/club/members"));
+  await turn(link);
+  assert.deepEqual(lists(), ["/club/members 100000000000000000 100000000000000700 100000000000001400"]);
+  time += 20 * 60_000;
+  await link.chores();
+  assert.equal(lists().length, 1);
+  people[0].roles = [];
+  await turn(link);
+  assert.deepEqual(lists().slice(1), ["/club/members 100000000000000700 100000000000001400"]);
+  refuse = ({ path }) => path.endsWith("/members") && Response.json({}, { status: 500 });
+  await turn(link);
+  assert.equal(lists().length, 2, "no list is better than half a list");
+});
+
+test("the role is made when it is missing, and known by its id under any name", async () => {
+  const role = ROLE_LIST.find((r) => r.name === PLUS);
+  role.name = "Supporter";
+  try {
+    const made = await online();
+    await turn(made.link);
+    assert.deepEqual(extra.map((r) => [r.name, r.permissions]), [[PLUS, "0"]]);
+    assert.equal(made.store.kept.get("plus"), extra[0].id);
+    extra = [];
+    const known = await online({ plus: "600" });
+    await turn(known.link);
+    assert.equal(known.store.kept.get("plus"), "600");
+    assert.equal(extra.length, 0);
+  } finally {
+    role.name = PLUS;
+  }
+});
+
+test("dresses its profile once, and leaves it alone for an hour when Discord says no", async () => {
+  const dressed = () => calls.filter((c) => c.method === "PATCH" && /\/(users|applications)\/@me$/.test(c.path));
+  refuse = ({ method, path }) => method === "PATCH" && path.endsWith("/users/@me") && Response.json({}, { status: 400 });
+  const { link } = makeLink();
+  await link.look({ version: release, games }, release);
+  await link.look({ version: release, games }, release);
+  assert.equal(dressed().length, 1);
+  refuse = () => null;
+  time += 3_600_000;
+  await link.look({ version: release, games }, release);
+  await link.look({ version: release, games }, release);
+  const [, face, about] = dressed();
+  assert.equal(dressed().length, 3);
+  assert.match(face.body.banner, /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+  assert.match(about.body.description, /\/download/);
+  assert.ok(about.body.description.length <= 400);
 });

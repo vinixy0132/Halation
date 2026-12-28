@@ -24,6 +24,13 @@ final class Wings {
             case MECHA_WINGS -> new Mechanical(dye, paper);
             case KATANAS -> new Swords(dye, paper);
             case SCYTHE -> new Scythe(dye, paper);
+            case BLADE_WINGS -> Regalia.blades(dye, paper);
+            case SLIM_WINGS -> new Plain("slim-wing", 0.86, false, dye, paper);
+            case SMALL_WINGS -> new Plain("small-wing", 0.88, false, dye, paper);
+            case EDGE_WINGS -> new Plain("edge-wing", 0.9, false, dye, paper);
+            case DEMON_WINGS -> new Plain("demon-wing", 0.84, false, dye, paper);
+            case LINE_WINGS -> new Plain("line-wing", 0.88, true, dye, paper);
+            case PIXEL_WINGS -> new Plain("pixel-wing", 0.88, false, dye, paper);
             default -> (pose, on) -> {
             };
         };
@@ -1042,6 +1049,52 @@ final class Wings {
                     quill.on(rig, p).draw(on.solid(), quill);
                 }
                 quill.draw(rig, thumb, on.solid());
+            }
+        }
+    }
+
+    // ---- small ones for PvP ----
+
+    /** One stiff wing on each side that turns at the shoulder. Small and calm, so that it never gets in the way. */
+    private static final class Plain implements Piece {
+        private final Sculpt wing;
+        private final double size;
+        /** Whether it is made of light. */
+        private final boolean light;
+
+        Plain(String name, double size, boolean light, Dye dye, Paper paper) {
+            wing = Sculpt.of(name, dye, paper);
+            this.size = size;
+            this.light = light;
+        }
+
+        @Override
+        public void draw(Motion.Pose pose, Layers on) {
+            double open = Math.clamp(pose.open[1], 0, 1.1);
+            double strokes = pose.air * (1 - 0.8 * pose.fall);
+            for (int s = -1; s <= 1; s += 2) {
+                int side = s;
+                double rest = 24 + 30 * pose.speed + 6 * pose.crouch + 2 * Math.sin(pose.time * 1.3);
+                double sweep = Math.toRadians(Math.clamp(rest + (15 - rest) * Math.min(1, open) + 17 * strokes * Math.sin(pose.beat)
+                        - 30 * side * pose.swayX, 6, 72));
+                double lift = Math.toRadians(1.5 * Math.sin(pose.time * 1.3 + 0.8) - 7 * pose.speed - 10 * pose.crouch + 9 * open
+                        + 10 * strokes * Math.cos(pose.beat) + 8 * pose.fall - 20 * pose.swayY);
+                double cs = Math.cos(sweep);
+                double ss = Math.sin(sweep);
+                double cl = Math.cos(lift);
+                double sl = Math.sin(lift);
+                wing.mirrored(side < 0).draw(on.solid(), p -> {
+                    double out = (p[0] * cl + p[1] * sl) * size;
+                    double down = (p[1] * cl - p[0] * sl) * size;
+                    double back = p[2] * size;
+                    double beside = 0.04 + out * cs - back * ss;
+                    p[0] = side * beside;
+                    p[1] = 0.2 + down;
+                    p[2] = back * cs + room(beside, p[1], 0.24 + out * ss);
+                });
+                if (light) {
+                    wing.glow(on.shine(), (argb, x, y, z) -> Colors.fade(argb, 0.85 + 0.15 * Math.sin(pose.time * 1.6)));
+                }
             }
         }
     }

@@ -1,7 +1,9 @@
 package com.vinixy.vista.gametest;
 
 import com.sun.net.httpserver.HttpServer;
+import com.vinixy.vista.core.Share;
 import com.vinixy.vista.fabric.OutfitShare;
+import com.vinixy.vista.fabric.VistaClient;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
@@ -21,6 +23,9 @@ final class WardrobeStand implements AutoCloseable {
     final Map<UUID, String> outfits = new ConcurrentHashMap<>();
     /** Every question that came, such as "PUT /mine head=CROWN". */
     final List<String> heard = new CopyOnWriteArrayList<>();
+    /** What it says about Halation Plus: "none", "linked" or "plus". */
+    volatile String plus = "none";
+    static final String CODE = "HK7WQ2MX";
     /** What it answers instead of doing its work, or 0. */
     volatile int broken;
     private final HttpServer server;
@@ -52,6 +57,11 @@ final class WardrobeStand implements AutoCloseable {
                     outfits.put(me, text);
                 }
             }
+            if (broken == 0 && List.of("/plus", "/code", "/link").contains(path)) {
+                code = !("Bearer " + PASS).equals(q.getRequestHeaders().getFirst("Authorization")) ? 401 : path.equals("/link") ? 204 : 200;
+                plus = path.equals("/link") ? "none" : plus;
+                answer = (path.equals("/plus") ? plus : path.equals("/code") ? CODE : "").getBytes(StandardCharsets.UTF_8);
+            }
             q.sendResponseHeaders(code, answer.length == 0 ? -1 : answer.length);
             q.getResponseBody().write(answer);
             q.close();
@@ -62,6 +72,13 @@ final class WardrobeStand implements AutoCloseable {
             set("pass", PASS);
             set("address", "http://127.0.0.1:" + server.getAddress().getPort());
         });
+    }
+
+    /** Makes the player a member without asking anybody. */
+    static void join(Minecraft mc, boolean member) {
+        Share share = VistaClient.settings().share;
+        share.link = member ? mc.getUser().getProfileId().toString().replace("-", "") : "";
+        share.plus = member;
     }
 
     /** The game takes its world for one that friends can join. No port is opened, or Windows would ask about it. */

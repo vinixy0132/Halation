@@ -1,23 +1,44 @@
 // Halation's cosmetics server, a Cloudflare Worker. It keeps who wears what, so that players with the mod see each
-// other's cosmetics on every Minecraft server. Written down are the id of the account, the outfit and the day.
+// other's cosmetics on every Minecraft server. Written down are the id of the account, the outfit and the day, and for
+// players who linked Discord the id of that account and whether it has Halation Plus.
 // No name, no address and no Minecraft server is kept.
 
 import { KEYS } from "./mojang.js";
+import { plain as withoutPlus } from "./plus.js";
 
 const LONGEST = 240;
 const WORDS = /^([a-z]+(=[A-Za-z0-9_]+)?( [a-z]+(=[A-Za-z0-9_]+)?)*)?$/;
 const ID = /^[0-9a-f]{32}$/;
 const BASE64 = /^[A-Za-z0-9+/]{300,800}={0,2}$/;
 const MINUTE = 60_000;
+/** The id of a Discord account. */
+const DISCORD = /^\d{15,20}$/;
+/** Without letters and digits that look alike. Each one stands for five bits. */
+const SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE = 8;
+const CODE_LASTS = 10 * MINUTE;
 const DAY = 24 * 60 * MINUTE;
 /** An outfit is thrown away when its player has not been back for so many days. */
 const KEEP = 60;
 
 export default {
   fetch(request, env) {
-    return env.WARDROBE.get(env.WARDROBE.idFromName("all")).fetch(request);
+    // What starts with /club is only for the bot, which comes in through the other door below.
+    return new URL(request.url).pathname.startsWith("/club") ? answer(404, "") : open(request, env);
   },
 };
+
+/**
+ * The door for the Discord bot, which says who has the role for Halation Plus. It has no address on the internet: only
+ * Workers in the same Cloudflare account can be connected to it, so it needs no password.
+ */
+export const club = {
+  fetch(request, env) {
+    return new URL(request.url).pathname.startsWith("/club/") ? open(request, env) : answer(404, "");
+  },
+};
+
+const open = (request, env) => env.WARDROBE.get(env.WARDROBE.idFromName("all")).fetch(request);
 
 export class Wardrobe {
   constructor(state, env) {
@@ -28,6 +49,8 @@ export class Wardrobe {
     this.minute = 0;
     this.cleaned = 0;
     this.sql.exec("CREATE TABLE IF NOT EXISTS outfits (who TEXT PRIMARY KEY, words TEXT NOT NULL, day INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS links (who TEXT PRIMARY KEY, discord TEXT NOT NULL UNIQUE, plus INTEGER NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, who TEXT NOT NULL UNIQUE, until INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS secret (word TEXT NOT NULL)");
     if (this.sql.exec("SELECT word FROM secret").toArray().length === 0) {
       this.sql.exec("INSERT INTO secret VALUES (?)", hex(crypto.getRandomValues(new Uint8Array(32))));
@@ -46,6 +69,24 @@ export class Wardrobe {
         return this.wear(request);
       case "POST /see":
         return this.often(`see ${from}`, 60) ?? this.see(await words(request));
+      case "GET /plus":
+        return this.mine(request, 30, (who) => answer(200, this.state(who)));
+      case "POST /code":
+        return this.mine(request, 6, (who) => answer(200, this.code(who)));
+      case "DELETE /link":
+        return this.mine(request, 6, (who) => {
+          this.sql.exec("DELETE FROM links WHERE who = ?", who);
+          this.sql.exec("DELETE FROM codes WHERE who = ?", who);
+          return answer(204, null);
+        });
+      case "POST /club/link":
+        return this.link(await words(request));
+      case "POST /club/unlink":
+        return this.unlink(await words(request));
+      case "POST /club/member":
+        return this.member(await words(request));
+      case "POST /club/members":
+        return this.members(await words(request, 1_000_000));
       default:
         return answer(404, "");
     }
@@ -73,9 +114,86 @@ export class Wardrobe {
     return answer(200, await this.sign(`${who}.${this.now() + DAY}`));
   }
 
-  async wear(request) {
+  /** Whose game asks, or null. */
+  async player(request) {
     const who = await this.signed((request.headers.get("Authorization") ?? "").replace("Bearer ", ""));
-    if (who === null || !ID.test(who)) {
+    return who !== null && ID.test(who) ? who : null;
+  }
+
+  /** Something players may only ask about themselves. */
+  async mine(request, most, then) {
+    const who = await this.player(request);
+    return who === null ? answer(401, "") : this.often(`${new URL(request.url).pathname} ${who}`, most) ?? then(who);
+  }
+
+  /** "none" without Discord, "linked" without the role, or "plus". */
+  state(who) {
+    const link = this.sql.exec("SELECT plus FROM links WHERE who = ?", who).toArray()[0];
+    return !link ? "none" : link.plus ? "plus" : "linked";
+  }
+
+  /** A code to type into Discord. It works once, and only the newest one of a player counts. */
+  code(who) {
+    this.sql.exec("DELETE FROM codes WHERE who = ? OR until < ?", who, this.now());
+    const code = [...crypto.getRandomValues(new Uint8Array(CODE))].map((n) => SIGNS[n % SIGNS.length]).join("");
+    this.sql.exec("INSERT INTO codes VALUES (?, ?, ?)", code, who, this.now() + CODE_LASTS);
+    return code;
+  }
+
+  /** "discord code 1" from the bot, with 1 for somebody who has the role. A new link takes the place of older ones. */
+  link(text) {
+    const [discord, code, plus] = (text ?? "").split(" ");
+    if (!DISCORD.test(discord) || !/^[01]$/.test(plus ?? "")) {
+      return answer(400, "");
+    }
+    const wait = this.often(`link ${discord}`, 8);
+    if (wait) {
+      return wait;
+    }
+    const found = this.sql.exec("SELECT who FROM codes WHERE code = ? AND until >= ?", code, this.now()).toArray()[0];
+    if (!found) {
+      return answer(404, "");
+    }
+    this.sql.exec("DELETE FROM codes WHERE code = ?", code);
+    this.sql.exec("DELETE FROM links WHERE who = ? OR discord = ?", found.who, discord);
+    this.sql.exec("INSERT INTO links VALUES (?, ?, ?)", found.who, discord, Number(plus));
+    return answer(204, null);
+  }
+
+  /** Also when somebody leaves the Discord server, so that nothing is kept about them. */
+  unlink(discord) {
+    const there = this.sql.exec("SELECT who FROM links WHERE discord = ?", discord ?? "").toArray().length > 0;
+    this.sql.exec("DELETE FROM links WHERE discord = ?", discord ?? "");
+    return answer(there ? 204 : 404, there ? null : "");
+  }
+
+  /** "discord 1" when somebody got the role, "discord 0" when it is gone. */
+  member(text) {
+    const [discord, plus] = (text ?? "").split(" ");
+    if (!DISCORD.test(discord) || !/^[01]$/.test(plus ?? "")) {
+      return answer(400, "");
+    }
+    this.sql.exec("UPDATE links SET plus = ? WHERE discord = ? AND plus != ?", Number(plus), discord, Number(plus));
+    return answer(204, null);
+  }
+
+  /** Everybody who has the role right now, in case a change was missed. */
+  members(text) {
+    const all = new Set((text ?? "?").split(" ").filter(Boolean));
+    if ([...all].some((discord) => !DISCORD.test(discord))) {
+      return answer(400, "");
+    }
+    for (const { discord, plus } of this.sql.exec("SELECT discord, plus FROM links").toArray()) {
+      if (Boolean(plus) !== all.has(discord)) {
+        this.sql.exec("UPDATE links SET plus = ? WHERE discord = ?", all.has(discord) ? 1 : 0, discord);
+      }
+    }
+    return answer(204, null);
+  }
+
+  async wear(request) {
+    const who = await this.player(request);
+    if (who === null) {
       return answer(401, "");
     }
     const outfit = await words(request);
@@ -98,7 +216,10 @@ export class Wardrobe {
     return answer(204, null);
   }
 
-  /** Asked for by the first two signs of the ids, so that this server does not learn who somebody is playing with. */
+  /**
+   * Asked for by the first two signs of the ids, so that this server does not learn who somebody is playing with. Pieces of
+   * Halation Plus are left out for everybody who is not a member, whatever their game sent.
+   */
   see(text) {
     const starts = new Set((text ?? "").split(" "));
     if (starts.size > 64 || [...starts].some((start) => !/^[0-9a-f]{2}$/.test(start))) {
@@ -106,8 +227,13 @@ export class Wardrobe {
     }
     const lines = [];
     for (const start of starts) {
-      for (const one of this.sql.exec("SELECT who, words FROM outfits WHERE who >= ? AND who < ? LIMIT 300", start, `${start}g`)) {
-        lines.push(`${one.who} ${one.words}`);
+      const found = this.sql.exec("SELECT outfits.who, words, plus FROM outfits LEFT JOIN links ON links.who = outfits.who"
+        + " WHERE outfits.who >= ? AND outfits.who < ? LIMIT 300", start, `${start}g`);
+      for (const one of found) {
+        const seen = one.plus ? one.words : withoutPlus(one.words);
+        if (seen) {
+          lines.push(`${one.who} ${seen}`);
+        }
       }
     }
     return answer(200, lines.join("\n"));
@@ -117,6 +243,7 @@ export class Wardrobe {
     if (this.cleaned !== today) {
       this.cleaned = today;
       this.sql.exec("DELETE FROM outfits WHERE day < ?", today - KEEP);
+      this.sql.exec("DELETE FROM codes WHERE until < ?", this.now());
     }
   }
 

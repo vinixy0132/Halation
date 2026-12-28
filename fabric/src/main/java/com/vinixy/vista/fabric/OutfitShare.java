@@ -86,7 +86,7 @@ public final class OutfitShare {
     private static long asked;
 
     /** Something to do away from the game's own thread. What it gives back is done there again. */
-    private interface Errand {
+    interface Errand {
         Runnable run() throws IOException, InterruptedException, GeneralSecurityException;
     }
 
@@ -146,7 +146,7 @@ public final class OutfitShare {
             wanted = now;
             wantedSince = time;
         }
-        if (busy || time < restUntil) {
+        if (busy || Plus.next(minecraft, time) || time < restUntil) {
             return;
         }
         // Someone who shares nothing is not even mentioned to the server.
@@ -165,16 +165,7 @@ public final class OutfitShare {
             left(true);
         }
         start(minecraft, () -> {
-            boolean fresh = pass == null;
-            if (fresh) {
-                pass = login(minecraft, who);
-            }
-            HttpResponse<String> answer = ask("PUT", "/mine", outfit, pass);
-            if (answer.statusCode() == 401 && !fresh) {
-                pass = login(minecraft, who);
-                answer = ask("PUT", "/mine", outfit, pass);
-            }
-            fine(answer, 204);
+            fine(signed(minecraft, who, "PUT", "/mine", outfit), 204);
             return () -> {
                 told = outfit;
                 refused = false;
@@ -184,7 +175,22 @@ public final class OutfitShare {
                     left(false);
                 }
             };
-        });
+        }, OutfitShare::refuse, OutfitShare::later);
+    }
+
+    /** Asks as this player, and logs in first where that is needed. */
+    static HttpResponse<String> signed(Minecraft minecraft, UUID who, String method, String path, String text)
+            throws IOException, InterruptedException, GeneralSecurityException {
+        boolean fresh = pass == null;
+        if (fresh) {
+            pass = login(minecraft, who);
+        }
+        HttpResponse<String> answer = ask(method, path, text, pass);
+        if (answer.statusCode() == 401 && !fresh) {
+            pass = login(minecraft, who);
+            answer = ask(method, path, text, pass);
+        }
+        return answer;
     }
 
     /** With the key that the game has from Mojang for the chat of Minecraft servers. */
@@ -229,20 +235,21 @@ public final class OutfitShare {
                     near.forEach(who -> Guests.news(who, found.getOrDefault(who, "")));
                 }
             };
-        });
+        }, OutfitShare::refuse, OutfitShare::later);
     }
 
-    private static void start(Minecraft minecraft, Errand errand) {
+    /** refused runs when Mojang or the server does not take the login, failed when nothing came of it. */
+    static void start(Minecraft minecraft, Errand errand, Runnable refused, Runnable failed) {
         busy = true;
         LINE.execute(() -> {
             // Whatever goes wrong, the next errand has to be let through again.
-            Runnable then = OutfitShare::later;
+            Runnable then = failed;
             try {
                 then = errand.run();
             } catch (Refused e) {
-                then = e.code == 403 ? OutfitShare::refuse : OutfitShare::later;
+                then = e.code == 403 ? refused : failed;
             } catch (GeneralSecurityException e) {
-                then = OutfitShare::refuse;
+                then = refused;
             } catch (IOException e) {
                 VistaClient.LOGGER.debug("The cosmetics server was not reached", e);
             } catch (InterruptedException e) {
@@ -251,7 +258,7 @@ public final class OutfitShare {
                 Runnable after = then;
                 minecraft.execute(() -> {
                     busy = false;
-                    state = State.REACHED;
+                    state = after == failed ? state : State.REACHED;
                     after.run();
                 });
             }
@@ -293,7 +300,7 @@ public final class OutfitShare {
         return client.send(question.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private static String fine(HttpResponse<String> answer, int expected) throws Refused {
+    static String fine(HttpResponse<String> answer, int expected) throws Refused {
         if (answer.statusCode() != expected) {
             throw new Refused(answer.statusCode());
         }

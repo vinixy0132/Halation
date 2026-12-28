@@ -28,7 +28,7 @@ final class MenuCape extends Setting {
         if (s.ownCape.file.isEmpty()) {
             OwnCapes.choose();
         } else {
-            s.visuals.cape = Visuals.Cape.MY_PICTURE;
+            TryOn.wear(Visuals.Cape.MY_PICTURE, (v, e) -> v.cape = e);
         }
     }
 

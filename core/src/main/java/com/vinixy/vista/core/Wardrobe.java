@@ -13,7 +13,9 @@ public final class Wardrobe {
     /** What to look at: the angle, how many blocks fit in the picture, and the middle of it. */
     public enum Shot {
         FACE(24, 12, 1.62, 0, -0.56), BEHIND(180, 8, 3, 0, 0.35), CAPE(200, 6, 1.5, 0, 0.5), TAIL(238, 10, 2.4, 0.3, 0.7),
-        BODY(24, 6, 2.2, 0, 0.5), SHOULDER(8, 8, 0.95, 0.66, -0.34), WHOLE(28, 8, 2.9, 0, 0.42), ROOMY(210, 8, 3.2, 0, 0.35);
+        BODY(24, 6, 2.2, 0, 0.5), SHOULDER(8, 8, 0.95, 0.66, -0.34), WHOLE(28, 8, 2.9, 0, 0.42), ROOMY(210, 8, 3.2, 0, 0.35),
+        /** For companions that do not stay at one shoulder. */
+        AROUND(60, 20, 1.85, 0, 0.1);
 
         final double yaw;
         final double pitch;

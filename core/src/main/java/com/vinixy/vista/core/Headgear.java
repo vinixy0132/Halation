@@ -37,6 +37,10 @@ final class Headgear {
             case SAMURAI_HELMET -> samurai(dye, paper);
             case COWBOY_HAT -> cowboyHat(dye, paper);
             case PIRATE_HAT -> pirateHat(dye, paper);
+            case ECLIPSE_HALO -> Regalia.eclipse(dye, paper);
+            case ONI_MASK -> Regalia.oni(dye, paper);
+            case BANDANA -> bandana(dye, paper);
+            case THIN_HALO -> thinHalo(dye, paper);
             case NONE -> (pose, on) -> {
             };
         };
@@ -249,6 +253,31 @@ final class Headgear {
                         0.045, 0.6 * i, Colors.fade(light, Math.sin(Math.PI * life)));
             }
         };
+    }
+
+    /** One plain ring of light. */
+    private static Piece thinHalo(Dye dye, Paper paper) {
+        Sculpt ring = Sculpt.of("thin-halo", dye, paper);
+        return (pose, on) -> {
+            Place at = new Place(pose.swayX * 0.3, -0.7 + 0.01 * Math.sin(pose.time * 1.4) + pose.swayY * 0.2, pose.swayZ * 0.3)
+                    .pitch(0.42 - pose.swayZ * 0.6).roll(pose.swayX * 0.5);
+            ring.draw(on.solid(), at);
+            ring.glow(on.shine(), (argb, x, y, z) -> argb);
+        };
+    }
+
+    /** A cloth over nose and mouth. Its two ends hang from the knot behind the head and give way to the wind. */
+    private static Piece bandana(Dye dye, Paper paper) {
+        Sculpt cloth = Sculpt.of("bandana", dye, paper);
+        return (pose, on) -> cloth.draw(on.solid(), p -> {
+            if (p[2] > 9.9 * U) {
+                double loose = Math.clamp((p[1] + 0.07) / 0.25, 0, 1);
+                loose *= loose;
+                p[0] += loose * (0.012 * Math.sin(pose.time * 1.7) + 0.02 * pose.speed * Math.sin(pose.time * 9) + pose.swayX * 0.5);
+                p[1] -= loose * 0.13 * pose.speed;
+                p[2] += loose * (0.2 * pose.speed + 0.02 * Math.sin(pose.time * 1.3) + 0.02);
+            }
+        });
     }
 
     // ------------------------------------------------------------------------------------------------ crown

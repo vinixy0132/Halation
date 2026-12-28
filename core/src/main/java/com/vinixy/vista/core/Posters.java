@@ -25,7 +25,7 @@ final class Posters implements Piece {
     private static final int ROWS = 32;
 
     /** What moves in a picture. */
-    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM, FILM }
+    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM, FILM, HOLE }
 
     /** glow is how much of the picture shines in the dark, pulse how much of that comes and goes. */
     private record Style(Move move, double glow, double pulse) {
@@ -44,6 +44,8 @@ final class Posters implements Piece {
     /** The colour of what flies through the picture. */
     private final int spark;
     private final Pix art = new Pix(W, H);
+    /** The glowing matter around the black hole, or null. */
+    private final Accretion matter;
     private final Sheet sheet;
     private final Sheet lining;
     private final double[][] frame = new double[ROWS + 1][9];
@@ -83,6 +85,7 @@ final class Posters implements Piece {
             case KOI -> new Style(Move.PETALS, 0.08, 0);
             case EMBERFOX -> new Style(Move.SPARKS, 0.4, 0.25);
             case GLOWTIDE -> new Style(Move.BOB, 0.4, 0.25);
+            case EVENT_HORIZON -> new Style(Move.HOLE, 0.5, 0.12);
             case DRAGON, SWORDS, HEARTS, ROYAL, CHECKER, STRIPES -> new Style(Move.GLEAM, 0.06, 0);
             case MY_PICTURE -> new Style(picture.moves() ? Move.FILM : Move.STILL, 0, 0);
             default -> new Style(Move.STILL, 0, 0);
@@ -103,6 +106,7 @@ final class Posters implements Piece {
         front = style.move == Move.SWAY ? load(kind, "-front", dye) : null;
         int own = style.move == Move.SPARKS ? 0xFFFFB84A : 0xFFFFD3E0;
         spark = dye.own() ? own : dye.over(own);
+        matter = style.move == Move.HOLE ? new Accretion(dye) : null;
         paint(0);
         sheet = paper.sheet(art, W);
         Pix in = new Pix(4, 4);
@@ -192,6 +196,10 @@ final class Posters implements Piece {
             case RUN -> run(t);
             case RAIN -> rain(t);
             case GLEAM -> gleam(t);
+            case HOLE -> {
+                twinkle(t);
+                matter.paint(art.c, t);
+            }
             default -> {
             }
         }

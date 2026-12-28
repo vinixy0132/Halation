@@ -41,7 +41,7 @@ final class QuickWheel extends MenuBase {
     /** Without the player's own picture as long as there is none. */
     private static Visuals.Cape[] capes(VistaSettings s) {
         return Arrays.stream(Visuals.Cape.values()).filter(c -> c != Visuals.Cape.MY_PICTURE || !s.ownCape.file.isEmpty())
-                .toArray(Visuals.Cape[]::new);
+                .filter(Plus::may).toArray(Visuals.Cape[]::new);
     }
 
     private record Act(MenuIcon icon, Supplier<String> value, Consumer<Integer> step, boolean many) {
@@ -96,7 +96,8 @@ final class QuickWheel extends MenuBase {
                 return now == null ? "My own" : now.title;
             });
             case CAPE -> Act.choice(MenuIcon.CAPE, capes(s), () -> v.cape, e -> v.cape = e, () -> Setting.label(v.cape));
-            case WINGS -> Act.choice(MenuIcon.WINGS, Visuals.BackCosmetic.values(), () -> v.back, e -> v.back = e,
+            case WINGS -> Act.choice(MenuIcon.WINGS,
+                    Arrays.stream(Visuals.BackCosmetic.values()).filter(Plus::may).toArray(Visuals.BackCosmetic[]::new), () -> v.back, e -> v.back = e,
                     () -> Setting.label(v.back));
             case KNIFE -> Act.choice(MenuIcon.WEAPONS, Knife.values(), () -> s.weapons.knife, e -> s.weapons.knife = e,
                     () -> s.weapons.knife.title);

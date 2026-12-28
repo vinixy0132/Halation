@@ -30,7 +30,8 @@ import org.joml.Matrix3x2fStack;
 final class MenuStage {
     /** What the window shows and from which side. The angle is the one the figure swings around; 180 is its front. */
     enum Show {
-        FRONT(200), BACK(28), TAIL(62), HIT(205), KILL(200), JUMP(200), TRAIL(90), AIR(200), SCREEN(200);
+        /** PLUS turns to the side where the piece that was pressed last can be seen. */
+        FRONT(200), BACK(28), PLUS(200), TAIL(62), HIT(205), KILL(200), JUMP(200), TRAIL(90), AIR(200), SCREEN(200);
 
         final double angle;
 
@@ -40,6 +41,9 @@ final class MenuStage {
     }
 
     private static final int MOTES = 30;
+
+    /** What PLUS stands for right now. */
+    static Show plus = Show.FRONT;
 
     private final WorldEffects effects = new WorldEffects();
     private Show show = Show.FRONT;
@@ -55,6 +59,7 @@ final class MenuStage {
     private double scale = -1;
     private double middle = -1;
     private double stand = 1;
+    private double tried;
 
     private Identifier landscape;
     private Identifier before;
@@ -101,9 +106,9 @@ final class MenuStage {
     void draw(GuiCanvas canvas, MenuColors theme, Visuals v, Show wanted, int x, int y, int width, int height,
               double seconds, double opened) {
         long now = Util.getMillis();
-        change(v, wanted, now);
-        double wide = show == Show.KILL ? 3.9 : show == Show.TRAIL ? 3.1 : v.back == Visuals.BackCosmetic.NONE ? 2.5 : 2.7;
-        double high = show == Show.KILL ? 3.9 : show == Show.JUMP ? 3.9 : 2.95;
+        change(v, wanted == Show.PLUS ? plus : wanted, now);
+        double wide = show == Show.KILL ? 3.9 : show == Show.TRAIL ? 3.1 : room(TryOn.over(v).back);
+        double high = show == Show.KILL ? 3.9 : show == Show.JUMP ? 3.9 : TryOn.over(v).back == Visuals.BackCosmetic.BLADE_WINGS ? 3.3 : 2.95;
         double fit = Math.min(width / wide, height / high);
         scale = scale < 0 ? fit : Setting.ease(scale, fit, seconds * 0.5);
         double centre = x + width / 2.0;
@@ -118,6 +123,31 @@ final class MenuStage {
         double power = Math.clamp(opened * 1.6 - 0.6, 0, 1);
         podium(canvas, theme, now, feet, opened, power);
         figure(canvas, theme, v, now, seconds, feet, turn + sway + byHand, opened);
+        tried = Setting.ease(tried, TryOn.any() ? 1 : 0, seconds);
+        if (tried > 0.02) {
+            tag(canvas, theme, centre, y + height - 25, tried * opened);
+        }
+    }
+
+    /** How many blocks have to fit next to each other. */
+    private static double room(Visuals.BackCosmetic wings) {
+        return switch (wings) {
+            case NONE -> 2.5;
+            case BLADE_WINGS -> 3.5;
+            default -> 2.7;
+        };
+    }
+
+    /** Says that this is only a look. */
+    private static void tag(GuiCanvas canvas, MenuColors theme, double centre, int top, double strength) {
+        canvas.graphics.nextStratum();
+        String text = "Only a look, members can wear it";
+        int wide = canvas.textWidth(text, false) + 26;
+        int left = (int) Math.round(centre - wide / 2.0);
+        canvas.panel(left - 1, top - 1, wide + 2, 16, 8, Colors.fade(MenuPlus.GOLD, 0.7 * strength));
+        canvas.panel(left, top, wide, 14, 7, Colors.fade(theme.surface(), strength));
+        canvas.icon(MenuIcon.LOCK, left + 6, top + 3, 8, Colors.fade(MenuPlus.GOLD, strength));
+        canvas.textMiddle(text, left + 18, top, 14, Colors.fade(theme.text(), strength), false);
     }
 
     /** Starts over when something else is chosen or shown. */
@@ -304,6 +334,9 @@ final class MenuStage {
         s.walkAnimationSpeed = running ? 0.8F : 0;
         s.walkAnimationPos = running ? (float) (clock * 13) : 0;
         if (s instanceof AvatarRenderState a) {
+            if (TryOn.any()) {
+                SuitShell.replaceArmour(a, TryOn.over(VistaClient.settings().visuals), OutfitWear.TRIED);
+            }
             a.isCrouching = false;
             a.isFallFlying = false;
             a.isPassenger = false;

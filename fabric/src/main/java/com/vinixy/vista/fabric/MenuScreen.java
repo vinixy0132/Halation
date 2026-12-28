@@ -295,19 +295,23 @@ public final class MenuScreen extends Screen {
             Preset preset = VistaClient.settings().preset();
             return preset == null ? "My own setup" : preset.title;
         }
+        if (t.name().equals("Plus")) {
+            return "Halation Plus";
+        }
         if (t.name().equals("Friends")) {
             return VistaClient.settings().share.title();
         }
+        Visuals worn = TryOn.over(v);
         Object item = switch (page().name()) {
             case "Themes" -> v.theme;
             case "Sky" -> v.sky;
             case "Wear" -> switch (t.name()) {
-                case "Head" -> v.head;
-                case "Wings" -> v.back;
-                case "Cape" -> v.cape;
-                case "Tail" -> v.tail;
-                case "Suit" -> v.suit;
-                case "Companion" -> v.companion;
+                case "Head" -> worn.head;
+                case "Wings" -> worn.back;
+                case "Cape" -> worn.cape;
+                case "Tail" -> worn.tail;
+                case "Suit" -> worn.suit;
+                case "Companion" -> worn.companion;
                 default -> v.aura;
             };
             case "Effects" -> switch (t.show()) {
@@ -340,7 +344,8 @@ public final class MenuScreen extends Screen {
                 || v.cape != Visuals.Cape.NONE || v.tail != Visuals.Tail.NONE || v.suit != Visuals.Suit.NONE
                 || v.companion != Visuals.Companion.NONE || v.aura != Visuals.Aura.NONE;
         return switch (page().name()) {
-            case "Wear" -> dressed ? "Take everything off" : null;
+            case "Wear" -> TryOn.any() && !tab().name().equals("Plus") ? "How to wear this"
+                    : dressed || TryOn.any() ? "Take everything off" : null;
             case "HUD" -> "Move things around";
             default -> null;
         };
@@ -356,6 +361,10 @@ public final class MenuScreen extends Screen {
     private void pressButton() {
         if (page().name().equals("HUD")) {
             minecraft.gui.setScreen(new HudEditorScreen(this));
+            return;
+        }
+        if (TryOn.any() && !tab().name().equals("Plus")) {
+            open(openPage, page().tabs().size() - 1);
             return;
         }
         MenuPages.undress();
@@ -631,6 +640,7 @@ public final class MenuScreen extends Screen {
     @Override
     public void removed() {
         MenuKey.stop();
+        TryOn.clear();
         VistaClient.save();
         MenuArt.forget();
     }

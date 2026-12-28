@@ -29,11 +29,12 @@ import java.util.regex.Pattern;
  * and what that answers, which is about the account, is thrown away.
  */
 public final class DiscordStatus {
+    public static final String INVITE = "https://discord.gg/vzXRBbhazs";
     /** Halation in Discord's list of apps. The name and the button on a profile come with it, it is no secret. */
     private static final String APP = "1586576546800341084";
     private static final String LOGO = "https://raw.githubusercontent.com/vinixy0132/Halation/main/pictures/logo.png";
     private static final String BUTTONS = "[{\"label\":\"Get Halation\",\"url\":\"https://github.com/vinixy0132/Halation\"},"
-            + "{\"label\":\"Join the Discord\",\"url\":\"https://discord.gg/vzXRBbhazs\"}]";
+            + "{\"label\":\"Join the Discord\",\"url\":\"" + INVITE + "\"}]";
     /** Discord fetches the picture of a server from here itself. The mod never asks this page for anything. */
     private static final String PICTURES = "https://api.mcsrvstat.us/icon/";
     private static final Pattern NAME = Pattern.compile("([a-z0-9-]+\\.)+[a-z][a-z0-9-]*(:\\d{1,5})?");

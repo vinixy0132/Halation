@@ -50,9 +50,12 @@ public final class SuitShell {
      * armour then tells them that others see it as well.
      */
     public static void replaceArmour(AvatarRenderState state) {
-        Visuals v = VistaClient.settings().visuals;
+        replaceArmour(state, VistaClient.settings().visuals, OutfitWear.ME);
+    }
+
+    static void replaceArmour(AvatarRenderState state, Visuals v, OutfitWear wear) {
         if (v.suit == Visuals.Suit.NONE || state.isInvisible || state.isSpectator || !CosmeticsLayer.isMe(state)
-                || OutfitWear.ME.suit.picture(v, false) == null) {
+                || wear.suit.picture(v, false) == null) {
             return;
         }
         state.headEquipment = ItemStack.EMPTY;

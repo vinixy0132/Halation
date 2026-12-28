@@ -16,7 +16,11 @@ import java.security.Signature;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -109,5 +113,44 @@ class OutfitShareTest {
         Files.writeString(file, "share.show=true\nshare.see=true\nshare.left=true\n");
         Share now = VistaSettings.load(file).share;
         assertTrue(now.mine && now.others && now.left);
+    }
+
+    /** The server decides who is seen with these, so it has to know the same pieces as the mod. */
+    @Test
+    void theServerKnowsThePiecesOfHalationPlus() throws IOException {
+        String list = Files.readString(Path.of("../wardrobe/plus.js"));
+        Matcher kinds = Pattern.compile("(\\w+): \\[([^]]+)]").matcher(list.substring(0, list.indexOf("};")));
+        Map<String, Set<String>> server = new TreeMap<>();
+        while (kinds.find()) {
+            server.put(kinds.group(1), Set.of(kinds.group(2).replace("\"", "").split(", ")));
+        }
+        assertEquals(HalationPlus.words(), server);
+    }
+
+    @Test
+    void whoIsNoMemberKeepsEverythingElseOn() {
+        Visuals v = OutfitCode.read("head=ONI_MASK back=VOID_WINGS cape=EVENT_HORIZON tail=KITSUNE suit=KINTSUGI friend=SPIRIT_KOI");
+        assertEquals(4, HalationPlus.worn(v).size());
+        assertTrue(HalationPlus.strip(v));
+        assertEquals("back=VOID_WINGS tail=KITSUNE", OutfitCode.write(v));
+        assertFalse(HalationPlus.strip(v));
+    }
+
+    /** A saved slot may be from before the link, or from a friend. */
+    @Test
+    void aSlotDoesNotChangeWhoIsAMember(@TempDir Path folder) throws IOException {
+        Path file = folder.resolve("settings");
+        VistaSettings s = new VistaSettings();
+        s.save(file);
+        s.share.link = ANN.toString().replace("-", "");
+        s.share.plus = true;
+        Path own = folder.resolve("own");
+        s.save(own);
+        assertTrue(s.restore(file));
+        assertTrue(s.share.plus && s.share.link.startsWith("ab00"));
+        assertTrue(VistaSettings.load(own).share.plus);
+        assertEquals(s.share.link, VistaSettings.load(own).share.link);
+        Files.writeString(file, "share.link=somebody else\n");
+        assertEquals("", VistaSettings.load(file).share.link);
     }
 }

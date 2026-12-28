@@ -48,10 +48,12 @@ public final class MenuTest extends MenuTestMouse {
     private void wear(Visuals v) {
         page(2);
         String[] tabs = {"Head", "Wings", "Cape", "Tail", "Suit", "Companion", "Aura"};
+        // So many pieces of Halation Plus come first on each shelf.
+        int[] plus = {2, 1, 1, 0, 1, 1, 0};
         for (int i = 0; i < tabs.length; i++) {
             tab(i);
             // The own picture comes second on the shelf of capes, but not in the list.
-            tile(tabs[i], i == 1 ? Visuals.BackCosmetic.VOID_WINGS.ordinal() : i == 2 ? 3 : 2);
+            tile(tabs[i], plus[i] + (i == 1 ? Visuals.BackCosmetic.VOID_WINGS.ordinal() : i == 2 ? 3 : 2));
             picture("wear-" + tabs[i].toLowerCase(Locale.ROOT));
         }
         check(v.head.ordinal() == 2 && v.back == Visuals.BackCosmetic.VOID_WINGS && v.cape.ordinal() == 2

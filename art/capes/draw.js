@@ -10,8 +10,10 @@ const { execFileSync } = require('child_process');
 const zlib = require('zlib');
 const detailed = require('./detailed.js');
 const halation = require('./halation.js');
+const plus = require('./plus.js');
+const plain = require('./plain.js');
 
-function pictures(names, detailed, halation) {
+function pictures(names, detailed, halation, plus, simple) {
   const W = 160, H = 256, FINE = 4;
   const TAU = Math.PI * 2;
   let seed = 1;
@@ -245,7 +247,7 @@ function pictures(names, detailed, halation) {
     }
   };
   const kit = { W, H, FINE, TAU, rnd, range, layer, sky, halo, disc, path, glow, spark, stars, frame, hill, pine, cloud, petal, blossom, flames };
-  Object.assign(art, detailed(kit)); Object.assign(art, halation(kit));
+  Object.assign(art, detailed(kit)); Object.assign(art, halation(kit)); Object.assign(art, plus(kit)); Object.assign(art, simple(kit));
   const out = {};
   for (const n of names || Object.keys(art)) {
     seed = 1; for (const ch of n) seed = seed * 31 % 2147483647 + ch.charCodeAt(0);
@@ -277,7 +279,7 @@ async function run(code) {
 (async () => {
   const folder = process.argv[2];
   const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
-  const all = await run(`(${pictures})(${JSON.stringify(only)}, ${detailed}, ${halation})`); fs.mkdirSync(folder, { recursive: true });
+  const all = await run(`(${pictures})(${JSON.stringify(only)}, ${detailed}, ${halation}, ${plus}, ${plain})`); fs.mkdirSync(folder, { recursive: true });
   const game = process.argv[3]; if (game) fs.mkdirSync(game, { recursive: true });
   for (const [name, [url, plain]] of Object.entries(all)) {
     fs.writeFileSync(`${folder}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
