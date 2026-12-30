@@ -49,7 +49,7 @@ final class Sculpt {
     private final int[] metal;
     private final double[] moved;
     private final double[] normal;
-    private final Mould mould;
+    final Mould mould;
     private final int[] tints;
 
     private Sculpt(Raw raw, int[] art, Glow glow, Paper paper) {

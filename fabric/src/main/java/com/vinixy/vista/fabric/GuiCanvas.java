@@ -6,7 +6,9 @@ import com.vinixy.vista.core.Brand;
 import com.vinixy.vista.core.Canvas;
 import com.vinixy.vista.core.Colors;
 import com.vinixy.vista.core.Supply;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -25,6 +27,10 @@ import net.minecraft.world.item.alchemy.Potions;
 public final class GuiCanvas implements Canvas {
     private static final Style REGULAR = Style.EMPTY.withFont(new FontDescription.Resource(VistaClient.id("ui")));
     private static final Style BOLD = Style.EMPTY.withFont(new FontDescription.Resource(VistaClient.id("ui_bold")));
+    private static final Map<String, Component> THIN = recent();
+    private static final Map<String, Component> THICK = recent();
+    private static final Map<String, Integer> WIDE = recent();
+    private static final Map<String, Integer> WIDE_BOLD = recent();
     final GuiGraphicsExtractor graphics;
     private final Font font = Minecraft.getInstance().font;
     private final List<ItemStack> gear;
@@ -79,51 +85,29 @@ public final class GuiCanvas implements Canvas {
             fill(x, y, width, height, argb);
             return;
         }
-        corners(Sprite.DISC, x, y, width, height, r, argb);
-        fill(x + r, y, width - r * 2, r, argb);
-        fill(x, y + r, width, height - r * 2, argb);
-        fill(x + r, y + height - r, width - r * 2, r, argb);
+        RoundPanel.draw(graphics, x, y, width, height, r, argb, argb, false, true);
     }
 
     /** A rounded bar that goes from one colour on the left to another on the right. foot says whether it is round below too. */
     void bar(int x, int y, int width, int height, int r, int left, int right, boolean foot) {
-        for (int i = 0; i < (foot ? 4 : 2); i++) {
-            corner(Sprite.DISC, i, x, y, width, height, r, i % 2 == 0 ? left : right);
-        }
-        int low = foot ? height - r * 2 : height - r;
-        fill(x, y + r, r, low, left);
-        fill(x + width - r, y + r, r, low, right);
-        fade(x + r, y, width - r * 2, height, left, right);
+        RoundPanel.draw(graphics, x, y, width, height, r, left, right, true, foot);
     }
 
     /** A rounded panel that goes from one colour at the top to another at the bottom. */
     void sheet(int x, int y, int width, int height, int r, int top, int bottom) {
-        for (int i = 0; i < 4; i++) {
-            corner(Sprite.DISC, i, x, y, width, height, r, i < 2 ? top : bottom);
-        }
-        fill(x + r, y, width - r * 2, r, top);
-        fill(x + r, y + height - r, width - r * 2, r, bottom);
-        fall(x, y + r, width, height - r * 2, top, bottom);
+        RoundPanel.draw(graphics, x, y, width, height, r, top, bottom, false, true);
     }
 
     /** Rounds something already drawn, by painting its corners in the colour around it. */
     public void roundOff(int x, int y, int width, int height, int radius, int around) {
-        corners(Sprite.NOTCH, x, y, width, height, radius, around);
-    }
-
-    private void corners(Sprite s, int x, int y, int width, int height, int r, int argb) {
-        for (int i = 0; i < 4; i++) {
-            corner(s, i, x, y, width, height, r, argb);
-        }
-    }
-
-    /** 0 and 1 are the upper corners, 2 and 3 the lower ones. */
-    private void corner(Sprite s, int i, int x, int y, int width, int height, int r, int argb) {
+        Sprite s = Sprite.NOTCH;
         int half = s.width / 2;
-        int right = i % 2;
-        int bottom = i / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, VistaTexture.ID, x + right * (width - r), y + bottom * (height - r),
-                s.x + right * half, s.y + bottom * half, r, r, half, half, Atlas.SIZE, Atlas.SIZE, argb);
+        for (int i = 0; i < 4; i++) {
+            int right = i % 2;
+            int bottom = i / 2;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, VistaTexture.ID, x + right * (width - radius), y + bottom * (height - radius),
+                    s.x + right * half, s.y + bottom * half, radius, radius, half, half, Atlas.SIZE, Atlas.SIZE, around);
+        }
     }
 
     public void sprite(Sprite s, int x, int y, int width, int height, int argb) {
@@ -201,7 +185,11 @@ public final class GuiCanvas implements Canvas {
 
     @Override
     public int textWidth(String text, boolean bold) {
-        return font.width(styled(text, bold));
+        if (Minecraft.getInstance().gui.overlay() != null) {
+            // The letters may still be loading, so this width would be wrong later.
+            return font.width(styled(text, bold));
+        }
+        return (bold ? WIDE_BOLD : WIDE).computeIfAbsent(text, t -> font.width(styled(t, bold)));
     }
 
     @Override
@@ -278,7 +266,18 @@ public final class GuiCanvas implements Canvas {
         return clip == null || clip.intersects(place);
     }
 
+    /** Kept, because the game remembers in it which letters it is made of. */
     private static Component styled(String text, boolean bold) {
-        return Component.literal(text).withStyle(bold ? BOLD : REGULAR);
+        return (bold ? THICK : THIN).computeIfAbsent(text, t -> Component.literal(t).withStyle(bold ? BOLD : REGULAR));
+    }
+
+    /** Forgets what was not used for the longest time. */
+    private static <T> Map<String, T> recent() {
+        return new LinkedHashMap<>(256, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, T> eldest) {
+                return size() > 600;
+            }
+        };
     }
 }

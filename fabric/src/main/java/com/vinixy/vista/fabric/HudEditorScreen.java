@@ -20,6 +20,7 @@ public final class HudEditorScreen extends Screen {
     static final List<ItemStack> GEAR = List.of(new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
             new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS));
     /** Distance to the edge of the screen that looks tidy, and how close a line has to be to catch an element. */
+    private final MenuColors colors = new MenuColors(VistaClient.settings().brand);
     private static final int MARGIN = 5;
     private static final int CATCH = 3;
 
@@ -71,7 +72,7 @@ public final class HudEditorScreen extends Screen {
             int y = e.top(height, size.height());
             if (e == hovered) {
                 canvas.panel(x - 2, y - 2, size.width() + 4, size.height() + 4, 6, s.brand.accent);
-                canvas.panel(x - 1, y - 1, size.width() + 2, size.height() + 2, 5, s.brand.surface);
+                canvas.panel(x - 1, y - 1, size.width() + 2, size.height() + 2, 5, colors.surface());
             }
             e.draw(canvas, sample, s.theme, x, y);
             if (!e.enabled) {
@@ -108,7 +109,7 @@ public final class HudEditorScreen extends Screen {
         }
         int y = helpY;
         canvas.panel(x - 1, y - 1, wide + 2, high + 2, 9, Colors.fade(s.brand.accent, 0.5 * helping));
-        canvas.panel(x, y, wide, high, 8, Colors.fade(s.brand.surface, 0.92 * helping));
+        canvas.panel(x, y, wide, high, 8, Colors.fade(colors.surface(), helping));
         canvas.textCentered(title, x, y + 4, wide, 12, Colors.fade(s.brand.accent, helping), true);
         canvas.textCentered(first, x, y + 16, wide, 12, Colors.fade(s.brand.text, helping), false);
         canvas.textCentered("Shift for no snapping  ·  Esc when done", x, y + 27, wide, 12,

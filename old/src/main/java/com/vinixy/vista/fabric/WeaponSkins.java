@@ -134,7 +134,8 @@ public final class WeaponSkins {
         int count = layers.vista$count();
         if (kind == Kind.SWORD && weapons.knife != Knife.NONE && count > 0) {
             knife(state, layers.vista$layers()[0], weapons, icon ? WeaponKnife.Where.ICON
-                    : outside ? WeaponKnife.Where.OUTSIDE : WeaponKnife.Where.HAND);
+                    : !outside ? WeaponKnife.Where.HAND : context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
+                    ? WeaponKnife.Where.OUTSIDE_LEFT : WeaponKnife.Where.OUTSIDE);
             return;
         }
         for (int i = 0; i < count; i++) {

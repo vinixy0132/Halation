@@ -2,7 +2,7 @@ package com.vinixy.vista.core;
 
 import com.vinixy.vista.core.ClassicKit.Spot;
 
-/** The rebuilt kill effects that hit hard: lightning, blades, explosions, ice, a shockwave, fire and a meteor. */
+/** The rebuilt kill effects that hit hard: lightning, explosions, ice, a shockwave, fire and a meteor. */
 final class ClassicBlasts {
     static final int[] BLOOD = {0xFF3D0716, 0xFF5F0A1C, 0xFF860F22, 0xFFAF1628, 0xFFD62A33, 0xFFF0504A, 0xFFFF9A86};
     private static final int[] ICE = {0xFF2F6FB0, 0xFF4B93CC, 0xFF6FB4E2, 0xFF98D0F0, 0xFFBFE6F8, 0xFFE2F6FD, 0xFFFFFFFF};
@@ -81,121 +81,6 @@ final class ClassicBlasts {
     }
 
     // ---- blood
-
-    static void blood(Scene s, double t) {
-        pool(s, t - 0.62, 1.35, 2.18);
-        slash(s, t, 0.62, 1);
-        slash(s, t - 0.2, -0.62, -1);
-        spray(s, t - 0.1, 44, 0, 1);
-        spray(s, t - 0.3, 56, 100, -1);
-        ClassicKit.flash(s, t - 0.06, 0, 1, 0, 1.1, 0.22, 0xFFFF5A4A);
-        ClassicKit.flash(s, t - 0.26, 0, 1, 0, 1.3, 0.25, 0xFFFF5A4A);
-        // A red mist hangs where the cuts crossed.
-        for (int i = 0; i < 12; i++) {
-            double own = (t - 0.2 - 0.02 * i) / 0.75;
-            if (own > 0 && own < 1) {
-                double a = i * 2.399963;
-                double r = 0.55 * Scene.out(own, 0, 1);
-                double size = 0.17 * Math.sin(Math.PI * Math.pow(own, 0.5));
-                s.box(Math.cos(a) * r, 0.8 + 0.7 * s.rnd(i, 126) - 0.35 * own * own, Math.sin(a) * r, size, size, size,
-                        a + own * 2, own, 0, ClassicKit.tone(BLOOD, 0.3 + 0.5 * s.rnd(i, 127)), s.solid);
-            }
-        }
-        for (int i = 0; i < 12; i++) {
-            leap(s, t - 0.85 - 0.068 * i, i);
-        }
-    }
-
-    /** A drop jumps out of the pool, falls back in and sends a ripple over it. */
-    private static void leap(Scene s, double t, int i) {
-        double air = 0.34 + 0.16 * s.rnd(i, 138);
-        double a = i * 2.399963 + 0.6;
-        double r = 0.2 + 0.7 * s.rnd(i, 139);
-        double x = Math.cos(a) * r;
-        double z = Math.sin(a) * r;
-        if (t > 0 && t < air) {
-            double p = t / air;
-            double y = 0.05 + 5 * air * air * 4 * p * (1 - p);
-            double size = 0.13 * Math.min(1, p * 6);
-            // Long while it is fast, round at the top.
-            double pull = 0.7 + 1.1 * Math.abs(1 - 2 * p);
-            s.box(x, y, z, size, size * pull, size, a, 0, 0, BLOOD[4 + i % 2], s.solid);
-            double tail = size * pull * 0.8 * Math.signum(1 - 2 * p);
-            s.box(x, y - tail, z, size * 0.6, size * 0.6, size * 0.6, a, 0, 0, BLOOD[3], s.solid);
-        }
-        double own = (t - air) / 0.42;
-        if (own > 0 && own < 1) {
-            Scene there = ClassicKit.in(s, new Spot(x, 0, z, a, 0, 0, 1));
-            ClassicKit.arcs(there, 12, 0.08 + 0.4 * Scene.out(own, 0, 1), 0.07 * (1 - own), 0.03, 0.045, 0, there.solid,
-                    BLOOD[5], BLOOD[6]);
-        }
-    }
-
-    /** A curved cut that sweeps across the body and thins out behind its tip. */
-    private static void slash(Scene s, double t, double lean, int side) {
-        if (t < 0 || t > 0.5) {
-            return;
-        }
-        Scene in = ClassicKit.in(s, new Spot(0, 1.0, 0, ClassicKit.facing(s), 0, lean, 1));
-        double head = Scene.lerp(-1, 1, Scene.out(t, 0, 0.14));
-        double tail = Scene.lerp(-1.1, 1, Scene.ease(t, 0.1, 0.36));
-        int parts = 22;
-        for (int i = 0; i < parts; i++) {
-            double u = -1 + 2.0 * (i + 0.5) / parts;
-            if (u > head || u < tail) {
-                continue;
-            }
-            double thick = 0.27 * Math.pow(Math.cos(u * Math.PI / 2), 0.7) * (1 - Scene.ease(t, 0.14, 0.34));
-            double x = side * u * 1.55;
-            double y = 0.5 * (1 - u * u) - 0.25;
-            double turn = Math.atan2(-u * side, 1.55);
-            in.box(x, y, -0.32, 0.17, thick, 0.05, 0, 0, turn, ClassicKit.tone(BLOOD, 0.62), in.solid);
-            in.box(x, y + thick * 0.3, -0.335, 0.17, thick * 0.34, 0.05, 0, 0, turn, 0xFFFFE3DA, in.solid);
-            in.box(x, y, -0.32, 0.18, thick * 1.9, 0.02, 0, 0, turn, Colors.fade(0xFFFF2A2A, 0.45), in.glow);
-        }
-    }
-
-    /** Drops fly off in arcs, stretched along their way, and leave a square splash where they land. */
-    private static void spray(Scene s, double t, int count, int salt, int side) {
-        if (t <= 0) {
-            return;
-        }
-        for (int i = salt; i < salt + count; i++) {
-            double a = i * 2.399963 + 0.4 * side;
-            double push = 1 + 0.5 * Math.cos(a - (side > 0 ? 0.4 : 3.5));
-            double fast = (0.8 + 2.4 * s.rnd(i, 128)) * push;
-            double up = 0.6 + 3.6 * s.rnd(i, 129);
-            double from = 0.75 + 0.6 * s.rnd(i, 130);
-            double size = 0.035 + 0.06 * s.rnd(i, 131);
-            double land = (up + Math.sqrt(up * up + 36 * (from - 0.03))) / 18;
-            int argb = ClassicKit.tone(BLOOD, 0.35 + 0.5 * s.rnd(i, 132));
-            double c = Math.cos(a);
-            double n = Math.sin(a);
-            if (t < land) {
-                double y = from + up * t - 9 * t * t;
-                double back = Math.min(t, 0.035);
-                double r0 = 0.15 + fast * (t - back);
-                double r1 = 0.15 + fast * t;
-                double y0 = from + up * (t - back) - 9 * (t - back) * (t - back);
-                s.bar(c * r0, y0, n * r0, c * r1, y, n * r1, size, argb, s.solid);
-                s.box(c * r1, y, n * r1, size * 1.25, size * 1.25, size * 1.25, a, 0, 0, Colors.mix(argb, 0xFFFF8A78, 0.25),
-                        s.solid);
-            } else {
-                double r = 0.15 + fast * land;
-                // Splashes further in are swallowed by the puddle.
-                double wide = r < 1.15 ? 0 : size * (1.8 + 1.6 * Scene.out(t, land, 0.12))
-                        * (1 - Scene.ease(t, 1.95 + 0.25 * s.rnd(i, 133), 0.25));
-                s.box(c * r, 0.018 + 0.0002 * (i % 50), n * r, wide, 0.024, wide, 0, 0, 0, argb, s.solid);
-                s.box(c * (r + wide * 0.9), 0.018, n * (r + wide * 0.9), wide * 0.45, 0.02, wide * 0.45, 0, 0, 0, argb,
-                        s.solid);
-                double hop = t - land;
-                double bit = size * 0.6 * (1 - hop / 0.22);
-                if (hop < 0.22) {
-                    s.cube(c * (r + 0.6 * hop), 0.05 + 1.6 * hop - 9 * hop * hop, n * (r + 0.6 * hop), bit, argb);
-                }
-            }
-        }
-    }
 
     /** A puddle in pixels with a dark rim and a few glints that move over it. */
     static void pool(Scene s, double t, double radius, double life) {

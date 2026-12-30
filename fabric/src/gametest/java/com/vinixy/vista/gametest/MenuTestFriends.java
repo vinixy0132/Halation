@@ -13,7 +13,7 @@ public final class MenuTestFriends extends MenuTestMouse {
         context.waitTicks(10);
         WardrobeStand.set("address", "");
         page(2);
-        tab(7);
+        tab("Friends");
         context.waitTicks(20);
         picture("friends-closed");
         // Nobody listens there, and nothing is asked in a world for one.

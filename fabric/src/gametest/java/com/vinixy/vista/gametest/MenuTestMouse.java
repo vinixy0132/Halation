@@ -247,6 +247,17 @@ abstract class MenuTestMouse implements FabricClientGameTest {
         context.waitTicks(2);
     }
 
+    void tab(String name) {
+        List<?> all = (List<?>) call(call(screen(), "page"), "tabs");
+        for (int i = 0; i < all.size(); i++) {
+            if (name.equals(call(all.get(i), "name"))) {
+                tab(i);
+                return;
+            }
+        }
+        throw new AssertionError("no tab " + name);
+    }
+
     void tab(int index) {
         center(box(((List<?>) call(screen(), "tabs")).get(index)));
         context.waitTicks(2);

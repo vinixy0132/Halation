@@ -24,7 +24,7 @@ import org.joml.Vector3fc;
 record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare, boolean shine, boolean glint, Plate front,
                    Plate back) implements NoDataSpecialModelRenderer {
     enum Where {
-        HAND, OUTSIDE, ICON
+        HAND, OUTSIDE, OUTSIDE_LEFT, ICON
     }
 
     /** A picture with its light that is screwed onto one side. */
@@ -78,7 +78,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
             }
             if (texture.glows() && blade.all().length > 0) {
                 collector.submitCustomGeometry(pose, RenderTypes.entityTranslucentEmissive(texture.glow),
-                        (last, out) -> KnifeCast.of(mesh.lit(joint), last, eye, true)
+                        (last, out) -> KnifeCast.of(mesh.lit(joint), last, eye, KnifeCast.Layer.GLOW)
                                 .picture(out, LightCoordsUtil.FULL_BRIGHT));
             }
             if (bright > 0) {
@@ -110,13 +110,20 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
         // Seen from outside it also throws a shadow with some shaders, and the sun looks from somewhere else.
         Eye eye = where == Where.HAND ? Eye.HERE : where == Where.ICON ? Eye.FLAT : Eye.ANYWHERE;
         collector.submitCustomGeometry(pose, foil && glint ? RenderTypes.entitySolidGlint(picture)
-                : RenderTypes.entitySolid(picture), (last, out) -> KnifeCast.of(part, last, eye, false).picture(out, light));
+                : RenderTypes.entitySolid(picture), (last, out) -> itself(last, out, part, eye, light));
+    }
+
+    static void itself(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part part, Eye eye, int light) {
+        KnifeCast.of(part, pose, eye, KnifeCast.Layer.ITSELF).picture(out, light);
     }
 
     /** The knife in the square of an item, leaning like a sword. */
     private Matrix4f place() {
-        double[] p = KnifeModel.place(knife, where != Where.ICON, where == Where.OUTSIDE ? 1.35 : 1);
-        return new Matrix4f().translation((float) p[3], (float) p[4], 0.5F).rotateZ((float) Math.toRadians(-45))
+        boolean outside = where == Where.OUTSIDE || where == Where.OUTSIDE_LEFT;
+        double[] hold = outside ? KnifeModel.hold(knife, where == Where.OUTSIDE_LEFT) : new double[] {0, 0, 0, 1};
+        double[] p = KnifeModel.place(knife, where != Where.ICON, hold[3]);
+        return new Matrix4f().translation((float) p[3], (float) p[4], 0.5F).rotateZ((float) Math.toRadians(hold[0] - 45))
+                .rotateX((float) Math.toRadians(hold[1])).rotateY((float) Math.toRadians(hold[2]))
                 .scale((float) p[0]).translate((float) -p[1], (float) -p[2], 0);
     }
 
@@ -130,7 +137,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
 
     /** Adds a reflection of the room to all surfaces. */
     static void light(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
-        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
+        KnifeCast cast = KnifeCast.of(p, pose, eye, KnifeCast.Layer.LIGHT);
         float[] at = cast.at;
         float[] uv = new float[2];
         for (int c = 0; c < cast.corners(); c++) {
@@ -152,7 +159,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     static void mirror(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength, float front) {
         // The game draws around the eye, but not yet turned to where it looks.
         Quaternionf turned = Minecraft.getInstance().gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
-        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
+        KnifeCast cast = KnifeCast.of(p, pose, eye, KnifeCast.Layer.LIGHT);
         Vector3f at = new Vector3f();
         Vector3f face = new Vector3f();
         float[] uv = new float[2];
@@ -171,7 +178,7 @@ record WeaponKnife(Knife knife, WeaponTexture texture, Where where, boolean bare
     /** The light in the sky gleams where the steel is turned towards it. */
     static void sun(PoseStack.Pose pose, VertexConsumer out, KnifeMesh.Part p, Eye eye, float strength) {
         Vector3fc to = WorldGloss.light();
-        KnifeCast cast = KnifeCast.of(p, pose, eye, true);
+        KnifeCast cast = KnifeCast.of(p, pose, eye, KnifeCast.Layer.LIGHT);
         Vector3f at = new Vector3f();
         for (int c = 0; c < cast.corners(); c++) {
             if (cast.seen[c]) {

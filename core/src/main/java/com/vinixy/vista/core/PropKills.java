@@ -14,7 +14,7 @@ import static com.vinixy.vista.core.Scene.pop;
 import com.vinixy.vista.core.Atlas.Sprite;
 import com.vinixy.vista.core.PixelModel.Place;
 
-/** The new kill effects that are staged with things: a chest, a heart, a loudspeaker, flowers and swords. */
+/** The new kill effects that are staged with things: a chest, a heart, a loudspeaker and swords. */
 final class PropKills {
     private PropKills() {
     }
@@ -248,127 +248,6 @@ final class PropKills {
                             Colors.fade(s.color, 0.35 * (1 - q) * end));
                 }
             }
-        }
-    }
-
-    // ---- roses
-
-    /** Thorny vines wind upwards, roses open along them and let their petals go. */
-    static void roses(Scene s, double t) {
-        double wither = ease(t, 3.1, 0.45);
-        int rose = 0;
-        for (int v = 0; v < 3; v++) {
-            int parts = 26;
-            double grown = parts * ease(t, 0.02 + v * 0.08, 1.15);
-            double[] a = new double[3];
-            double[] b = new double[3];
-            for (int i = 0; i < parts && i < grown; i++) {
-                double tip = Math.min(1, grown - i);
-                vine(s, v, i, a);
-                vine(s, v, i + tip, b);
-                double thick = lerp(0.12, 0.05, (double) i / parts) * Math.min(1, (grown - i) * 0.3) * (1 - wither);
-                s.bar(a[0], a[1], a[2], b[0], b[1], b[2], thick, KillModels.GREEN[2 + (i + v) % 3], s.solid);
-                double turn = i * 2.1 + v;
-                if (i % 2 == 0) {
-                    s.box(a[0] + Math.cos(turn) * thick * 0.75, a[1] + thick * 0.3, a[2] + Math.sin(turn) * thick * 0.75,
-                            thick * 0.85, thick * 0.4,
-                            thick * 0.4, -turn, 0, 0.5, KillModels.WOOD[5], s.solid);
-                }
-                if (i % 3 == 1) {
-                    double leaf = 0.058 * pop(t, 0.05 + v * 0.08 + i * 0.042, 0.3) * (1 - wither);
-                    if (leaf > 0) {
-                        KillModels.LEAF.draw(s.solid, Place.at(a[0], a[1], a[2], turn, 1.0 + 0.15 * Math.sin(t * 3 + i),
-                                0, leaf));
-                    }
-                }
-                if (i > 6 && (i + v * 2) % 7 == 0 || i == parts - 1) {
-                    double out = i == parts - 1 ? 0 : 0.1;
-                    double start = 0.35 + i * 0.042 + v * 0.06;
-                    rose(s, t, rose++, b[0] * (1 + out), b[1] + 0.05, b[2] * (1 + out), Math.atan2(b[0], b[2]),
-                            i == parts - 1 ? 0.45 : 1.1,
-                            start, (i == parts - 1 ? 1.35 : 1) * (1 - wither));
-                }
-            }
-        }
-        // Shoots creep over the floor.
-        for (int i = 0; i < 6; i++) {
-            double way = Math.TAU * i / 6 + 0.4;
-            double x = Math.cos(way) * 0.5;
-            double z = Math.sin(way) * 0.5;
-            for (int k = 0; k < 5; k++) {
-                double part = out(t, 0.1 + k * 0.09, 0.14);
-                double next = way + 0.42 * (k + 1) * (i % 2 == 0 ? 1 : -1);
-                double nx = x + Math.cos(next) * 0.27 * part;
-                double nz = z + Math.sin(next) * 0.27 * part;
-                if (part > 0) {
-                    s.bar(x, 0.035, z, nx, 0.035, nz, (0.08 - k * 0.011) * (1 - wither), KillModels.GREEN[1 + k % 3],
-                            s.solid);
-                }
-                if (k % 2 == 1) {
-                    double leaf = 0.04 * pop(t, 0.2 + k * 0.09, 0.3) * (1 - wither);
-                    if (leaf > 0) {
-                        KillModels.LEAF.draw(s.solid, Place.at(x, 0.05, z, -next + (k == 1 ? 0.6 : 2.4), 1.25, 0, leaf));
-                    }
-                }
-                x = nx;
-                z = nz;
-            }
-        }
-        for (int i = 0; i < 38; i++) {
-            double own = t - 1.35 - 1.1 * s.rnd(i, 180);
-            if (own <= 0) {
-                continue;
-            }
-            double a = i * GOLDEN;
-            double y0 = 0.8 + 1.7 * s.rnd(i, 181);
-            double speed = 0.85 + 0.4 * s.rnd(i, 182);
-            double land = y0 / speed;
-            double go = Math.min(own, land);
-            double r = 0.55 + 0.35 * s.rnd(i, 183) + 0.55 * go * s.rnd(i, 184);
-            double swing = Math.sin(go * 4.5 + i);
-            double size = 0.042 * pop(own, 0, 0.2) * (1 - ease(t, 3.15 + 0.1 * s.rnd(i, 185), 0.33));
-            if (size > 0) {
-                double loose = Math.min(1, (land - go) * 4);
-                KillModels.PETAL.draw(s.solid, Place.at(Math.cos(a + go * 0.5) * r + 0.12 * swing * loose, 0.02
-                        + i % 6 * 0.004 + y0 - speed * go,
-                        Math.sin(a + go * 0.5) * r, a + go * 2, QUARTER + 0.7 * swing * loose,
-                                0.6 * Math.cos(go * 4 + i) * loose, size));
-            }
-        }
-    }
-
-    /** A point on a vine; i counts its parts from the root. */
-    private static void vine(Scene s, int v, double i, double[] at) {
-        double p = i / 26;
-        double a = Math.TAU * v / 3 + p * 5.2 + s.rnd(v, 186);
-        double r = 0.72 - 0.3 * Math.sin(p * 2.6) + 0.16 * p + 0.05 * Math.sin(i * 1.3 + v);
-        at[0] = Math.cos(a) * r;
-        at[1] = p * (2.1 + 0.32 * v) + 0.04 * Math.sin(i * 0.9);
-        at[2] = Math.sin(a) * r;
-    }
-
-    /** Three rings of petals around a bud. They stand upright while it is closed and fold outwards as it opens. */
-    private static void rose(Scene s, double t, int id, double x, double y, double z, double yaw, double lean,
-            double start, double size) {
-        double grown = pop(t, start, 0.35) * size * 0.022;
-        double open = ease(t, start + 0.15, 0.7);
-        if (grown <= 0) {
-            return;
-        }
-        Place at = Place.at(x, y, z, yaw, lean + 0.06 * Math.sin(t * 2.5 + id), 0, grown);
-        for (int ring = 0; ring < 3; ring++) {
-            int petals = 3 + ring;
-            for (int i = 0; i < petals; i++) {
-                double a = Math.TAU * i / petals + ring * 0.7 + 1.2 * (1 - open);
-                double tilt = (0.12 + ring * 0.44) * (0.25 + 0.75 * open);
-                Place petal = at.with(Place.at(0, 0, 0, a, tilt, 0, 1)).with(Place.at(0, 5.5 - ring * 0.7, 1.4
-                        + ring * 1.3 * open, 0, 0, 0, 1));
-                KillModels.ROSE[ring].draw(s.solid, petal);
-            }
-        }
-        for (int i = 0; i < 3; i++) {
-            Place green = at.with(Place.at(0, -1, 0, i * 2.1 + 0.4, 1.35, 0, 1.5));
-            KillModels.LEAF.draw(s.solid, green);
         }
     }
 

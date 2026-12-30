@@ -300,8 +300,9 @@ final class MenuArt {
         if (y < 0 && Math.abs(x) < 0.93) {
             double along = 1 / Math.sqrt(1.02 - Math.pow(x / 0.93, 2));
             double front = Math.sqrt(1 - Math.pow(x / 0.93, 2)) * 0.93 * FLAT;
-            double soft = Math.clamp((0.93 - Math.abs(x)) / 0.12, 0, 1);
-            light += 0.075 * soft * along * Math.exp((y - front) / 0.55) * Math.clamp((ABOVE + y) / 0.5, 0, 1);
+            // Without a wide fade its sides would be hard lines on black.
+            double soft = Math.clamp((0.93 - Math.abs(x)) / 0.6, 0, 1);
+            light += 0.075 * soft * soft * (3 - 2 * soft) * along * Math.exp((y - front) / 0.55) * Math.clamp((ABOVE + y) / 0.5, 0, 1);
         }
         double border = Math.min(1, Math.min(SIDE - Math.abs(x), BELOW - y) / 0.3);
         return Math.min(0.95, light) * Math.max(0, border);

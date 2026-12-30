@@ -37,7 +37,7 @@ export const HELP = {
 - Your friend switches on "I see theirs" on the same page.
 - Mods that take away the key for secure chat, such as No Chat Reports, stop sharing.
 - A change can take 20 seconds to show up.`],
-  plus: ["What is Halation Plus", `Six extra cosmetics for people with the role Halation Plus. Everyone can look at them in the menu and sees them on members.
+  plus: ["What is Halation Plus", `Eleven extra cosmetics for people with the role Halation Plus. Everyone can look at them in the menu and sees them on members.
 To wear them, link your Discord account once:
 - In the game: Wear, Plus, "Link". You get a code.
 - Here: type \`/link\` with that code.

@@ -47,6 +47,8 @@ public final class MenuScreen extends Screen {
     private double scroll;
     private double scrollTarget;
     private double opened;
+    /** How much of the landscape is there. In the black menu it only comes in where it is chosen. */
+    private double land = -1;
     private double changed = 1;
     private String hint = "";
     private boolean turning;
@@ -230,7 +232,9 @@ public final class MenuScreen extends Screen {
 
         GuiCanvas canvas = new GuiCanvas(graphics);
         canvas.fill(0, 0, width, height, Colors.fade(shown.ground(), in));
-        canvas.glow(width / 5, height / 3, width * 0.6, height * 0.95, Colors.fade(shown.glow(), in));
+        if (!shown.isBlack()) {
+            canvas.glow(width / 5, height / 3, width * 0.6, height * 0.95, Colors.fade(shown.glow(), in));
+        }
         window(canvas, v, mouseX, mouseY, seconds, in);
         canvas.graphics.nextStratum();
         rail(canvas, mouseX, mouseY, seconds, in);
@@ -240,7 +244,15 @@ public final class MenuScreen extends Screen {
     private void window(GuiCanvas canvas, Visuals v, int mouseX, int mouseY, double seconds, double in) {
         Box w = window();
         Tab t = tab();
-        stage.landscape(canvas, v.look(), t.preview() == null, width - wantedPanel() + 24, height, seconds, in);
+        double all = !shown.isBlack() || openPage == 1 || openPage == 0 && openTab < 2 ? 1 : 0;
+        land = land < 0 ? all : Setting.ease(land, all, seconds * 0.6);
+        if (land < 0.99) {
+            canvas.glow(w.x + w.width / 2, w.y + w.height * 2 / 5, w.width * 0.75, w.height * 0.62,
+                    Colors.fade(shown.glow(), in * (1 - land)));
+        }
+        if (land > 0.01) {
+            stage.landscape(canvas, v.look(), t.preview() == null, width - wantedPanel() + 24, height, seconds, in * land);
+        }
         boolean preview = t.preview() != null;
         int foot = button() == null ? 0 : 12;
         stage.draw(canvas, shown, v, t.show(), w.x, w.y + 18, w.width, w.height - 18 - foot, seconds, in);
@@ -312,6 +324,8 @@ public final class MenuScreen extends Screen {
                 case "Tail" -> worn.tail;
                 case "Suit" -> worn.suit;
                 case "Companion" -> worn.companion;
+                case "Neck" -> worn.neck;
+                case "Feet" -> worn.feet;
                 default -> v.aura;
             };
             case "Effects" -> switch (t.show()) {
@@ -342,7 +356,7 @@ public final class MenuScreen extends Screen {
         Visuals v = VistaClient.settings().visuals;
         boolean dressed = v.head != Visuals.HeadCosmetic.NONE || v.back != Visuals.BackCosmetic.NONE
                 || v.cape != Visuals.Cape.NONE || v.tail != Visuals.Tail.NONE || v.suit != Visuals.Suit.NONE
-                || v.companion != Visuals.Companion.NONE || v.aura != Visuals.Aura.NONE;
+                || v.companion != Visuals.Companion.NONE || v.neck != Visuals.Neck.NONE || v.feet != Visuals.Feet.NONE || v.aura != Visuals.Aura.NONE;
         return switch (page().name()) {
             case "Wear" -> TryOn.any() && !tab().name().equals("Plus") ? "How to wear this"
                     : dressed || TryOn.any() ? "Take everything off" : null;

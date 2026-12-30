@@ -129,10 +129,10 @@ class OutfitShareTest {
 
     @Test
     void whoIsNoMemberKeepsEverythingElseOn() {
-        Visuals v = OutfitCode.read("head=ONI_MASK back=VOID_WINGS cape=EVENT_HORIZON tail=KITSUNE suit=KINTSUGI friend=SPIRIT_KOI");
-        assertEquals(4, HalationPlus.worn(v).size());
+        Visuals v = OutfitCode.read("head=ONI_MASK back=VOID_WINGS cape=EVENT_HORIZON tail=KITSUNE suit=KINTSUGI friend=SPIRIT_KOI neck=GOLD_CHAIN feet=SOUL_STEPS");
+        assertEquals(5, HalationPlus.worn(v).size());
         assertTrue(HalationPlus.strip(v));
-        assertEquals("back=VOID_WINGS tail=KITSUNE", OutfitCode.write(v));
+        assertEquals("back=VOID_WINGS tail=KITSUNE neck=GOLD_CHAIN", OutfitCode.write(v));
         assertFalse(HalationPlus.strip(v));
     }
 

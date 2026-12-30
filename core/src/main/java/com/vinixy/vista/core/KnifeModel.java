@@ -69,6 +69,23 @@ public final class KnifeModel {
                 : new double[] {size / 112.0, (b[0] + b[3]) / 2, (b[1] + b[4]) / 2, 0.5, 0.5};
     }
 
+    /**
+     * How you hold a knife when you see yourself from outside: how far it is tipped down, out and around its own length in
+     * degrees, and its size. Straight ahead only its thin edge and the end of the handle would show from behind.
+     */
+    public static double[] hold(Knife knife, boolean leftHand) {
+        double[] h = switch (knife) {
+            // Blade down, the finger in the ring.
+            case KARAMBIT -> new double[] {130, -25, 140, 0.85};
+            case KUNAI -> new double[] {140, -28, -40, 0.85};
+            // Out of the fist, along the arm.
+            case DAGGERS -> new double[] {65, -10, 30, 0.68};
+            default -> new double[] {-35, -32, -35, 0.78};
+        };
+        int side = leftHand ? -1 : 1;
+        return new double[] {h[0], side * h[1], side * h[2], h[3]};
+    }
+
     /** The middle of the karambit's handle at y from 0 down to the ring. */
     static double gripMiddle(double y) {
         double t = Math.clamp(-y / 50, 0, 1.2);

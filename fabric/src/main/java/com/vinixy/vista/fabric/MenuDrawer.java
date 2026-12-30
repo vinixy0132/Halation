@@ -62,7 +62,7 @@ final class MenuDrawer extends MenuRows {
         logo(x + EDGE, 8);
         place("close", x + w - 22, 8, 16, 16, () -> leaving = true);
         canvas.icon(MenuIcon.CLOSE, x + w - 18, 12, 8, Colors.mix(theme.muted(), theme.text(), hover("close")));
-        field(x + EDGE, 34, w - EDGE * 2, "Search", Colors.mix(behind, theme.accent(), 0.16));
+        field(x + EDGE, 34, w - EDGE * 2, "Search", Colors.mix(behind, theme.tint(), 0.16));
         int top = 62;
         int wideBox = w - EDGE * 2;
         int full = 4;
@@ -98,7 +98,7 @@ final class MenuDrawer extends MenuRows {
     private void box(Group g, int x, int y, int width, int open, int behind) {
         double over = hover(g.name());
         double lit = glide(List.of(g.name(), "group"), OPEN.contains(g.name()) || !search.isBlank() ? 1 : 0, 0.9);
-        int back = Colors.mix(behind, theme.accent(), 0.11 + 0.05 * over);
+        int back = Colors.mix(behind, theme.tint(), 0.11 + 0.05 * over);
         canvas.panel(x - 1, y - 1, width + 2, HEAD + open + 2, 8,
                 Colors.mix(Colors.fade(theme.accent(), 0.22 + 0.2 * over), theme.accent(), lit));
         canvas.panel(x, y, width, HEAD + open, 7, back);

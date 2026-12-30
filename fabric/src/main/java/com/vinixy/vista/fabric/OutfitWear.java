@@ -81,7 +81,7 @@ public final class OutfitWear {
     /** Set while the game draws the player into the interface instead of the world. */
     private static boolean inPicture;
 
-    private enum Part { HEAD, BODY, COMPANION }
+    private enum Part { HEAD, BODY, COMPANION, LEFT_FOOT, RIGHT_FOOT }
 
     /** How often the things on other players move by themselves, near and further away, and up to where they shine. */
     private static final double NEAR = 10;
@@ -179,7 +179,8 @@ public final class OutfitWear {
 
     private static boolean any(Visuals v) {
         return v.head != Visuals.HeadCosmetic.NONE || v.back != Visuals.BackCosmetic.NONE || Outfit.caped(v)
-                || v.tail != Visuals.Tail.NONE || v.companion != Visuals.Companion.NONE;
+                || v.tail != Visuals.Tail.NONE || v.companion != Visuals.Companion.NONE
+                || v.neck != Visuals.Neck.NONE || v.feet != Visuals.Feet.NONE;
     }
 
     /** player may be null when there is none yet. */
@@ -258,6 +259,8 @@ public final class OutfitWear {
         c.wavyCape = v.wavyCape;
         c.tail = v.tail;
         c.companion = v.companion;
+        c.neck = v.neck;
+        c.feet = v.feet;
         c.suit = v.suit;
         c.ownColors = v.ownColors;
         c.rainbow = v.rainbow;
@@ -422,6 +425,12 @@ public final class OutfitWear {
         if (state.hasPose(Pose.SLEEPING) || state.isAutoSpinAttack) {
             return false;
         }
+        if (part == Part.LEFT_FOOT || part == Part.RIGHT_FOOT) {
+            if (o.hasFeet()) {
+                (part == Part.LEFT_FOOT ? model.leftLeg : model.rightLeg).translateAndRotate(pose);
+            }
+            return o.hasFeet();
+        }
         if (part == Part.COMPANION) {
             if (o.hasCompanion()) {
                 standUp(pose, state);
@@ -451,6 +460,7 @@ public final class OutfitWear {
                 mesh.seat(Double.MAX_VALUE);
             }
             case COMPANION -> worn.outfit.drawCompanion(moved, solid, shine, soft);
+            case LEFT_FOOT, RIGHT_FOOT -> worn.outfit.drawFoot(moved, solid, shine, soft);
         }
     }
 

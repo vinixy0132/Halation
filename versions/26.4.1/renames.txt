@@ -36,6 +36,11 @@ SimpleSoundInstance\.forUI\(sound, => SimpleSoundInstance.forUI(net.minecraft.co
 [WeaponLook]
 forUI\(SoundEvents\.PLAYER_ATTACK_NODAMAGE, => forUI(net.minecraft.core.Holder.direct(SoundEvents.PLAYER_ATTACK_NODAMAGE),
 \(graphics, delta\) -> WeaponCaption => graphics -> WeaponCaption
+[RoundPanel]
+RenderPipeline pipeline => GuiPipeline pipeline
+import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; => 
+\bAbstractTexture\b => TextureHandle
+atlas\.getTextureView\(\), atlas\.getSampler\(\) => atlas.textureView(), atlas.sampler()
 [MenuSkin]
 RenderPipeline pipeline => GuiPipeline pipeline
 import com\.mojang\.blaze3d\.pipeline\.RenderPipeline; => 

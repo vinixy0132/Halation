@@ -27,9 +27,14 @@ public final class PlayTestPlus implements FabricClientGameTest {
             both(context, "eclipse", v -> v.head = Visuals.HeadCosmetic.ECLIPSE_HALO);
             both(context, "blades", v -> v.back = Visuals.BackCosmetic.BLADE_WINGS);
             both(context, "oni", v -> v.head = Visuals.HeadCosmetic.ONI_MASK);
+            both(context, "dragon", v -> v.head = Visuals.HeadCosmetic.AZURE_DRAGON);
+            both(context, "liquid", v -> v.head = Visuals.HeadCosmetic.LIQUID_BLUE);
+            both(context, "astral", v -> v.back = Visuals.BackCosmetic.ASTRAL_WINGS);
             both(context, "cape", v -> v.cape = Visuals.Cape.EVENT_HORIZON);
             both(context, "kintsugi", v -> v.suit = Visuals.Suit.KINTSUGI);
             both(context, "koi", v -> v.companion = Visuals.Companion.SPIRIT_KOI);
+            both(context, "lily", v -> v.cape = Visuals.Cape.SPIDER_LILY);
+            both(context, "soul", v -> v.feet = Visuals.Feet.SOUL_STEPS);
             world.getServer().runCommand("time set 18000");
             context.waitTicks(10);
             both(context, "all", v -> {
@@ -62,6 +67,7 @@ public final class PlayTestPlus implements FabricClientGameTest {
             v.tail = Visuals.Tail.NONE;
             v.suit = Visuals.Suit.NONE;
             v.companion = Visuals.Companion.NONE;
+            v.feet = Visuals.Feet.NONE;
             pieces.accept(v);
         });
         camera(context, CameraType.THIRD_PERSON_BACK);

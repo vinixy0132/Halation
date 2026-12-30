@@ -25,7 +25,7 @@ final class Posters implements Piece {
     private static final int ROWS = 32;
 
     /** What moves in a picture. */
-    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM, FILM, HOLE }
+    private enum Move { STILL, TWINKLE, SPARKS, PETALS, DRIFT, BOB, SPIN, SWAY, RUN, RAIN, GLEAM, FILM, HOLE, TEAR, FLOW }
 
     /** glow is how much of the picture shines in the dark, pulse how much of that comes and goes. */
     private record Style(Move move, double glow, double pulse) {
@@ -46,6 +46,7 @@ final class Posters implements Piece {
     private final Pix art = new Pix(W, H);
     /** The glowing matter around the black hole, or null. */
     private final Accretion matter;
+    private final Flow flow;
     private final Sheet sheet;
     private final Sheet lining;
     private final double[][] frame = new double[ROWS + 1][9];
@@ -85,6 +86,10 @@ final class Posters implements Piece {
             case KOI -> new Style(Move.PETALS, 0.08, 0);
             case EMBERFOX -> new Style(Move.SPARKS, 0.4, 0.25);
             case GLOWTIDE -> new Style(Move.BOB, 0.4, 0.25);
+            case SPIDER_LILY -> new Style(Move.PETALS, 0.3, 0.2);
+            case CHROME -> new Style(Move.GLEAM, 0.12, 0);
+            case GLITCH -> new Style(Move.TEAR, 0.35, 0);
+            case RIFT -> new Style(Move.FLOW, 0.5, 0);
             case EVENT_HORIZON -> new Style(Move.HOLE, 0.5, 0.12);
             case DRAGON, SWORDS, HEARTS, ROYAL, CHECKER, STRIPES -> new Style(Move.GLEAM, 0.06, 0);
             case MY_PICTURE -> new Style(picture.moves() ? Move.FILM : Move.STILL, 0, 0);
@@ -104,7 +109,8 @@ final class Posters implements Piece {
             default -> null;
         };
         front = style.move == Move.SWAY ? load(kind, "-front", dye) : null;
-        int own = style.move == Move.SPARKS ? 0xFFFFB84A : 0xFFFFD3E0;
+        int own = style.move == Move.SPARKS ? 0xFFFFB84A : kind == Visuals.Cape.SPIDER_LILY ? 0xFFE8283E : 0xFFFFD3E0;
+        flow = style.move == Move.FLOW ? new Flow(dye) : null;
         spark = dye.own() ? own : dye.over(own);
         matter = style.move == Move.HOLE ? new Accretion(dye) : null;
         paint(0);
@@ -196,11 +202,36 @@ final class Posters implements Piece {
             case RUN -> run(t);
             case RAIN -> rain(t);
             case GLEAM -> gleam(t);
+            case TEAR -> tear(t);
+            case FLOW -> flow.paint(art.c, t);
             case HOLE -> {
                 twinkle(t);
                 matter.paint(art.c, t);
             }
             default -> {
+            }
+        }
+    }
+
+    /** A bad signal: for a moment bands of the picture slip aside and its colours come apart. */
+    private void tear(double t) {
+        double since = t % 4.3;
+        double much = since < 0.45 ? 1 : since > 2.1 && since < 2.3 ? 0.7 : 0;
+        int step = (int) (t * 12);
+        // A faint band of light always runs down.
+        int band = (int) (t * 46) % (H + 60) - 30;
+        for (int y = 0; y < H; y++) {
+            int block = y / (7 + (int) (12 * Noise.at(step / 2, 611)));
+            boolean off = Noise.at(block + step * 31, 612) < 0.42 * much;
+            int slip = off ? (int) ((Noise.at(block + step * 17, 613) - 0.5) * 70) : 0;
+            int split = much > 0 ? 2 + (int) (4 * much * Noise.at(step, 614)) : Noise.at(step / 5, 615) < 0.5 ? 1 : 0;
+            double light = 1 + 0.22 * Math.max(0, 1 - Math.abs(y - band) / 14.0);
+            for (int x = 0; x < W; x++) {
+                int red = base[y * W + Math.floorMod(x + slip - split, W)] >> 16 & 255;
+                int mid = base[y * W + Math.floorMod(x + slip, W)] >> 8 & 255;
+                int blue = base[y * W + Math.floorMod(x + slip + split, W)] & 255;
+                art.c[y * W + x] = 0xFF000000 | Math.min(255, (int) (red * light)) << 16
+                        | Math.min(255, (int) (mid * light)) << 8 | Math.min(255, (int) (blue * light));
             }
         }
     }

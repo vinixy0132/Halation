@@ -2,6 +2,7 @@ package com.vinixy.vista.fabric;
 
 import com.vinixy.vista.core.Brand;
 import com.vinixy.vista.core.Colors;
+import com.vinixy.vista.core.MenuColor;
 
 /** The colours of the chosen client look. They flow over when another look is chosen. */
 final class MenuColors {
@@ -9,6 +10,8 @@ final class MenuColors {
     private static final double SECONDS = 0.3;
 
     private Brand brand;
+    /** Black instead of the colours of the look, so that only the accent has any. */
+    private boolean black = black();
     private int[] from;
     private final int[] now;
     private double done = 1;
@@ -19,14 +22,22 @@ final class MenuColors {
         now = of(brand);
     }
 
-    private static int[] of(Brand b) {
+    private static boolean black() {
+        return VistaClient.settings().menuColor == MenuColor.BLACK;
+    }
+
+    private int[] of(Brand b) {
+        if (black) {
+            return new int[] {b.accent, b.second, 0xFFF4F3F7, 0xFF0E0E10, 0xFF242428, 0xFF050506};
+        }
         return new int[] {b.accent, b.second, b.text, b.surface, b.glow, b.ground};
     }
 
     /** Has to be called once per frame. */
     void follow(Brand wanted, double seconds) {
-        if (wanted != brand) {
+        if (wanted != brand || black != black()) {
             brand = wanted;
+            black = black();
             from = now.clone();
             done = 0;
         }
@@ -38,6 +49,10 @@ final class MenuColors {
         }
     }
 
+    boolean isBlack() {
+        return black;
+    }
+
     /** From 0 to 1 while the colours flow over. */
     double done() {
         return done;
@@ -45,6 +60,11 @@ final class MenuColors {
 
     int accent() {
         return now[0];
+    }
+
+    /** What lifts cards off the surface: a little of the accent, or grey where all is black. */
+    int tint() {
+        return black ? 0xFF8C8C92 : now[0];
     }
 
     /** A second highlight next to the accent. */

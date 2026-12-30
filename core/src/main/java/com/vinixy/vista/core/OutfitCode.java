@@ -32,6 +32,8 @@ public final class OutfitCode {
         put(out, "tail", v.tail);
         put(out, "suit", v.suit);
         put(out, "friend", v.companion);
+        put(out, "neck", v.neck);
+        put(out, "feet", v.feet);
         if (out.length() == 0) {
             return "";
         }
@@ -67,6 +69,8 @@ public final class OutfitCode {
                 case "tail" -> piece(Visuals.Tail.class, value, e -> v.tail = e);
                 case "suit" -> piece(Visuals.Suit.class, value, e -> v.suit = e);
                 case "friend" -> piece(Visuals.Companion.class, value, e -> v.companion = e);
+                case "neck" -> piece(Visuals.Neck.class, value, e -> v.neck = e);
+                case "feet" -> piece(Visuals.Feet.class, value, e -> v.feet = e);
                 case "rainbow" -> v.rainbow = true;
                 case "still" -> v.wavyCape = false;
                 case "color" -> {

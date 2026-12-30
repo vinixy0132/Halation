@@ -22,7 +22,6 @@ final class KillModels {
     static final int[] DUSK = Pix.ramp(0x59437E, 7);
     static final int[] MURK = Pix.ramp(0x35503F, 7);
     static final int[] GOO = Pix.ramp(0x5FBF3F, 7);
-    private static final int[] BATTY = Pix.ramp(0x5E4A78, 7);
 
     private KillModels() {
     }
@@ -298,27 +297,7 @@ final class KillModels {
 
     /** The right wing with the body at its left edge, in five colourings. */
     static final PixelModel[] WINGS = new PixelModel[5];
-    /** The tones of the same five colourings. */
-    static final int[][] PATCHES = new int[5][];
     static final int[] INSECT = {0xFF2A2230, 0xFF4A3B4E, 0xFF6B5668};
-    static final PixelModel BAT_ARM;
-    static final PixelModel BAT_HAND;
-    static final PixelModel BAT = PixelModel.of(7, 9, 7, 3.5, 4, 3.5, (x, y, z) -> {
-        double dx = Math.abs(x - 3);
-        boolean ear = y > 6 && dx == 2 && z > 2 && z < 5 - (y - 7);
-        boolean head = y > 2 && y < 7 && dx < 3 - (y == 6 ? 1 : 0) && z > 1 && z < 7 - (y == 6 || y == 3 ? 1 : 0);
-        boolean belly = y < 4 && dx < 2.5 - (y == 0 ? 1 : 0) && z < 5 && z > 0;
-        if (!ear && !head && !belly) {
-            return 0;
-        }
-        if (head && z == 6 && y == 5 && dx == 1) {
-            return 0xFFFF5A48;
-        }
-        if (head && z == 6 && y == 4 && dx < 2) {
-            return dx == 0 ? 0xFF1B1424 : 0xFFF3E9DC;
-        }
-        return Pix.tone(BATTY, (ear ? 0.55 : 0.3) + y * 0.04 + grain(x / 2, y / 2, z / 3, 0.35));
-    });
 
     static {
         String[] round = {
@@ -351,39 +330,13 @@ final class KillModels {
         int[] spot = {0xFFFFE9A8, 0xFFA8F5FF, 0xFFFFE27A, 0xFFF06A3C, 0xFF7CF2D8};
         for (int i = 0; i < WINGS.length; i++) {
             int[] c = Pix.ramp(base[i], 7);
-            PATCHES[i] = c;
             WINGS[i] = PixelModel.card(art("kabcwy", new int[] {0xFF241B2C, c[5], c[4], c[2], 0xFFFFF7EA, spot[i]},
                     i % 2 == 0 ? round : tailed), 0, i % 2 == 0 ? 5 : 7);
         }
-        int[] skin = Pix.ramp(0x6E3A66, 7);
-        int[] bat = {BATTY[5], BATTY[2], skin[3], skin[2]};
-        BAT_ARM = PixelModel.card(art("ldmn", bat,
-                "......l",
-                "....lld",
-                "..lldmm",
-                "lldmmdm",
-                "dmmmmdm",
-                "mmmmdmm",
-                "mmmmdmm",
-                "nmmmdmn",
-                ".nmmdn.",
-                "..nndn."), 0, 5.5);
-        BAT_HAND = PixelModel.card(art("ldmn", bat,
-                "ll.......",
-                "dmll.....",
-                "mdmmll...",
-                "mdmmmdll.",
-                "mmdmmmddl",
-                "mmdmmmmmd",
-                "nmmdmmmnd",
-                ".nmdmmn.d",
-                "..ndmn...",
-                "....d...."), 0, 5.5);
     }
 
     static final PixelModel BUTTERFLY = PixelModel.of(1, 1, 9, 0.5, 0.5, 4, (x, y, z) -> INSECT[z < 4 ? z % 2 : z < 7
             ? 2 : 0]);
-    static final int[] SPARKLE = {0xFFFFE9A8, 0xFFA8F5FF, 0xFFFFB0D8, 0xFFD8B8FF};
 
     // ---- treasure
 
@@ -577,21 +530,6 @@ final class KillModels {
             "hllm",
             "llmm",
             ".md."), 2, 2);
-
-    /** A curved petal of the bud, of the middle and of the outer ring. */
-    static final PixelModel[] ROSE = {rosePetal(4, 7, 0.1), rosePetal(6, 7, 0), rosePetal(8, 8, -0.06)};
-
-    private static PixelModel rosePetal(int w, int h, double light) {
-        return PixelModel.of(w, h, 3, w / 2.0, h / 2.0, 1, (x, y, z) -> {
-            double dx = Math.abs(x + 0.5 - w / 2.0);
-            // Its lip rolls over, and the big ones bulge outwards in the middle.
-            int depth = y >= h - 1 ? 2 : w > 7 && dx < 2 ? 1 : 0;
-            if (z != depth || dx + Math.max(0, y - h + 2.5) + Math.max(0, 1.5 - y) > w / 2.0 + 0.6) {
-                return 0;
-            }
-            return Pix.tone(RED, 0.3 + light + 0.42 * (y / 2 * 2) / h + (y == h - 1 ? 0.18 : 0));
-        });
-    }
 
     // ---- swords
 

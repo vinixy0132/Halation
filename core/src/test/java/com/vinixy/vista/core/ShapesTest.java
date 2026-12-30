@@ -216,6 +216,7 @@ class ShapesTest {
     void switchingTheClientsLook() throws Exception {
         for (Brand brand : Brand.values()) {
             VistaSettings s = new VistaSettings();
+            s.menuColor = MenuColor.THEME;
             brand.apply(s);
             assertEquals(brand.accent, s.theme.accent);
             assertEquals(brand.surface, s.theme.surface());

@@ -18,7 +18,7 @@ For Minecraft 1.21.4 to 1.21.11 and 26.1.2 to 26.4.1 with Fabric. Press **Right 
 ## Install
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for your version of Minecraft.
-2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.16.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
+2. Take the jar for your version: the number after `mc` in its name is the version of Minecraft, so `halation-mc26.3-0.17.0.jar` is for 26.3. Download it from the [releases](https://github.com/vinixy0132/Halation/releases). Put it and [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder. Remove
    an older Halation jar if you have one; your settings stay.
 3. For more FPS, add [Sodium](https://modrinth.com/mod/sodium). Halation leaves the world's renderer to it. Tested together
    with Sodium 0.9.4 on 26.1.2 and newer, 0.8.15 on 1.21.11, 0.7.3 on 1.21.6 to 1.21.10 and 0.6.13 on 1.21.4 and 1.21.5. On
@@ -43,7 +43,7 @@ Change them in the menu under Tools, Keys (World, Keys in the other three menus)
 
 - **Menus:** four to choose from under Themes, Menu: the showcase with your player on a stage, drop-down panels you can drag
   around, a window with cards, and a side drawer that leaves the world in view. The last three have a search. The quick wheel
-  works next to all of them, with the favourites you pick.
+  works next to all of them, with the favourites you pick. They are black, or take the colours of your theme ("Menu colour").
 - **Looks:** five for the client itself: Halation, Emberfox, Moonmoth, Glowtide and Duskwing.
 - **Presets:** nine for the whole client (Halation, Cozy, Inferno, Frost, Show-off, Clean PvP, Max FPS, Cinematic and Plain),
   five slots for your own, and an undo, under Themes, Presets. Slots are files in `config/vista-presets`, which you can copy.
@@ -55,13 +55,14 @@ Change them in the menu under Tools, Keys (World, Keys in the other three menus)
   none, and arms or gloves only. Or keep the normal sword.
 - **Weapon skins:** 25 for swords, axes, maces, tridents, spears, bows, crossbows and tools, with pattern, wear, shine,
   and a kill counter on the weapon.
-- **Cosmetics:** 22 for the head, from a crown to a top hat and a samurai helmet, 16 pairs of wings, katanas and a scythe, 53 capes, tails, suits, companions and auras, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
+- **Cosmetics:** 36 for the head, from moving headbands to a crown and a samurai helmet, 21 pairs of wings, katanas, a scythe and a soul lantern, 57 capes, tails, suits, companions, auras, a gold chain and burning steps, each modelled down to single feathers, scales and stitches. They move with you, in their own colours or in yours. The capes have sharp, detailed pictures that move: the aurora sways, the galaxy turns, lightning strikes and gold gleams. "Wavy" lets capes bend and wave; without it they stay straight like the game's own. Elytra show the picture of your cape. A picture of your own can be a cape too: a PNG, a JPG, a moving GIF or a cape file, dropped onto the menu (Wear, Cape, "My picture"). A suit is shown instead of your armour, which stays on.
 - **Friends:** players who have Halation see each other's cosmetics on every Minecraft server, and in a world you open to
   friends. Off until you switch it on under Wear, Friends. It goes over Halation's own small server, so the Minecraft server
   needs nothing for it and hears nothing of it. A cape with your own picture is never sent. Armour of other players always stays
   visible.
-- **Halation Plus:** six more pieces: an eclipse behind the head, an oni mask, wings of twelve blades, a cape with a black hole,
-  a suit mended with gold and a pair of koi. Everybody can try them on in the menu and sees them on others. To wear them you need
+- **Halation Plus:** eleven more pieces: an eclipse behind the head, an oni mask, headbands with a living dragon and of liquid
+  metal, wings of twelve blades and of star crystal, capes with a black hole and a red spider lily, a suit mended with gold, a
+  pair of koi and steps of soul fire. Everybody can try them on in the menu and sees them on others. To wear them you need
   the role Halation Plus on [our Discord](https://discord.gg/vzXRBbhazs). Under Wear, Plus, "Link" gives you a code, and `/link`
   on Discord takes it.
 - **High quality mode:** glassy ground, reflections in water, glass, metal and polished stone, knives, crowns, blades and

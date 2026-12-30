@@ -264,7 +264,7 @@ abstract class MenuPreview {
             if (s.lyricBar()) {
                 int wide = width * 2 / 5;
                 int high = height / 11;
-                canvas.panel(x + (width - wide) / 2, y + height / 16, wide, high, high / 2, s.theme.panel);
+                canvas.panel(x + (width - wide) / 2, y + height / 16, wide, high, high / 2, s.theme.panel());
                 row(canvas, s, sung, x + width / 2.0, y + height / 16.0 + high * 0.72, high / 15.0, 1);
             }
             if (s.lyricPlaces().contains(LyricStage.Place.SKY)) {

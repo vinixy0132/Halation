@@ -66,7 +66,7 @@ class VistaCoreTest {
         Files.writeString(file, "zoom.strength=NaN\ntheme.accent=blue\ncrosshair.length=900\nhud.fps.enabled=maybe\n");
         VistaSettings s = VistaSettings.load(file);
         assertEquals(4, s.zoomStrength);
-        assertEquals(new Theme().accent, s.theme.accent);
+        assertEquals(new VistaSettings().theme.accent, s.theme.accent);
         assertEquals(20, s.crosshair.length);
         assertTrue(s.elements.getFirst().enabled);
     }

@@ -28,12 +28,70 @@ final class KnifeCast {
         ANYWHERE
     }
 
+    /** What is drawn in the place of a part. */
+    enum Layer {
+        ITSELF,
+        /** What it reflects, only where it mirrors anything. */
+        LIGHT,
+        /** What glows on it. */
+        GLOW
+    }
+
     /** Lifts light off the surface it lies on. */
     private static final float ABOVE = 0.012F;
     /** How far you can see up and down at a distance of 1. The game shows 0.7 of it, and other mods can make it wider. */
     private static final float VIEW = 1.5F;
     /** Numbers for each corner: where it is and the direction its surface faces there. */
     static final int CORNER = 6;
+
+    /**
+     * What a part is made of, packed closely: a corner of the part itself takes so much room that most of the time would
+     * go into fetching it from the memory.
+     */
+    private static final class Body {
+        /** For each corner where it is, the direction it faces and the way that light is lifted off it. */
+        static final int OWN = 9;
+        final float[] part;
+        /** Which corner each corner of a surface is, and where the part has each of them first. */
+        final int[] quads;
+        final int[] firsts;
+        final float[] own;
+        /** Left and top in the picture for each corner of a surface. */
+        final float[] places;
+        final float[] mirrors;
+        /** The surfaces that mirror anything at all. A glove is mostly cloth. */
+        final boolean[] polished;
+        boolean bent = true;
+
+        Body(KnifeMesh.Part of) {
+            part = of.all();
+            quads = of.same();
+            firsts = of.firsts();
+            own = new float[firsts.length * OWN];
+            places = new float[quads.length * 2];
+            mirrors = new float[firsts.length];
+            polished = new boolean[quads.length / 4];
+            for (int c = 0; c < firsts.length; c++) {
+                mirrors[c] = part[firsts[c] + 8];
+            }
+            for (int i = 0; i < quads.length; i++) {
+                places[i * 2] = part[i * KnifeMesh.STRIDE + 6];
+                places[i * 2 + 1] = part[i * KnifeMesh.STRIDE + 7];
+                polished[i / 4] |= mirrors[quads[i]] > 0;
+            }
+        }
+
+        float[] own() {
+            if (bent) {
+                bent = false;
+                for (int c = 0; c < firsts.length; c++) {
+                    System.arraycopy(part, firsts[c], own, c * OWN, 6);
+                    System.arraycopy(part, firsts[c] + 9, own, c * OWN + 6, 3);
+                }
+            }
+            return own;
+        }
+    }
 
     /** For each part how it lies there and how light lies on it. The parts of all knives stay loaded too. */
     private static final Map<KnifeMesh.Part, KnifeCast[]> KNOWN = new IdentityHashMap<>();
@@ -42,11 +100,9 @@ final class KnifeCast {
     private static float[] places = new float[0];
     private static boolean[] bright = new boolean[0];
 
-    private final float[] part;
-    private final float above;
-    /** Which corner each corner of a surface is, and where the part has each of them first. */
+    private final Body body;
+    private final Layer layer;
     private final int[] quads;
-    private final int[] firsts;
     private final Matrix4f place = new Matrix4f();
     private Eye eye;
     /** The shape of the screen, and the directions to its inside from each of its four sides. */
@@ -58,19 +114,21 @@ final class KnifeCast {
     private int showing;
     final float[] at;
 
-    private KnifeCast(KnifeMesh.Part of, float above) {
-        part = of.all();
-        this.above = above;
-        quads = of.same();
-        firsts = of.firsts();
-        seen = new boolean[firsts.length];
+    private KnifeCast(Body body, Layer layer) {
+        this.body = body;
+        this.layer = layer;
+        quads = body.quads;
+        seen = new boolean[body.firsts.length];
         shown = new int[quads.length / 4];
-        at = new float[firsts.length * CORNER];
+        at = new float[seen.length * CORNER];
     }
 
-    /** The part itself, or the light on it. */
-    static KnifeCast of(KnifeMesh.Part part, PoseStack.Pose pose, Eye eye, boolean light) {
-        KnifeCast cast = KNOWN.computeIfAbsent(part, p -> new KnifeCast[] {new KnifeCast(p, 0), new KnifeCast(p, ABOVE)})[light ? 1 : 0];
+    static KnifeCast of(KnifeMesh.Part part, PoseStack.Pose pose, Eye eye, Layer layer) {
+        KnifeCast cast = KNOWN.computeIfAbsent(part, p -> {
+            Body body = new Body(p);
+            return new KnifeCast[] {new KnifeCast(body, Layer.ITSELF), new KnifeCast(body, Layer.LIGHT),
+                new KnifeCast(body, Layer.GLOW)};
+        })[layer.ordinal()];
         float wide = eye == Eye.OWN ? (float) Minecraft.getInstance().getWindow().getWidth()
                 / Math.max(1, Minecraft.getInstance().getWindow().getHeight()) : 0;
         if (cast.eye != eye || cast.wide != wide || !cast.place.equals(pose.pose())) {
@@ -79,8 +137,8 @@ final class KnifeCast {
             cast.place.set(pose.pose());
             cast.move(pose.normal());
         }
-        if (colors.length < cast.firsts.length) {
-            colors = new int[cast.firsts.length];
+        if (colors.length < cast.seen.length) {
+            colors = new int[cast.seen.length];
             places = new float[colors.length * 2];
             bright = new boolean[colors.length];
         }
@@ -91,20 +149,23 @@ final class KnifeCast {
     static void changed(KnifeMesh.Part part) {
         KnifeCast[] casts = KNOWN.get(part);
         if (casts != null) {
-            casts[0].eye = null;
-            casts[1].eye = null;
+            casts[0].body.bent = true;
+            for (KnifeCast cast : casts) {
+                cast.eye = null;
+            }
         }
     }
 
     private void move(Matrix3f turn) {
-        for (int c = 0; c < firsts.length; c++) {
-            int i = firsts[c];
-            float x = part[i] + part[i + 9] * above;
-            float y = part[i + 1] + part[i + 10] * above;
-            float z = part[i + 2] + part[i + 11] * above;
-            at[c * CORNER] = place.m00() * x + place.m10() * y + place.m20() * z + place.m30();
-            at[c * CORNER + 1] = place.m01() * x + place.m11() * y + place.m21() * z + place.m31();
-            at[c * CORNER + 2] = place.m02() * x + place.m12() * y + place.m22() * z + place.m32();
+        float[] own = body.own();
+        float above = layer == Layer.ITSELF ? 0 : ABOVE;
+        for (int i = 0, to = 0; i < own.length; i += Body.OWN, to += CORNER) {
+            float x = own[i] + own[i + 6] * above;
+            float y = own[i + 1] + own[i + 7] * above;
+            float z = own[i + 2] + own[i + 8] * above;
+            at[to] = place.m00() * x + place.m10() * y + place.m20() * z + place.m30();
+            at[to + 1] = place.m01() * x + place.m11() * y + place.m21() * z + place.m31();
+            at[to + 2] = place.m02() * x + place.m12() * y + place.m22() * z + place.m32();
         }
         Arrays.fill(seen, false);
         showing = 0;
@@ -118,6 +179,9 @@ final class KnifeCast {
         // Turning something inside out also turns the way its corners go around.
         float hand = place.determinant3x3() < 0 ? -1 : 1;
         for (int q = 0; q < shown.length; q++) {
+            if (layer == Layer.LIGHT && !body.polished[q]) {
+                continue;
+            }
             int a = quads[q * 4];
             int b = quads[q * 4 + 1];
             int c = quads[q * 4 + 2];
@@ -131,12 +195,12 @@ final class KnifeCast {
                 seen[d] = true;
             }
         }
-        for (int c = 0; c < firsts.length; c++) {
+        for (int c = 0; c < seen.length; c++) {
             if (seen[c]) {
-                int i = firsts[c] + 3;
-                float x = turn.m00() * part[i] + turn.m10() * part[i + 1] + turn.m20() * part[i + 2];
-                float y = turn.m01() * part[i] + turn.m11() * part[i + 1] + turn.m21() * part[i + 2];
-                float z = turn.m02() * part[i] + turn.m12() * part[i + 1] + turn.m22() * part[i + 2];
+                int i = c * Body.OWN + 3;
+                float x = turn.m00() * own[i] + turn.m10() * own[i + 1] + turn.m20() * own[i + 2];
+                float y = turn.m01() * own[i] + turn.m11() * own[i + 1] + turn.m21() * own[i + 2];
+                float z = turn.m02() * own[i] + turn.m12() * own[i + 1] + turn.m22() * own[i + 2];
                 float unit = 1 / (float) Math.sqrt(x * x + y * y + z * z);
                 at[c * CORNER + 3] = x * unit;
                 at[c * CORNER + 4] = y * unit;
@@ -177,18 +241,18 @@ final class KnifeCast {
     }
 
     int corners() {
-        return firsts.length;
+        return seen.length;
     }
 
     /** Where a corner is on the surface itself, below the light. */
     Vector3f under(int corner, Vector3f out) {
-        int i = firsts[corner];
-        return place.transformPosition(part[i], part[i + 1], part[i + 2], out);
+        int i = corner * Body.OWN;
+        return place.transformPosition(body.own[i], body.own[i + 1], body.own[i + 2], out);
     }
 
     /** How much of its surroundings a corner mirrors. */
     float mirrors(int corner) {
-        return part[firsts[corner] + 8];
+        return body.mirrors[corner];
     }
 
     /** What a corner gets in the pass that is drawn next. */
@@ -199,11 +263,12 @@ final class KnifeCast {
         places[corner * 2 + 1] = v;
     }
 
-    /** Draws the light that every corner was given. Where there is hardly any, it can be left out. */
+    /** Draws the light that every corner was given: all that can be seen, or only what is worth it. */
     void lights(VertexConsumer out, int light, boolean all) {
         for (int s = 0; s < showing; s++) {
             int q = shown[s] * 4;
-            if (all || bright[quads[q]] || bright[quads[q + 1]] || bright[quads[q + 2]] || bright[quads[q + 3]]) {
+            if (all ? (colors[quads[q]] | colors[quads[q + 1]] | colors[quads[q + 2]] | colors[quads[q + 3]]) >>> 24 != 0
+                    : bright[quads[q]] || bright[quads[q + 1]] || bright[quads[q + 2]] || bright[quads[q + 3]]) {
                 for (int c = q; c < q + 4; c++) {
                     int own = quads[c];
                     corner(out, own, colors[own], places[own * 2], places[own * 2 + 1], light);
@@ -216,7 +281,7 @@ final class KnifeCast {
     void picture(VertexConsumer out, int light) {
         for (int s = 0; s < showing; s++) {
             for (int c = shown[s] * 4; c < shown[s] * 4 + 4; c++) {
-                corner(out, quads[c], -1, part[c * KnifeMesh.STRIDE + 6], part[c * KnifeMesh.STRIDE + 7], light);
+                corner(out, quads[c], -1, body.places[c * 2], body.places[c * 2 + 1], light);
             }
         }
     }

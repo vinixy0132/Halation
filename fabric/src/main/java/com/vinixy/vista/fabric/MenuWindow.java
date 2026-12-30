@@ -110,7 +110,7 @@ final class MenuWindow extends MenuBase {
         place("close", x + w - 23, y + 9, 16, 16, this::onClose);
         canvas.icon(MenuIcon.CLOSE, x + w - 19, y + 13, 8, Colors.mix(theme.muted(), theme.text(), hover("close")));
         int fw = Math.min(150, w / 3);
-        field(x + w - fw - 32, y + 8, fw, "Search", Colors.mix(behind, theme.accent(), 0.16));
+        field(x + w - fw - 32, y + 8, fw, "Search", Colors.mix(behind, theme.tint(), 0.16));
         canvas.fill(x, y + HEAD, w, 1, Colors.fade(theme.accent(), 0.25));
         int side = side();
         canvas.fill(x + side, y + HEAD, 1, h - HEAD, Colors.fade(theme.accent(), 0.25));
@@ -191,7 +191,7 @@ final class MenuWindow extends MenuBase {
         double lit = glide(List.of(f, "lit"), f.lit() ? 1 : 0, 1);
         int accent = theme.accent();
         canvas.panel(x - 1, y - 1, w + 2, CARD + 2, 8, Colors.mix(Colors.fade(accent, 0.24 + 0.3 * over), accent, lit));
-        int base = Colors.mix(solid(), accent, 0.1 + 0.05 * over);
+        int base = Colors.mix(solid(), theme.tint(), 0.1 + 0.05 * over);
         canvas.panel(x, y, w, CARD, 7, base);
         if (lit > 0.01) {
             canvas.sheet(x, y, w, CARD, 7, Colors.fade(accent, 0.34 * lit), Colors.fade(accent, 0.1 * lit));

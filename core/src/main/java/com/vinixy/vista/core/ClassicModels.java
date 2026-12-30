@@ -34,7 +34,6 @@ final class ClassicModels {
     static final Voxels SCYTHE = scythe();
     static final Voxels EYEBALL = Voxels.of(-8, -8, -8, 8, 8, 8, ClassicModels::eyeball);
     static final Voxels TNT = Voxels.of(-8, 0, -8, 8, 20, 8, ClassicModels::tnt);
-    static final Voxels POPPER = Voxels.of(-5, 0, -5, 5, 15, 5, ClassicModels::popper);
     static final Voxels SKULL = Voxels.of(-12, 0, -8, 12, 18, 9, ClassicModels::skull);
     static final Voxels JAW = Voxels.of(-6, -5, -8, 6, 1, 3, ClassicModels::jaw);
     static final Voxels METEOR = Voxels.of(-10, -10, -10, 10, 10, 10, ClassicModels::meteor);
@@ -239,22 +238,6 @@ final class ClassicModels {
         double up = y - 6;
         boolean mark = Math.abs(across + (up > 3 ? 0.5 : 0)) < 2.6 - up * 0.55;
         return mark ? 0xFF2A2226 : 0xFFF1E9DC;
-    }
-
-    private static int popper(double x, double y, double z) {
-        double r = Math.hypot(x, z);
-        double wide = 1.4 + y * 0.24;
-        if (r > wide || y > 13 && r < wide - 1.3) {
-            return 0;
-        }
-        if (y > 13) {
-            return tone(ClassicKit.GOLD, 0.85);
-        }
-        if (y < 1) {
-            return tone(ClassicKit.GOLD, 0.5);
-        }
-        double spiral = (y * 0.55 + Math.atan2(z, x) / Math.TAU * 4 + 12) % 4;
-        return spiral < 1 ? 0xFFFFFFFF : spiral < 2 ? 0xFFFF5470 : spiral < 3 ? 0xFFFFD23E : 0xFF35C8F0;
     }
 
     /** A horned skull. The jaw is a model of its own, so the mouth can open. */

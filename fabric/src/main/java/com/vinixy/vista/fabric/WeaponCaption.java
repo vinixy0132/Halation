@@ -43,7 +43,7 @@ final class WeaponCaption {
         double ease = shown * shown * (3 - 2 * shown);
         int x = (graphics.guiWidth() - width) / 2;
         int y = graphics.guiHeight() - FROM_BOTTOM - HEIGHT + (int) Math.round((1 - ease) * 6);
-        c.panel(x, y, width, HEIGHT, 5, Colors.fade(theme.panel, ease));
+        c.panel(x, y, width, HEIGHT, 5, Colors.fade(theme.panel(), ease));
         c.panel(x + 5, y + 6, 2, HEIGHT - 12, 1, Colors.fade(finish.tier.color, ease));
         c.fade(x + 7, y + 6, width / 2, HEIGHT - 12, Colors.fade(finish.tier.color, ease * 0.2),
                 finish.tier.color & 0xFFFFFF);

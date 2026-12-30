@@ -1,12 +1,14 @@
 package com.vinixy.vista.gametest;
 
 import com.vinixy.vista.core.Brand;
+import com.vinixy.vista.core.HalationPlus;
 import com.vinixy.vista.core.HitEffect;
 import com.vinixy.vista.core.KillEffect;
 import com.vinixy.vista.core.SkyPreset;
 import com.vinixy.vista.core.VistaSettings;
 import com.vinixy.vista.core.Visuals;
 import com.vinixy.vista.core.WorldTheme;
+import java.util.List;
 import java.util.Locale;
 
 /** Uses the menu's pages with pictures the way a player does: client looks, themes, skies, outfits and effects. */
@@ -45,19 +47,26 @@ public final class MenuTest extends MenuTestMouse {
         check(s.visuals.sky == SkyPreset.VANILLA, "the vanilla theme left " + s.visuals.sky);
     }
 
+    /** Where a free piece is on its shelf: after none, the own picture among the capes, and the pieces of Halation Plus. */
+    private static int shelved(Enum<?> piece) {
+        int at = 0;
+        for (Enum<?> other : piece.getDeclaringClass().getEnumConstants()) {
+            at += other.ordinal() < piece.ordinal() || HalationPlus.has(other) || other == Visuals.Cape.MY_PICTURE ? 1 : 0;
+        }
+        return at;
+    }
+
     private void wear(Visuals v) {
         page(2);
+        List<Enum<?>> wanted = List.of(Visuals.HeadCosmetic.KOI_HEADBAND, Visuals.BackCosmetic.VOID_WINGS, Visuals.Cape.CHROME,
+                Visuals.Tail.CAT, Visuals.Suit.MAGMA, Visuals.Companion.WISP, Visuals.Aura.RISING);
         String[] tabs = {"Head", "Wings", "Cape", "Tail", "Suit", "Companion", "Aura"};
-        // So many pieces of Halation Plus come first on each shelf.
-        int[] plus = {2, 1, 1, 0, 1, 1, 0};
         for (int i = 0; i < tabs.length; i++) {
-            tab(i);
-            // The own picture comes second on the shelf of capes, but not in the list.
-            tile(tabs[i], plus[i] + (i == 1 ? Visuals.BackCosmetic.VOID_WINGS.ordinal() : i == 2 ? 3 : 2));
+            tab(tabs[i]);
+            tile(tabs[i], shelved(wanted.get(i)));
             picture("wear-" + tabs[i].toLowerCase(Locale.ROOT));
         }
-        check(v.head.ordinal() == 2 && v.back == Visuals.BackCosmetic.VOID_WINGS && v.cape.ordinal() == 2
-                && v.tail.ordinal() == 2 && v.suit.ordinal() == 2 && v.companion.ordinal() == 2 && v.aura.ordinal() == 2,
+        check(wanted.equals(List.of(v.head, v.back, v.cape, v.tail, v.suit, v.companion, v.aura)),
                 "the outfit is " + v.head + " " + v.back + " " + v.cape + " " + v.tail + " " + v.suit + " " + v.companion);
         boolean own = v.ownColors;
         int[] colors = row("Own colour");

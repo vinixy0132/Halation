@@ -246,6 +246,10 @@ final class MenuFeatures {
                         take("Wear/Suit", "Suit")),
                 item(MenuIcon.GHOST, "Companion", Visuals.Companion.class, () -> v.companion, e -> v.companion = e, Show.FRONT,
                         take("Wear/Companion", "Companion")),
+                item(MenuIcon.NECK, "Neck", Visuals.Neck.class, () -> v.neck, e -> v.neck = e, Show.FRONT,
+                        take("Wear/Neck", "Neck")),
+                item(MenuIcon.FEET, "Feet", Visuals.Feet.class, () -> v.feet, e -> v.feet = e, Show.FRONT,
+                        take("Wear/Feet", "Feet")),
                 item(MenuIcon.AURA, "Aura", Visuals.Aura.class, () -> v.aura, e -> v.aura = e, Show.FRONT,
                         take("Wear/Aura", "Aura"))));
         List<Setting> foot = tabs.get("Wear/Head").foot();

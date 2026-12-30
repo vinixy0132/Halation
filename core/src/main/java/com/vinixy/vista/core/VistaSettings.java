@@ -32,7 +32,7 @@ public final class VistaSettings {
 
     /** Which of its names and colours the client shows. */
     public Brand brand = Brand.HALATION;
-    public final Theme theme = new Theme();
+    public final Theme theme = new Theme(() -> this.menuColor == MenuColor.BLACK);
     public final Crosshair crosshair = new Crosshair();
     public final BlockOutline outline = new BlockOutline();
     public final HandView hand = new HandView();
@@ -55,6 +55,7 @@ public final class VistaSettings {
     public double zoomStrength = 4;
     /** Which menu the settings open in. */
     public MenuStyle menu = MenuStyle.STAGE;
+    public MenuColor menuColor = MenuColor.BLACK;
     /** What happens when there is a newer version. */
     public Updating updates = Updating.ASK;
     /** Whether the quick wheel opens at all, and what lies on it. */
@@ -309,6 +310,7 @@ public final class VistaSettings {
         }));
         whole(all, "client.presetSum", Integer.MIN_VALUE, Integer.MAX_VALUE, () -> presetSum, i -> presetSum = i);
         choice(all, "menu.style", MenuStyle.class, () -> menu, e -> menu = e);
+        choice(all, "menu.color", MenuColor.class, () -> menuColor, e -> menuColor = e);
         choice(all, "menu.updates", Updating.class, () -> updates, e -> updates = e);
         flag(all, "menu.wheel", () -> wheel, b -> wheel = b);
         all.add(new Entry("menu.quick", () -> Quick.write(quick), text -> {
@@ -380,6 +382,8 @@ public final class VistaSettings {
         choice(all, "cosmetics.tail", Visuals.Tail.class, () -> v.tail, e -> v.tail = e);
         choice(all, "cosmetics.suit", Visuals.Suit.class, () -> v.suit, e -> v.suit = e);
         choice(all, "cosmetics.companion", Visuals.Companion.class, () -> v.companion, e -> v.companion = e);
+        choice(all, "cosmetics.neck", Visuals.Neck.class, () -> v.neck, e -> v.neck = e);
+        choice(all, "cosmetics.feet", Visuals.Feet.class, () -> v.feet, e -> v.feet = e);
         flag(all, "cosmetics.ownColors", () -> v.ownColors, b -> v.ownColors = b);
         color(all, "cosmetics.color", () -> v.cosmeticColor, i -> v.cosmeticColor = i);
         all.add(new Entry("capes.file", () -> ownCape.file, text -> ownCape.file = text));

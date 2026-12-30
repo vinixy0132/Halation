@@ -22,17 +22,17 @@ final class NewKills {
     static void draw(KillEffect effect, Scene s, double t) {
         switch (effect) {
             case LIGHT_PILLAR -> lightPillar(s, t);
-            case GALAXY -> galaxy(s, t);
-            case BUTTERFLIES -> CreatureKills.butterflies(s, t);
-            case BATS -> CreatureKills.bats(s, t);
+            case GALAXY -> RenewedBlasts.galaxy(s, t);
+            case BUTTERFLIES -> RenewedNature.butterflies(s, t);
+            case BATS -> RenewedNature.bats(s, t);
             case COIN_RAIN -> PropKills.coinRain(s, t);
             case HEARTBREAK -> PropKills.heartbreak(s, t);
             case MUSIC -> PropKills.music(s, t);
-            case ROSES -> PropKills.roses(s, t);
+            case ROSES -> RenewedNature.roses(s, t);
             case SWORD_RAIN -> PropKills.swordRain(s, t);
             case SKULL -> CreatureKills.skull(s, t);
             case DRAGON -> SerpentDragon.draw(s, t);
-            case PIXELATE -> ScreenKills.pixelate(s, t);
+            case PIXELATE -> RenewedBlasts.pixelate(s, t);
             case GLITCH -> ScreenKills.glitch(s, t);
             case SLIME -> CreatureKills.slime(s, t);
             default -> {
@@ -49,27 +49,9 @@ final class NewKills {
                 c.add(new Cue(1.75, "block.beacon.deactivate", 0.6, 1.6));
                 c.add(new Cue(2.2, "block.amethyst_block.chime", 0.8, 1.4));
             }
-            case GALAXY -> {
-                c.add(new Cue(0, "block.respawn_anchor.charge", 0.6, 0.6));
-                c.add(new Cue(0.45, "entity.firework_rocket.large_blast", 0.6, 0.6));
-                c.add(new Cue(0.55, "block.amethyst_block.resonate", 0.8, 0.7));
-                c.add(new Cue(1.5, "block.amethyst_block.chime", 0.6, 1.2));
-                c.add(new Cue(2.7, "block.amethyst_block.chime", 0.5, 0.7));
-            }
-            case BUTTERFLIES -> {
-                c.add(new Cue(0, "block.azalea_leaves.break", 0.7, 1.4));
-                c.add(new Cue(0.3, "entity.parrot.fly", 0.5, 1.6));
-                c.add(new Cue(0.7, "block.amethyst_block.chime", 0.6, 1.5));
-                c.add(new Cue(1.2, "entity.parrot.fly", 0.4, 1.9));
-                c.add(new Cue(1.9, "block.amethyst_block.chime", 0.4, 1.9));
-            }
-            case BATS -> {
-                c.add(new Cue(0, "entity.breeze.wind_burst", 0.5, 0.6));
-                c.add(new Cue(0.15, "entity.bat.takeoff", 0.7, 0.8));
-                c.add(new Cue(0.4, "entity.bat.ambient", 0.5, 0.9));
-                c.add(new Cue(0.7, "entity.bat.takeoff", 0.5, 1.1));
-                c.add(new Cue(1.3, "entity.bat.ambient", 0.4, 1.2));
-            }
+            case GALAXY -> RenewedBlasts.galaxyCues(c);
+            case BUTTERFLIES -> RenewedNature.butterfliesCues(c);
+            case BATS -> RenewedNature.batsCues(c);
             case COIN_RAIN -> {
                 c.add(new Cue(0.02, "block.wood.place", 0.8, 0.8));
                 c.add(new Cue(0.42, "block.chest.open", 0.8, 1.1));
@@ -97,14 +79,7 @@ final class NewKills {
                     c.add(new Cue(at, i % 4 == 0 ? "block.note_block.pling" : "block.note_block.bit", 0.5, tune[i]));
                 }
             }
-            case ROSES -> {
-                c.add(new Cue(0, "block.vine.place", 0.8, 0.7));
-                c.add(new Cue(0.4, "block.azalea.place", 0.7, 0.8));
-                c.add(new Cue(0.8, "block.vine.step", 0.7, 0.8));
-                c.add(new Cue(1.1, "block.spore_blossom.place", 0.8, 1));
-                c.add(new Cue(1.4, "block.amethyst_block.chime", 0.5, 1.1));
-                c.add(new Cue(2.2, "block.cherry_leaves.fall", 0.7, 0.9));
-            }
+            case ROSES -> RenewedNature.rosesCues(c);
             case SWORD_RAIN -> {
                 c.add(new Cue(0, "block.amethyst_block.resonate", 0.7, 1.3));
                 for (int i = 0; i < PropKills.SWORDS; i += 2) {
@@ -121,12 +96,7 @@ final class NewKills {
                 c.add(new Cue(CreatureKills.BONES, "entity.skeleton.death", 0.8, 0.7));
             }
             case DRAGON -> SerpentDragon.cues(c);
-            case PIXELATE -> {
-                for (int i = 0; i < 12; i++) {
-                    c.add(new Cue(0.1 + i * 0.14, "block.note_block.bit", 0.35, 0.6 + i * 0.11));
-                }
-                c.add(new Cue(1.85, "block.note_block.pling", 0.5, 0.6));
-            }
+            case PIXELATE -> RenewedBlasts.pixelateCues(c);
             case GLITCH -> {
                 double[] at = {0, 0.12, 0.3, 0.78, 0.86, 1.1, 1.46, 1.54, 1.62};
                 for (int i = 0; i < at.length; i++) {

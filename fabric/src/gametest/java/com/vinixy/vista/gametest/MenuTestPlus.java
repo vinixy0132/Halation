@@ -9,7 +9,6 @@ import java.io.IOException;
 /** Halation Plus from the first look to the role and back, with a stand-in for the cosmetics server. */
 public final class MenuTestPlus extends MenuTestMouse {
     private static final int WEAR = 2;
-    private static final int PLUS = 8;
 
     @Override
     void use(VistaSettings s) {
@@ -28,7 +27,8 @@ public final class MenuTestPlus extends MenuTestMouse {
 
     private static boolean bare(Visuals v) {
         return v.head == Visuals.HeadCosmetic.NONE && v.back == Visuals.BackCosmetic.NONE && v.cape == Visuals.Cape.NONE
-                && v.suit == Visuals.Suit.NONE && v.companion == Visuals.Companion.NONE;
+                && v.suit == Visuals.Suit.NONE && v.companion == Visuals.Companion.NONE
+                && v.neck == Visuals.Neck.NONE && v.feet == Visuals.Feet.NONE;
     }
 
     /** Everybody can try them on, and nothing of it is worn or saved. */
@@ -39,23 +39,23 @@ public final class MenuTestPlus extends MenuTestMouse {
         tab(0);
         context.waitTicks(40);
         picture("plus-shelf");
-        tile("Head", 2);
+        tile("Head", 4);
         check(bare(v), "the mask is worn");
         context.waitTicks(20);
         picture("plus-try-mask");
         tab(1);
-        tile("Wings", 1);
+        tile("Wings", 2);
         context.waitTicks(20);
         picture("plus-try-both");
         center(box(call(screen(), "buttonBox")));
         context.waitTicks(20);
         check("Plus".equals(call(call(screen(), "tab"), "name")), "the button leads somewhere else");
         picture("plus-alone");
-        tile("Plus pieces", 4);
+        tile("Plus pieces", 8);
         context.waitTicks(20);
         picture("plus-try-suit");
-        tile("Plus pieces", 4);
-        tile("Plus pieces", 3);
+        tile("Plus pieces", 8);
+        tile("Plus pieces", 6);
         context.waitTicks(20);
         picture("plus-try-cape");
         check(bare(v) && bare(saved().visuals), "something tried on is worn");
@@ -85,7 +85,7 @@ public final class MenuTestPlus extends MenuTestMouse {
         picture("plus-member");
         tile("Plus pieces", 0);
         check(s.visuals.head == Visuals.HeadCosmetic.ECLIPSE_HALO, "the halo is not worn");
-        tile("Plus pieces", 2);
+        tile("Plus pieces", 4);
         check(s.visuals.back == Visuals.BackCosmetic.NONE, "the wings did not come off");
         context.waitTicks(20);
         picture("plus-worn");

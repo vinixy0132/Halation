@@ -12,13 +12,13 @@ final class ClassicKills {
         switch (effect) {
             case POOF -> ClassicParty.poof(s, t);
             case LIGHTNING -> ClassicBlasts.lightning(s, t);
-            case BLOOD -> ClassicBlasts.blood(s, t);
+            case BLOOD -> RenewedBlasts.blood(s, t);
             case SOULS -> ClassicSpirits.souls(s, t);
             case EXPLOSION -> ClassicBlasts.explosion(s, t);
-            case FIREWORK -> ClassicParty.firework(s, t);
+            case FIREWORK -> RenewedParty.firework(s, t);
             case ENDER -> ClassicSpirits.ender(s, t);
             case TOTEM -> ClassicParty.totem(s, t);
-            case CONFETTI -> ClassicParty.confetti(s, t);
+            case CONFETTI -> RenewedParty.confetti(s, t);
             case CHERRY_BLOSSOM -> ClassicParty.cherry(s, t);
             case FROST -> ClassicBlasts.frost(s, t);
             case BLOOD_RAIN -> ClassicStorms.bloodRain(s, t);
@@ -46,12 +46,7 @@ final class ClassicKills {
                 out.add(new Cue(0, "entity.lightning_bolt.thunder", 0.6, 1.2));
                 out.add(new Cue(0.35, "entity.lightning_bolt.impact", 0.65, 1.3));
             }
-            case BLOOD -> {
-                out.add(new Cue(0, "entity.player.attack.sweep", 0.8, 0.7));
-                out.add(new Cue(0.2, "entity.player.attack.sweep", 0.6, 0.85));
-                out.add(new Cue(0.2, "entity.player.hurt_sweet_berry_bush", 0.8, 0.8));
-                out.add(new Cue(0.25, "block.honey_block.break", 0.8, 0.6));
-            }
+            case BLOOD -> RenewedBlasts.bloodCues(out);
             case SOULS -> {
                 out.add(new Cue(0, "particle.soul_escape", 0.8, 1));
                 out.add(new Cue(0.5, "entity.allay.ambient_without_item", 0.8, 0.5));
@@ -60,13 +55,7 @@ final class ClassicKills {
                 out.add(new Cue(0, "entity.tnt.primed", 0.8, 1.4));
                 out.add(new Cue(0.7, "entity.generic.explode", 0.8, 1.1));
             }
-            case FIREWORK -> {
-                out.add(new Cue(0, "entity.firework_rocket.launch", 0.8, 1));
-                out.add(new Cue(0.65, "entity.firework_rocket.blast", 0.8, 1));
-                out.add(new Cue(0.98, "entity.firework_rocket.blast", 0.8, 1.15));
-                out.add(new Cue(1.3, "entity.firework_rocket.blast", 0.8, 1.3));
-                out.add(new Cue(1.5, "entity.firework_rocket.twinkle", 0.65, 1));
-            }
+            case FIREWORK -> RenewedParty.fireworkCues(out);
             case ENDER -> {
                 out.add(new Cue(0, "entity.enderman.teleport", 0.8, 0.8));
                 out.add(new Cue(0, "block.end_portal_frame.fill", 0.8, 0.8));
@@ -74,14 +63,7 @@ final class ClassicKills {
                 out.add(new Cue(2.05, "entity.enderman.teleport", 0.8, 0.6));
             }
             case TOTEM -> out.add(new Cue(0, "item.totem.use", 0.5, 1.2));
-            case CONFETTI -> {
-                out.add(new Cue(0.27, "entity.firework_rocket.blast", 0.8, 1));
-                out.add(new Cue(0.3, "entity.firework_rocket.twinkle", 0.8, 1.1));
-                double[] pitches = {1, 1.26, 1.5, 2};
-                for (int i = 0; i < pitches.length; i++) {
-                    out.add(new Cue(0.35 + 0.15 * i, "block.note_block.bell", 0.8, pitches[i]));
-                }
-            }
+            case CONFETTI -> RenewedParty.confettiCues(out);
             case CHERRY_BLOSSOM -> {
                 out.add(new Cue(0, "block.cherry_wood.place", 0.8, 0.8));
                 out.add(new Cue(0.5, "block.cherry_leaves.place", 0.8, 0.9));

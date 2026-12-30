@@ -16,6 +16,7 @@ import com.vinixy.vista.core.HudElement;
 import com.vinixy.vista.core.KillEffect;
 import com.vinixy.vista.core.Look;
 import com.vinixy.vista.core.LyricStage;
+import com.vinixy.vista.core.MenuColor;
 import com.vinixy.vista.core.OwnCape;
 import com.vinixy.vista.core.ParticleSet;
 import com.vinixy.vista.core.Performance;
@@ -51,6 +52,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -126,6 +128,8 @@ final class MenuPages {
         }
         return new Tab("Menu", Show.FRONT, null, List.of(
                 new Heading("How the menu opens"), new MenuChoice(),
+                new Chips("Menu colour", Stream.of(MenuColor.values())
+                        .map(c -> new Chip(c.title, () -> s.menuColor == c, () -> s.menuColor = c)).toList()),
                 new Heading("Quick wheel"),
                 new Toggle("Quick wheel", () -> s.wheel, b -> s.wheel = b),
                 new Note("Hold " + ToolKit.key("wheel") + ", move to a favourite and let go. It works next to every menu. The key "
@@ -155,6 +159,8 @@ final class MenuPages {
         v.tail = Visuals.Tail.NONE;
         v.suit = Visuals.Suit.NONE;
         v.companion = Visuals.Companion.NONE;
+        v.neck = Visuals.Neck.NONE;
+        v.feet = Visuals.Feet.NONE;
         v.aura = Visuals.Aura.NONE;
     }
 
@@ -239,6 +245,8 @@ final class MenuPages {
         all.add(worn("Suit", Show.FRONT, foot, Visuals.Suit.class, () -> v.suit, (x, e) -> x.suit = e, Shot.WHOLE));
         all.add(worn("Companion", Show.FRONT, foot, Visuals.Companion.class, () -> v.companion, (x, e) -> x.companion = e,
                 Shot.SHOULDER));
+        all.add(worn("Neck", Show.FRONT, foot, Visuals.Neck.class, () -> v.neck, (x, e) -> x.neck = e, Shot.BODY));
+        all.add(worn("Feet", Show.FRONT, foot, Visuals.Feet.class, () -> v.feet, (x, e) -> x.feet = e, Shot.WHOLE));
         MenuTiles.Picture<Visuals.Aura> aura = (a, w, h, moving) -> moment(a, 2.4, 0.4, moving, tint(v, a), w, h,
                 (t, pw, ph) -> MenuArt.aura(a, 2 + t, tint(v, a), pw, ph));
         Setting auras = shelf("Aura", Visuals.Aura.class, () -> v.aura, a -> v.aura = a, aura);
@@ -261,10 +269,15 @@ final class MenuPages {
         List<Piece<?>> pieces = List.of(
                 new Piece<>(Visuals.HeadCosmetic.ECLIPSE_HALO, (x, e) -> x.head = e, Shot.FACE, Show.BACK),
                 new Piece<>(Visuals.HeadCosmetic.ONI_MASK, (x, e) -> x.head = e, Shot.FACE, Show.FRONT),
+                new Piece<>(Visuals.HeadCosmetic.AZURE_DRAGON, (x, e) -> x.head = e, Shot.FACE, Show.FRONT),
+                new Piece<>(Visuals.HeadCosmetic.LIQUID_BLUE, (x, e) -> x.head = e, Shot.FACE, Show.FRONT),
                 new Piece<>(Visuals.BackCosmetic.BLADE_WINGS, (x, e) -> x.back = e, Shot.BEHIND, Show.BACK),
+                new Piece<>(Visuals.BackCosmetic.ASTRAL_WINGS, (x, e) -> x.back = e, Shot.BEHIND, Show.BACK),
                 new Piece<>(Visuals.Cape.EVENT_HORIZON, (x, e) -> x.cape = e, Shot.CAPE, Show.BACK),
+                new Piece<>(Visuals.Cape.SPIDER_LILY, (x, e) -> x.cape = e, Shot.CAPE, Show.BACK),
                 new Piece<>(Visuals.Suit.KINTSUGI, (x, e) -> x.suit = e, Shot.WHOLE, Show.FRONT),
-                new Piece<>(Visuals.Companion.SPIRIT_KOI, (x, e) -> x.companion = e, Shot.AROUND, Show.FRONT));
+                new Piece<>(Visuals.Companion.SPIRIT_KOI, (x, e) -> x.companion = e, Shot.AROUND, Show.FRONT),
+                new Piece<>(Visuals.Feet.SOUL_STEPS, (x, e) -> x.feet = e, Shot.WHOLE, Show.FRONT));
         Visuals v = VistaClient.settings().visuals;
         MenuTiles<Piece<?>> shelf = new MenuTiles<Piece<?>>("Plus pieces", MenuTiles.Kind.SHELF, pieces, () -> null, Piece::press,
                 p -> Setting.label(p.item), p -> null, (p, w, h, moving) -> look(p, w, h))
@@ -324,7 +337,7 @@ final class MenuPages {
             } else {
                 TryOn.wear(e, put);
             }
-        }, (item, w, h, moving) -> look(item, put, item == Visuals.Companion.SPIRIT_KOI ? Shot.AROUND : shot, w, h))), foot);
+        }, (item, w, h, moving) -> look(item, put, item == Visuals.Companion.SPIRIT_KOI ? Shot.AROUND : item == Visuals.Companion.BALLOON ? Shot.ABOVE : shot, w, h))), foot);
     }
 
     /** One piece by itself, in the colours of the moment. */
@@ -629,7 +642,8 @@ final class MenuPages {
         all.add(new Heading("Colours"));
         all.add(new Swatches("Accent", () -> s.theme.accent, i -> s.theme.accent = i));
         all.add(new Swatches("Text", () -> s.theme.text, i -> s.theme.text = i));
-        all.add(new Swatches("Background", () -> s.theme.panel, i -> s.theme.panel = i));
+        all.add(new Setting.When(() -> s.menuColor == MenuColor.THEME,
+                new Swatches("Background", () -> s.theme.panel, i -> s.theme.panel = i)));
         all.add(new Slider("Background strength", 0, 1, 0.05, () -> (s.theme.panel >>> 24) / 255.0,
                 d -> s.theme.panel = (int) Math.round(d * 255) << 24 | s.theme.panel & 0xFFFFFF, MenuPages::percent));
         return all;

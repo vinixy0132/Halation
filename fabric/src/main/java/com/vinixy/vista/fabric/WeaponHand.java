@@ -223,7 +223,7 @@ public final class WeaponHand {
         }
         KnifeMesh.Part part = hand.part(leftHand);
         collector.submitCustomGeometry(pose, RenderTypes.entitySolid(picture),
-                (last, out) -> KnifeCast.of(part, last, Eye.OWN, false).picture(out, light));
+                (last, out) -> WeaponKnife.itself(last, out, part, Eye.OWN, light));
         if (world > 0) {
             collector.submitCustomGeometry(pose, VistaTexture.MIRROR,
                     (last, out) -> WeaponKnife.mirror(last, out, part, Eye.OWN, world, ON_GLOVE));

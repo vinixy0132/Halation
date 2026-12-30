@@ -25,6 +25,13 @@ final class Wings {
             case KATANAS -> new Swords(dye, paper);
             case SCYTHE -> new Scythe(dye, paper);
             case BLADE_WINGS -> Regalia.blades(dye, paper);
+            case ANGEL_WINGS -> Blocky.wings("angel", 0xFFFFFFFF, 0, dye, paper);
+            case RAVEN_WINGS -> Blocky.wings("raven", 0xFFFFFFFF, 0, dye, paper);
+            case DEVIL_WINGS -> Blocky.wings("devil", 0xFFFFFFFF, 0, dye, paper);
+            case BONE_WINGS -> Blocky.wings("grave", 0xFFFFFFFF, 0, dye, paper);
+            case ASTRAL_WINGS -> Blocky.wings("astral", 0xFFB57CFF, 5, dye, paper);
+            case EMBER_WINGS -> Blocky.wings("ember", 0xFFFF8A2A, 9, dye, paper);
+            case SOUL_LANTERN -> Blocky.lantern(dye, paper);
             case SLIM_WINGS -> new Plain("slim-wing", 0.86, false, dye, paper);
             case SMALL_WINGS -> new Plain("small-wing", 0.88, false, dye, paper);
             case EDGE_WINGS -> new Plain("edge-wing", 0.9, false, dye, paper);

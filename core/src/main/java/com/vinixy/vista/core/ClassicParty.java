@@ -2,11 +2,10 @@ package com.vinixy.vista.core;
 
 import com.vinixy.vista.core.ClassicKit.Spot;
 
-/** The friendly ones of the rebuilt kill effects: a cloud, fireworks, a totem, confetti and a cherry tree. */
+/** The friendly ones of the rebuilt kill effects: a cloud, a totem and a cherry tree. */
 final class ClassicParty {
     private static final int[] PINK = {0xFF9A3F6E, 0xFFC25A8C, 0xFFE07DAA, 0xFFF29DC2, 0xFFFBBFD8, 0xFFFFDDEB, 0xFFFFF4F9};
     private static final int[] BARK = Pix.ramp(0x5B3A3A, 7);
-    private static final int[] PAPER = {0xFFFF4D6A, 0xFFFFC93C, 0xFF3DDC84, 0xFF38B6FF, 0xFFFF7AC8, 0xFFFFFFFF, 0xFF9B6BFF};
     /** Lumps of the tree's crown: x, y, z, how wide, when it opens. */
     private static final double[][] CROWN = {{0, 2.72, 0, 1.3, 0}, {1.0, 2.3, 0.3, 1.0, 0.1}, {-1.0, 2.25, 0.4, 1.0, 0.16},
         {-0.2, 2.3, -1.0, 1.02, 0.06}, {0.62, 2.85, -0.55, 0.85, 0.22}, {-0.62, 2.9, -0.1, 0.85, 0.28},
@@ -112,116 +111,6 @@ final class ClassicParty {
         s.light(Atlas.Sprite.GLOW, x, y, z, size * 1.1, 0, Colors.fade(argb, 0.35));
     }
 
-    // ---- firework
-
-    static void firework(Scene s, double t) {
-        double climb = Math.clamp(t / 0.65, 0, 1);
-        double y = 0.45 + 2.55 * (0.35 * climb + 0.65 * climb * climb);
-        ClassicKit.dust(s, t, 12, 0.2, 1.5, 0.3, 0.6, ClassicKit.CLOUD);
-        if (t < 0.66) {
-            double sway = 0.07 * Math.sin(t * 24);
-            double size = 1.25 * Scene.pop(t, 0, 0.14);
-            Spot place = new Spot(sway, y, 0, t * 9, 0, sway, size);
-            ClassicKit.model(s, ClassicModels.ROCKET, place);
-            ClassicKit.flame(s, sway, y - 0.62 * size, 0, -0.01 + 0.42 * size, t, 3, ClassicKit.FIRE);
-            s.light(Atlas.Sprite.GLOW, sway, y - 0.5, 0, 0.8, 0, 0xB0FFA030);
-        }
-        // Sparks and smoke stay behind along the way up and sink.
-        for (int i = 0; i < 26; i++) {
-            double born = 0.03 + 0.6 * i / 26;
-            double age = t - born;
-            if (age <= 0 || age > 0.75) {
-                continue;
-            }
-            double c = Math.clamp(born / 0.65, 0, 1);
-            double from = 0.1 + 2.55 * (0.35 * c + 0.65 * c * c);
-            double a = i * 2.399963;
-            double out = 0.42 * Scene.out(age, 0, 0.6);
-            double size = 0.085 * (1 - age / 0.75);
-            s.box(Math.cos(a) * out, from - 1.1 * age * age, Math.sin(a) * out, size, size, size, a, age * 8, 0,
-                    i % 2 == 0 ? 0xFFFFD65A : 0xFFFFFFFF, s.solid);
-            s.light(Atlas.Sprite.GLOW, Math.cos(a) * out, from - 1.1 * age * age, Math.sin(a) * out, size * 3, 0,
-                    0xC0FFB347);
-            if (i % 2 == 0) {
-                ClassicKit.puff(s, 0.1 * Math.cos(a), from - 0.15, 0.1 * Math.sin(a),
-                        0.24 * Math.sin(Math.PI * Math.min(1, age / 0.7)), a, ClassicKit.CLOUD);
-            }
-        }
-        shell(s, t - 0.65, 0, 3.0, 0, 1.4, 48, 1.25, 0.5, 0xFF4DFF7E, 0xFFFFFFFF, 0xFFB8FF6A);
-        willow(s, t - 0.98, 1.35, 2.6, 0.5);
-        shell(s, t - 1.3, -1.35, 2.7, -0.6, 0.72, 20, 1.0, 0.4, 0xFFFFFFFF, 0xFFBFEFFF);
-        crown(s, t - 1.3, -1.35, 2.7, -0.6);
-        ClassicKit.star(s, t - 1.62, 0.35, 2.2, -0.9, 18, 0.7, 0.05, 0.8, 0.3, 0xFFFF6FB0, 0xFFFFD0E6);
-        int[] tint = {0xFF4DFF7E, 0xFFFFC23C, 0xFF9FE4FF};
-        for (int k = 0; k < 3; k++) {
-            double own = (t - 0.65 - 0.33 * k) / 0.6;
-            if (own > 0 && own < 1) {
-                s.glow.ground(Atlas.Sprite.GLOW, 0, 0.03, 0, 3.2, 0, Colors.fade(tint[k], 0.45 * (1 - own)));
-            }
-        }
-    }
-
-    private static void shell(Scene s, double t, double x, double y, double z, double radius, int count, double life,
-            double fall,
-                              int... colors) {
-        ClassicKit.flash(s, t, x, y, z, radius * 1.1, 0.28, Colors.mix(colors[0], Colors.WHITE, 0.6));
-        ClassicKit.star(s, t, x, y, z, count, radius, 0.075, life, fall, colors);
-        ClassicKit.star(s, t, x, y, z, count / 2, radius * 0.5, 0.055, life * 0.7, fall, colors[1], colors[0]);
-    }
-
-    /** Golden trails that bend over and hang down like the branches of a willow, crackling at their ends. */
-    private static void willow(Scene s, double t, double x, double y, double z) {
-        double life = 1.9;
-        if (t < 0 || t > life) {
-            return;
-        }
-        ClassicKit.flash(s, t, x, y, z, 1.3, 0.28, 0xFFFFE9A8);
-        for (int i = 0; i < 16; i++) {
-            double a = i * 2.399963;
-            double up = 1.5 * (0.2 + s.rnd(i, 70));
-            double fast = 0.75 + 0.55 * s.rnd(i, 71);
-            for (int k = 0; k < 7; k++) {
-                double at = t - k * 0.055;
-                double left = 1 - t / life;
-                if (at < 0) {
-                    break;
-                }
-                double r = fast * (1 - Math.exp(-2.6 * at));
-                double h = y + up * 0.75 * (1 - Math.exp(-3 * at)) - 0.8 * at * at;
-                double wink = k == 0 ? 1 : 0.3 + 0.7 * Noise.at(i * 31 + k * 7 + (int) (t * 22), 690);
-                double size = 0.075 * (1 - k * 0.1) * Math.sqrt(left);
-                int argb = k == 0 ? 0xFFFFF4C8 : k < 3 ? 0xFFFFC23C : 0xFFE5872A;
-                if (h > 0.03) {
-                    s.box(x + Math.cos(a) * r, h, z + Math.sin(a) * r, size, size * 1.5, size, a, 0, 0,
-                            Colors.fade(argb, wink), k == 0 ? s.solid : s.glow);
-                    if (k == 0) {
-                        s.light(Atlas.Sprite.GLOW, x + Math.cos(a) * r, h, z + Math.sin(a) * r, 0.24 * left, 0, 0xC0FFB02E);
-                    }
-                }
-            }
-        }
-    }
-
-    /** A tilted ring of sparks around the last shell. */
-    private static void crown(Scene s, double t, double x, double y, double z) {
-        double life = 1.1;
-        if (t < 0 || t > life) {
-            return;
-        }
-        double r = 1.15 * Scene.out(t, 0, 0.7);
-        double left = 1 - t / life;
-        for (int i = 0; i < 22; i++) {
-            double a = Math.TAU * i / 22;
-            double px = x + Math.cos(a) * r;
-            double py = y + Math.sin(a) * r * 0.35 - 0.4 * t * t;
-            double pz = z + Math.sin(a) * r * 0.9;
-            double wink = left > 0.5 ? 1 : 0.3 + 0.7 * Noise.at(i * 13 + (int) (t * 20), 691);
-            double size = 0.085 * Math.sqrt(left);
-            s.box(px, py, pz, size, size, size, a, a, 0, 0xFFE9FAFF, s.solid);
-            s.light(Atlas.Sprite.SPARK, px, py, pz, 0.26 * left, a, Colors.fade(0xFF5CC8FF, wink));
-        }
-    }
-
     // ---- totem
 
     static void totem(Scene s, double t) {
@@ -285,107 +174,6 @@ final class ClassicParty {
                         Colors.fade(light, 0.7));
             }
         }
-    }
-
-    // ---- confetti
-
-    static void confetti(Scene s, double t) {
-        for (int side = -1; side <= 1; side += 2) {
-            double fire = t - 0.25;
-            double kick = fire > 0 ? Math.exp(-7 * fire) * Math.sin(Math.min(Math.PI, fire * 14))
-                    : -0.16 * Scene.ease(t, 0.1, 0.13);
-            double size = 1.35 * Scene.pop(t, 0, 0.2) * (1 - Scene.ease(t, 1.25, 0.3));
-            Spot place = new Spot(side * (1.65 + 0.24 * kick), 0.05 - 0.1 * kick, 0, 0, 0, side * (0.62 - 0.3 * kick),
-                    size * (1 + 0.25 * kick), size * (1 - 0.3 * kick), size * (1 + 0.25 * kick));
-            ClassicKit.model(s, ClassicModels.POPPER, place);
-            double mx = side * 1.3;
-            ClassicKit.flash(s, fire, mx, 0.62, 0, 0.8, 0.2, 0xFFFFF4C8);
-            for (int i = 0; i < 16; i++) {
-                double own = fire / (0.42 + 0.2 * s.rnd(i, 80));
-                if (own <= 0 || own >= 1) {
-                    continue;
-                }
-                double vx = -side * (0.3 + 1.7 * s.rnd(i, 81));
-                double vy = 1.7 + 1.6 * s.rnd(i, 82);
-                double vz = 2 * s.rnd(i, 83) - 1;
-                double head = Scene.out(own, 0, 1);
-                double tail = Scene.out(own, 0.18, 0.82);
-                int argb = PAPER[i % PAPER.length];
-                s.bar(mx + vx * tail, 0.6 + vy * tail, vz * tail, mx + vx * head, 0.6 + vy * head, vz * head,
-                        0.055 * (1 - own * 0.6), argb, s.solid);
-                s.bar(mx + vx * tail, 0.6 + vy * tail, vz * tail, mx + vx * head, 0.6 + vy * head, vz * head,
-                        0.12 * (1 - own), Colors.fade(argb, 0.4), s.glow);
-            }
-        }
-        double pop = t - 0.32;
-        ClassicKit.flash(s, pop, 0, 2.4, 0, 1.6, 0.35, 0xFFFFFFFF);
-        ClassicKit.star(s, pop, 0, 2.3, 0, 18, 1.5, 0.045, 0.6, 0.5, PAPER);
-        for (int i = 0; i < 9; i++) {
-            streamer(s, pop, i);
-        }
-        for (int i = 0; i < 110; i++) {
-            flutter(s, pop, i);
-        }
-    }
-
-    /** A paper ribbon thrown up in a coil that unrolls while it sails down. */
-    private static void streamer(Scene s, double t, int i) {
-        if (t <= 0) {
-            return;
-        }
-        double a = Math.TAU * i / 9 + s.rnd(i, 84);
-        double far = 0.7 + 1.5 * s.rnd(i, 85);
-        double top = 2.5 + 0.9 * s.rnd(i, 86);
-        int argb = PAPER[i % PAPER.length];
-        int dark = Colors.mix(argb, 0xFF2A1840, 0.32);
-        double away = 1 - Scene.ease(t, 2.5 + 0.02 * i, 0.3);
-        double[] before = new double[3];
-        for (int k = 0; k <= 12; k++) {
-            double own = Math.max(0, t - k * 0.022);
-            double r = far * Scene.out(own, 0, 0.7);
-            double fall = Math.max(0, own - 0.35);
-            double y = 1 + (top - 1) * Scene.out(own, 0, 0.45) - fall * 1.3 - 0.02 * k;
-            double curl = 0.13 * Scene.ease(own, 0.1, 0.5) * Math.min(1, Math.max(0, y) * 2);
-            double w = k * 0.95 + t * 5 + i;
-            double x = Math.cos(a) * r + Math.cos(w) * curl + Math.cos(a) * k * 0.02;
-            double z = Math.sin(a) * r + Math.sin(w) * curl + Math.sin(a) * k * 0.02;
-            y = Math.max(0.03 + 0.003 * i, y + Math.sin(w) * curl * 0.5 + k * 0.05 * Math.min(1, fall * 2));
-            if (k > 0) {
-                double dx = x - before[0];
-                double dy = y - before[1];
-                double dz = z - before[2];
-                double flat = Math.hypot(dx, dz);
-                s.box((x + before[0]) / 2, (y + before[1]) / 2, (z + before[2]) / 2, 0.1 * away, 0.014 * away,
-                        (Math.hypot(flat, dy) + 0.02) * away,
-                        Math.atan2(dx, dz), -Math.atan2(dy, flat), 0, k % 3 == 0 ? dark : argb, s.solid);
-            }
-            before[0] = x;
-            before[1] = y;
-            before[2] = z;
-        }
-    }
-
-    /** One bit of paper: thrown up, turning over and over on the way down, then lying on the floor. */
-    private static void flutter(Scene s, double t, int i) {
-        double own = t - 0.05 * s.rnd(i, 87);
-        if (own <= 0) {
-            return;
-        }
-        double a = i * 2.399963;
-        double r = 2.7 * Math.sqrt(s.rnd(i, 88)) * Scene.out(own, 0, 0.8);
-        double top = 1.7 + 1.9 * s.rnd(i, 89);
-        double slow = 0.95 + 0.55 * s.rnd(i, 90);
-        double y = 1 + (top - 1) * Scene.out(own, 0, 0.5) - Math.max(0, own - 0.3) * slow * Scene.ease(own, 0.3, 0.4);
-        double air = Math.clamp((y - 0.03) * 3, 0, 1);
-        double sway = 0.16 * Math.sin(own * (3 + 2 * s.rnd(i, 91)) + i) * air;
-        double size = 1 - Scene.ease(t, 2.5 + 0.3 * s.rnd(i, 92), 0.25);
-        double wide = 0.075 + 0.05 * s.rnd(i, 93);
-        double turn = own * (5 + 7 * s.rnd(i, 94)) + i;
-        int argb = PAPER[i % PAPER.length];
-        s.box(Math.cos(a) * r + sway, Math.max(0.028 + 0.0004 * i, y), Math.sin(a) * r - sway, wide * size, 0.012,
-                wide * 1.6 * size, a + own * 0.8 * air,
-                turn * air, 0.5 * air * Math.sin(turn * 0.6), Math.cos(turn) * air < -0.1
-                        ? Colors.mix(argb, 0xFF2A1840, 0.25) : argb, s.solid);
     }
 
     // ---- cherry blossom

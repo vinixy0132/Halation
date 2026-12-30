@@ -207,6 +207,22 @@ final class PixelModel {
         colors[count++] = argb;
     }
 
+    /**
+     * The same model without the sides that look to -z. The surface behind them has the same colours and nothing is
+     * culled, so a thin model seen from the back still looks whole.
+     */
+    PixelModel open() {
+        PixelModel out = new PixelModel();
+        for (int i = 0; i < count; i++) {
+            float[] p = Arrays.copyOfRange(corners, i * 12, i * 12 + 12);
+            boolean flat = p[2] == p[5] && p[2] == p[8];
+            if (!flat || (p[3] - p[0]) * (p[7] - p[1]) > (p[4] - p[1]) * (p[6] - p[0])) {
+                out.add(p, colors[i]);
+            }
+        }
+        return out;
+    }
+
     int sides() {
         return count;
     }

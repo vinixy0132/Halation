@@ -27,6 +27,10 @@ import net\.minecraft\.world\.attribute\..* =>
 \bcamera\.attributeProbe\(\) => new SkyValues(camera)
 (\w+\.getMainCamera\(\))\.attributeProbe\(\) => new SkyValues($1)
 
+[RoundPanel]
+atlas\.getTextureView\(\), atlas\.getSampler\(\) => atlas.getTextureView()
+[all]
+
 # Pictures keep themselves how they are read, and drawings are put together in another way.
 import .*\.GpuSampler; =>
 import .*\.rendertype\.RenderSetup; =>

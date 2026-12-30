@@ -39,6 +39,22 @@ final class Headgear {
             case PIRATE_HAT -> pirateHat(dye, paper);
             case ECLIPSE_HALO -> Regalia.eclipse(dye, paper);
             case ONI_MASK -> Regalia.oni(dye, paper);
+            case AZURE_DRAGON -> BandDragon.make(dye, paper);
+            case KOI_HEADBAND -> BandKoi.make(dye, paper);
+            case STORM_HEADBAND -> BandStorm.make(dye, paper);
+            case BLUE_STEEL -> BandSteel.make(dye, paper);
+            case LIQUID_BLUE -> BandLiquid.make(dye, paper);
+            case NIGHT_BLOSSOM -> BandBlossom.make(dye, paper);
+            case FOXFIRE -> BandFoxfire.make(dye, paper);
+            case KINTSUGI -> BandKintsugi.make(dye, paper);
+            case MOON_TIDE -> BandMoon.make(dye, paper);
+            case INK_STROKE -> BandInk.make(dye, paper);
+            case BLACK_HEADBAND -> BandPlain.make("black", dye, paper);
+            case WHITE_HEADBAND -> BandPlain.make("white", dye, paper);
+            case BLACK_PAISLEY -> BandPlain.make("paisley", dye, paper);
+            case PIXEL_VISOR -> Blocky.visor(dye, paper);
+            case CAT_HEADSET -> Blocky.headset(dye, paper);
+            case RIFT_HORNS -> Blocky.horns(dye, paper);
             case BANDANA -> bandana(dye, paper);
             case THIN_HALO -> thinHalo(dye, paper);
             case NONE -> (pose, on) -> {
@@ -342,7 +358,7 @@ final class Headgear {
     }
 
     /** Two ends of cloth that hang down behind the head from one place and stream out in the wind. */
-    private static void streamers(Motion.Pose pose, Piece.Layers on, Sculpt[] ends, double length, double y, double z) {
+    static void streamers(Motion.Pose pose, Piece.Layers on, Sculpt[] ends, double length, double y, double z) {
         for (int i = -1; i <= 1; i += 2) {
             int hand = i;
             double wave = pose.time * 2.6 + pose.run * 9 + (i > 0 ? 0 : 1.9);

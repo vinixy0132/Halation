@@ -204,8 +204,10 @@ vec4 mirrored(vec3 from, vec3 way, float dist, mat4 ahead) {
     if (c.w > 0.0) {
         vec2 uv = c.xy / c.w * 0.5 + 0.5;
         vec2 e = smoothstep(0.0, 0.12, uv) * smoothstep(0.0, 0.12, 1.0 - uv);
-        if (e.x * e.y > 0.0 && nothing(textureLod(Sampler1, uv, 0.0).r)) {
-            return vec4(textureLod(Sampler0, uv, 0.0).rgb, e.x * e.y);
+        // Exactly the pixel that was found to be sky. A blend of its neighbours has the rim of whoever stands in front in it.
+        ivec2 at = ivec2(uv * vec2(textureSize(Sampler1, 0)));
+        if (e.x * e.y > 0.0 && nothing(texelFetch(Sampler1, at, 0).r)) {
+            return vec4(texelFetch(Sampler0, at, 0).rgb, e.x * e.y);
         }
     }
     return vec4(0.0);

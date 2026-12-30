@@ -6,7 +6,7 @@ import java.util.Objects;
 public final class Outfit {
     /** Width and height of the texture. The largest pieces of every kind have to fit on it together. */
     public static final int SIZE = 2048;
-    public static final int HEIGHT = 1792;
+    public static final int HEIGHT = 2304;
     /** The white spot in the corner of the texture. */
     public static final Region WHITE = new Region() {
         @Override
@@ -22,7 +22,7 @@ public final class Outfit {
     /** Moving pictures are repainted this many times a second, which looks right for pixel art. */
     private static final double FRAMES = 12;
 
-    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, Object picture, double wind,
+    private record Choice(Object head, Object back, Object cape, Object tail, Object companion, Object neck, Object feet, Object picture, double wind,
                           Dye dye) {
     }
 
@@ -33,6 +33,8 @@ public final class Outfit {
     private final Piece cape;
     private final Piece tail;
     private final Piece companion;
+    private final Piece neck;
+    private final Piece feet;
     private long frame = -1;
 
     public Outfit(Visuals v) {
@@ -43,12 +45,14 @@ public final class Outfit {
         cape = !caped(v) ? null : new Posters(v.cape, v.picture, dye, choice.wind, paper);
         tail = v.tail == Visuals.Tail.NONE ? null : Tails.make(v.tail, dye, paper);
         companion = v.companion == Visuals.Companion.NONE ? null : Companions.make(v.companion, dye, paper);
+        neck = v.neck == Visuals.Neck.NONE ? null : Blocky.neck(dye, paper);
+        feet = v.feet == Visuals.Feet.NONE ? null : Blocky.feet(v.feet, dye, paper);
     }
 
     private static Choice choice(Visuals v) {
         // The rainbow moves in steps, because each new colour means painting everything again.
         long step = System.currentTimeMillis() / 250 * 250;
-        return new Choice(v.head, v.back, v.cape, v.tail, v.companion,
+        return new Choice(v.head, v.back, v.cape, v.tail, v.companion, v.neck, v.feet,
                 v.cape == Visuals.Cape.MY_PICTURE ? v.picture : null, wind(v),
                 new Dye(v.ownColors && !v.rainbow, v.ownColors && !v.rainbow ? 0 : v.cosmeticColor(step)));
     }
@@ -73,7 +77,11 @@ public final class Outfit {
     }
 
     public boolean hasBody() {
-        return back != null || cape != null || tail != null;
+        return back != null || cape != null || tail != null || neck != null;
+    }
+
+    public boolean hasFeet() {
+        return feet != null;
     }
 
     public boolean hasCompanion() {
@@ -124,6 +132,7 @@ public final class Outfit {
         pose.caped = cape != null && !elytra;
         pose.bulk = null;
         draw(tail, pose, solid, shine, soft);
+        draw(neck, pose, solid, shine, soft);
         if (!elytra) {
             double[][] free = pose.cape;
             if (back != null || choice.tail == Visuals.Tail.KITSUNE) {
@@ -246,6 +255,11 @@ public final class Outfit {
                 out[i - 1][1] + Math.sqrt(Math.max(0, length * length - dx * dx - dz * dz)), out[i - 1][2] + dz};
         }
         return out;
+    }
+
+    /** One foot: the space of its leg, which begins at the hip and is 0.75 long. */
+    public void drawFoot(Motion.Pose pose, Brush solid, Brush shine, Brush soft) {
+        draw(feet, pose, solid, shine, soft);
     }
 
     /** Same space as the body, but it does not lean with it. */

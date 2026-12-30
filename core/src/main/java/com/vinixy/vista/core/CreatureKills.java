@@ -3,7 +3,6 @@ package com.vinixy.vista.core;
 import static com.vinixy.vista.core.NewKills.GOLDEN;
 import static com.vinixy.vista.core.NewKills.QUARTER;
 import static com.vinixy.vista.core.NewKills.blot;
-import static com.vinixy.vista.core.NewKills.figure;
 import static com.vinixy.vista.core.NewKills.front;
 import static com.vinixy.vista.core.NewKills.puffs;
 import static com.vinixy.vista.core.Scene.ease;
@@ -13,150 +12,11 @@ import static com.vinixy.vista.core.Scene.out;
 import static com.vinixy.vista.core.Scene.pop;
 
 import com.vinixy.vista.core.Atlas.Sprite;
-import com.vinixy.vista.core.KillModels.Figure;
 import com.vinixy.vista.core.PixelModel.Place;
 
 /** The new kill effects with something alive in them, or at least with a face. */
 final class CreatureKills {
     private CreatureKills() {
-    }
-
-    // ---- butterflies
-
-    /** The body comes apart into butterflies that climb in a spiral and scatter. */
-    static void butterflies(Scene s, double t) {
-        Place body = figure(s, 0, 1, 1);
-        // What is left of the body flakes away under the swarm, from the head down.
-        double line = lerp(38, -6, ease(t, 0, 0.75));
-        if (t < 0.8) {
-            for (int i = 0; i < Figure.COUNT; i++) {
-                double over = Figure.Y[i] + 6 * s.rnd(i, 130) - line;
-                if (over < 0) {
-                    // Patches in the colours of the wings, so the body already looks like a sleeping swarm.
-                    int patch = (Figure.X[i] + Figure.Y[i] / 4) / 4 * 5 + (Figure.Y[i] + Figure.X[i] / 3) / 4 * 7
-                            + Figure.Z[i] / 4;
-                    int[] ramp = KillModels.PATCHES[(patch * 3 + patch / 5) % 5];
-                    int tone = (Figure.Y[i] + Figure.X[i] / 3) % 4 == 0 ? 0 : 2 + (int) (s.rnd(i, 131) * 2.4);
-                    Figure.cell(s.solid, body, i, 0, over > -3 ? ramp[6] : ramp[tone]);
-                }
-            }
-        }
-        int count = 37;
-        double[] now = new double[3];
-        double[] next = new double[3];
-        for (int i = 0; i < count; i++) {
-            double top = 1 - (i + 0.5) / count;
-            double start = 0.05 + (1 - top) * 0.5 + 0.12 * s.rnd(i, 132);
-            double own = t - start;
-            if (own < -0.12) {
-                continue;
-            }
-            fly(s, i, top, own, now);
-            fly(s, i, top, own + 0.03, next);
-            double big = 0.026 + 0.016 * s.rnd(i, 133);
-            double end = 2.75 + 0.35 * s.rnd(i, 134);
-            double size = big * pop(own, -0.12, 0.3) * (1 - ease(t, end, 0.3));
-            if (size <= 0) {
-                continue;
-            }
-            double yaw = Math.atan2(next[0] - now[0], next[2] - now[2]);
-            double beat = own * (7.5 + 2.5 * s.rnd(i, 135)) * Math.TAU * 0.62 + i;
-            // Quick strokes, then a short glide with the wings held up.
-            double glide = Math.max(0, Math.sin(own * 3.1 + i * 1.7) - 0.55);
-            double flap = lerp(0.35 + 0.85 * Math.sin(beat), 0.75, Math.min(1, glide * 2.5));
-            double bob = -0.05 * Math.sin(beat - 0.6) * Math.min(1, Math.max(0, own) * 3);
-            Place at = Place.at(now[0], now[1] + bob, now[2], yaw, -0.55 + 0.2 * Math.cos(beat),
-                    0.35 * Math.sin(own * 4 + i), size);
-            PixelModel wing = KillModels.WINGS[(i * 3 + i / 7) % 5];
-            for (int side = -1; side <= 1; side += 2) {
-                // The picture lies flat with its upper edge towards the head, then the wing is folded up.
-                Place on = at.with(Place.at(side * 0.4, 0, 0, 0, 0, side * flap, 1))
-                        .with(Place.at(0, 0, 0, 0, QUARTER, 0, 1)).stretched(side, 1, 1);
-                wing.draw(s.solid, on);
-            }
-            KillModels.BUTTERFLY.draw(s.solid, at.stretched(1.7, 1.7, 1));
-            if (i % 2 == 0 && own > 0.1) {
-                for (int k = 1; k < 4; k++) {
-                    fly(s, i, top, own - k * 0.07, next);
-                    double dust = 0.035 * (1 - k / 5.0) * size / big;
-                    s.box(next[0], next[1] - 0.05 * k, next[2], dust, dust, dust, k + own * 5, 0.6, 0,
-                            KillModels.SPARKLE[(i / 2 + k) % 4], s.glow);
-                }
-            }
-        }
-    }
-
-    /** Where butterfly i is, own seconds after it left the body. top is how high on the body it sat. */
-    private static void fly(Scene s, int i, double top, double own, double[] at) {
-        double go = Math.max(0, own);
-        double a = i * GOLDEN + 0.35 * go + 2.6 * go * go / (0.6 + go) * (0.8 + 0.4 * s.rnd(i, 136));
-        double wide = top > 0.75 ? 0.24 : 0.36;
-        double leave = Math.max(0, go - 1.3 - 0.5 * s.rnd(i, 137));
-        double r = wide + (0.55 + 0.75 * s.rnd(i, 138)) * (1 - Math.exp(-go * 1.8)) + leave * leave * 1.5;
-        r += 0.1 * Math.sin(go * 6 + i * 2) * Math.min(1, go * 2);
-        at[0] = Math.cos(a) * r;
-        at[1] = top * s.height * 0.95 + (0.5 + 0.75 * s.rnd(i, 139)) * go * (0.5 + 0.35 * go)
-                + 0.09 * Math.sin(go * 7 + i) * Math.min(1, go);
-        at[2] = Math.sin(a) * r;
-    }
-
-    // ---- bats
-
-    /** A dark cloud bursts and a colony of bats swirls out of it. */
-    static void bats(Scene s, double t) {
-        puffs(s, t, 19, 0.55, 0.75, 1.2, 0.62, 0.85, KillModels.DUSK);
-        puffs(s, t - 0.1, 11, 0, 1.5, 0.3, 0.4, 0.9, KillModels.DUSK);
-        s.burst(t, 18, 0, 1, 0, 4.2, 3.4, 0.12, 1.1, s.solid, 0xFF1D1628, 0xFF574070, 0xFF8C3E64);
-        s.flash(t, 0, 1, 0, 1.7, 0.35, 0xFFB04CFF);
-        s.ring(t, 0.03, 0.3, 2.4, 0.5, 0xFF8A4CE0);
-        double[] now = new double[3];
-        double[] next = new double[3];
-        for (int i = 0; i < 18; i++) {
-            double own = t - 0.1 - 0.026 * i;
-            if (own <= 0) {
-                continue;
-            }
-            swirl(s, i, own, now);
-            swirl(s, i, own + 0.03, next);
-            double size = (i == 0 ? 0.06 : 0.03 + 0.014 * s.rnd(i, 140)) * pop(own, 0, 0.3) * (1
-                    - ease(t, 2.25 + 0.2 * s.rnd(i, 141), 0.35));
-            if (size <= 0) {
-                continue;
-            }
-            double dx = next[0] - now[0];
-            double dz = next[2] - now[2];
-            double beat = own * (i == 0 ? 3.4 : 4.6 + 1.6 * s.rnd(i, 142)) * Math.TAU + i;
-            double stroke = Math.sin(beat);
-            Place at = Place.at(now[0], now[1] - stroke * size * 2.2, now[2], Math.atan2(dx, dz),
-                    -0.3 * Math.atan2(next[1] - now[1], Math.hypot(dx, dz)) - 0.1, -0.35 * Math.cos(own * 3 + i), size);
-            KillModels.BAT.draw(s.solid, at.stretched(1.25, 1.25, 1.25));
-            for (int side = -1; side <= 1; side += 2) {
-                // The hand follows the arm a little later, which gives the beat its whip.
-                double arm = 0.15 + 0.75 * stroke;
-                double hand = -0.2 + 0.75 * Math.sin(beat - 1.1);
-                Place shoulder = at.with(Place.at(side * 2.2, 1.4, 0, side * 0.15, 0, side * arm, 1));
-                Place wrist = shoulder.with(Place.at(side * 6.98, 0, 0, side * 0.25, 0, side * hand, 0.94));
-                Place flat = Place.at(0, 0, 0, 0, QUARTER - 0.35, 0, 1).stretched(side, 1, 1);
-                KillModels.BAT_ARM.draw(s.solid, shoulder.with(flat));
-                KillModels.BAT_HAND.draw(s.solid, wrist.with(flat));
-            }
-            for (int k = 1; k < 5 && i % 2 == 0; k++) {
-                swirl(s, i, Math.max(0, own - k * 0.06), next);
-                double puff = size * (5 - k) * 0.75;
-                s.box(next[0], next[1], next[2], puff, puff, puff, k + i, 0.5, 0, k % 2 == 0 ? 0xFF3E2D52 : 0xFF2B2038,
-                        s.solid);
-            }
-        }
-    }
-
-    private static void swirl(Scene s, int i, double own, double[] at) {
-        double turn = i % 3 == 0 ? -1 : 1;
-        double a = i * GOLDEN + turn * (3.4 * own + 0.5 * Math.sin(own * 2.4 + i));
-        double r = 0.25 + (i == 0 ? 0.6 : 0.95 + 0.7 * s.rnd(i, 143)) * out(own, 0, 1.1) + Math.max(0, own - 1.2) * 1.3;
-        at[0] = Math.cos(a) * r + 0.12 * Math.sin(own * 9 + i * 3);
-        at[1] = 1 + (i == 0 ? 1.1 : 1.35 * s.rnd(i, 144) - 0.35) * out(own, 0, 0.8) + own * (0.35 + 0.35 * s.rnd(i, 145))
-                + 0.14 * Math.sin(own * 6 + i * 2);
-        at[2] = Math.sin(a) * r + 0.12 * Math.cos(own * 8 + i);
     }
 
     // ---- skull

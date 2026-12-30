@@ -36,6 +36,8 @@ VanillaHudElements\.MOB_EFFECTS => VanillaHudElements.STATUS_EFFECTS
 [MenuBase MenuScreen MenuNotice HudEditorScreen QuickWheel HudLayer ToolKit]
 extractRenderState => render
 extractBackground => renderBackground
+[RoundPanel]
+addGuiElement => submitGuiElement
 [GuiCanvas MenuPreview]
 graphics\.text\( => graphics.drawString(
 graphics\.item\( => graphics.renderItem(

@@ -25,6 +25,12 @@ world\.entity\.LivingEntity; => world.entity.LivingEntity;
 ResourceLocation\.withDefaultNamespace\("core/screenquad"\) => VistaClient.id("core/whole_screen")
 \bpass\.draw\(0, 3\) => WholeScreen.draw(pass)
 
+[RoundPanel]
+void buildVertices\(VertexConsumer out\) => void buildVertices(VertexConsumer out, float depth)
+\b(corner|plain|point)\(out, => $1(out, depth,
+void (corner|plain|point)\(VertexConsumer out, => void $1(VertexConsumer out, float depth,
+addVertexWith2DPose\(pose, px, py\) => addVertexWith2DPose(pose, px, py, depth)
+
 [MenuBase HudEditorScreen MenuScreen QuickWheel]
 extends Screen\b => extends EventScreen
 key\.matches\(event\) => key.matches(event.key(), event.scancode())

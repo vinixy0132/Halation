@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** Every worn thing in every kind of movement. */
 @Execution(ExecutionMode.CONCURRENT)
 class WornTest {
+    private static final String BANDS = ".*_HEADBAND|BLACK_PAISLEY|AZURE_DRAGON|BLUE_STEEL|LIQUID_BLUE|NIGHT_BLOSSOM|FOXFIRE|KINTSUGI|MOON_TIDE|INK_STROKE";
     private static final int QUADS = 12_000;
 
     /** Counts corners and keeps the outermost ones. */
@@ -27,6 +29,8 @@ class WornTest {
         int far;
         /** Corners in front of the eyes. */
         int blocking;
+        /** Where the part of the face starts that has to stay free. */
+        double brow = -0.36;
         private final double[][] quad = new double[4][];
         /** Whether a corner of this quad has no direction. */
         private boolean lost;
@@ -45,7 +49,7 @@ class WornTest {
             if (out > limit) {
                 far++;
             }
-            if (Math.abs(x) < 0.2 && y > -0.36 && y < -0.05 && z < -0.24 && argb >>> 24 > 40) {
+            if (Math.abs(x) < 0.2 && y > brow && y < -0.05 && z < -0.24 && argb >>> 24 > 40) {
                 blocking++;
             }
         }
@@ -78,6 +82,8 @@ class WornTest {
         Stream.of(Visuals.Cape.values()).skip(1).forEach(e -> all.add("cape " + e));
         Stream.of(Visuals.Tail.values()).skip(1).forEach(e -> all.add("tail " + e));
         Stream.of(Visuals.Companion.values()).skip(1).forEach(e -> all.add("companion " + e));
+        Stream.of(Visuals.Neck.values()).skip(1).forEach(e -> all.add("neck " + e));
+        Stream.of(Visuals.Feet.values()).skip(1).forEach(e -> all.add("feet " + e));
         return all.stream();
     }
 
@@ -92,6 +98,8 @@ class WornTest {
                 v.picture = new CapePicture(CapePictureTest.halves(300, 300, 1), false, 1, 0, 0);
             }
             case "tail" -> v.tail = Visuals.Tail.valueOf(p[1]);
+            case "neck" -> v.neck = Visuals.Neck.valueOf(p[1]);
+            case "feet" -> v.feet = Visuals.Feet.valueOf(p[1]);
             default -> v.companion = Visuals.Companion.valueOf(p[1]);
         }
         return v;
@@ -118,6 +126,8 @@ class WornTest {
             Motion.Pose pose = motion.pose(0.5, tick * 50L);
             outfit.repaint(pose.time);
             Probe solid = new Probe(limit);
+            // A headband lies on the forehead, but it must not slip over the eyes.
+            solid.brow = item.matches("head (" + BANDS + ")") ? -0.27 : solid.brow;
             Probe light = new Probe(limit);
             draw(outfit, pose, solid, light);
             String at = item + " at tick " + tick;
@@ -129,7 +139,7 @@ class WornTest {
             assertTrue(Math.max(solid.reach, light.reach) < limit + 0.5,
                     at + " reaches " + Math.max(solid.reach, light.reach));
             assertTrue(solid.vertices + light.vertices <= QUADS * 4, at + " has " + (solid.vertices + light.vertices) / 4);
-            if (!item.contains("MASK") && !item.contains("BANDANA")) {
+            if (!item.contains("MASK") && !item.contains("BANDANA") && !item.contains("VISOR")) {
                 assertEquals(0, solid.blocking, at + " hides the face");
             }
         }
@@ -216,6 +226,9 @@ class WornTest {
         o.drawHead(pose, matter, shine, soft);
         o.drawBody(pose, false, matter, shine, soft);
         o.drawCompanion(pose, matter, shine, soft);
+        if (o.hasFeet()) {
+            o.drawFoot(pose, matter, shine, soft);
+        }
     }
 
     @ParameterizedTest
@@ -238,6 +251,11 @@ class WornTest {
     /** The largest pieces of every kind are worn together too. */
     @Test
     void everythingFitsOnOneTexture() {
+        Visuals.Companion widest = Arrays.stream(Visuals.Companion.values()).max(Comparator.comparingInt(c -> {
+            Visuals alone = new Visuals();
+            alone.companion = c;
+            return new Outfit(alone).used();
+        })).orElseThrow();
         for (Visuals.HeadCosmetic head : Visuals.HeadCosmetic.values()) {
             for (Visuals.BackCosmetic back : Visuals.BackCosmetic.values()) {
                 for (Visuals.Tail tail : Visuals.Tail.values()) {
@@ -245,8 +263,10 @@ class WornTest {
                     v.head = head;
                     v.back = back;
                     v.tail = tail;
-                    v.companion = Visuals.Companion.CRYSTAL;
+                    v.companion = widest;
                     v.cape = Visuals.Cape.PINES;
+                    v.neck = Visuals.Neck.GOLD_CHAIN;
+                    v.feet = Visuals.Feet.FIRE_STEPS;
                     assertTrue(new Outfit(v).used() < Outfit.HEIGHT, head + " " + back + " " + tail);
                 }
             }
@@ -266,6 +286,7 @@ class WornTest {
         o.drawHead(pose, b, b, soft);
         o.drawBody(pose, false, b, b, soft);
         o.drawCompanion(pose, b, b, soft);
+        o.drawFoot(pose, b, b, soft);
         return out;
     }
 
@@ -409,7 +430,8 @@ class WornTest {
 
     /** A wave that is only as fast as the player would be thrown somewhere else whenever that speed changes. */
     @ParameterizedTest
-    @EnumSource(value = Visuals.HeadCosmetic.class, names = {"SUN_HEADBAND", "IRON_HEADBAND", "BRIM_HAT", "PIRATE_HAT"})
+    @EnumSource(value = Visuals.HeadCosmetic.class, mode = EnumSource.Mode.MATCH_ANY,
+            names = {BANDS, "BRIM_HAT", "PIRATE_HAT"})
     void trailsNeverJumpWhenThePlayerStartsOrStopsRunning(Visuals.HeadCosmetic hat) {
         Visuals v = new Visuals();
         v.head = hat;

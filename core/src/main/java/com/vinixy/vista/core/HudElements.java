@@ -100,7 +100,7 @@ public final class HudElements {
                 return;
             }
             Size size = size(canvas, view);
-            canvas.panel(x, y, size.width(), HEIGHT, RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), HEIGHT, RADIUS, theme.panel());
             canvas.textMiddle(t.value(), x + PAD, y, HEIGHT, theme.text, true);
             canvas.textMiddle(t.unit(), x + PAD + canvas.textWidth(t.value(), true) + 4, y, HEIGHT, theme.muted(), false);
         }
@@ -174,7 +174,7 @@ public final class HudElements {
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             int wide = size(canvas, view).width();
             int strip = phone ? SHORT : WIDTH;
-            canvas.panel(x, y, wide, HEIGHT + 2, phone ? 8 : RADIUS, theme.panel);
+            canvas.panel(x, y, wide, HEIGHT + 2, phone ? 8 : RADIUS, theme.panel());
             if (phone) {
                 status(canvas, view, theme, x, y);
             }
@@ -249,7 +249,7 @@ public final class HudElements {
             }
             // A long line slides along with the singer.
             int left = x + EDGE - Math.clamp(done - room / 2, 0, full - room);
-            canvas.panel(x, y, room + EDGE * 2, HEIGHT + 2, 8, theme.panel);
+            canvas.panel(x, y, room + EDGE * 2, HEIGHT + 2, 8, theme.panel());
             double shown = Math.clamp((at - line.start()) / FADE + 1, 0.55, 1);
             int split = Math.clamp(left + done, x + EDGE, x + EDGE + room);
             canvas.clip(split, y, x + EDGE + room - split + 1, HEIGHT + 2);
@@ -291,7 +291,7 @@ public final class HudElements {
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             Size size = size(canvas, view);
-            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel());
             int row = y + 2;
             for (GameView.Effect e : view.effects()) {
                 canvas.panel(x + PAD, row + ROW / 2 - 2, 4, 4, 2, e.color() | 0xFF000000);
@@ -321,7 +321,7 @@ public final class HudElements {
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             Size size = size(canvas, view);
-            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel());
             for (int i = 0; i < view.gear().size(); i++) {
                 GameView.Gear gear = view.gear().get(i);
                 int left = x + 3 + i * CELL;
@@ -382,12 +382,12 @@ public final class HudElements {
         }
 
         private void key(Canvas canvas, Theme theme, String label, int index, int x, int y, int width, int height) {
-            canvas.panel(x, y, width, height, 4, Colors.mix(theme.panel, theme.accent, pressed[index]));
+            canvas.panel(x, y, width, height, 4, Colors.mix(theme.panel(), theme.accent, pressed[index]));
             canvas.textCentered(label, x, y, width, height, ink(theme, index), true);
         }
 
         private void mouse(Canvas canvas, Theme theme, int cps, int index, int x, int y, int width) {
-            canvas.panel(x, y, width, BUTTON, 4, Colors.mix(theme.panel, theme.accent, pressed[index]));
+            canvas.panel(x, y, width, BUTTON, 4, Colors.mix(theme.panel(), theme.accent, pressed[index]));
             canvas.textFitted(index == 4 ? "LMB" : "RMB", x + 3, y + 3, width - 6, 9, 0.95, ink(theme, index), true);
             canvas.textFitted(cps + " CPS", x + 3, y + 13, width - 6, 8, 0.75,
                     Colors.mix(theme.muted(), ink(theme, index), Math.max(pressed[index], cps > 0 ? 0.6 : 0)), true);
@@ -417,7 +417,7 @@ public final class HudElements {
             }
             long now = System.currentTimeMillis();
             int color = m.service().color == 0 ? theme.accent : 0xFF000000 | m.service().color;
-            canvas.panel(x, y, WIDTH, TALL, 6, theme.panel);
+            canvas.panel(x, y, WIDTH, TALL, 6, theme.panel());
             if (m.cover() == 0 || !canvas.cover(m.cover(), x + 4, y + 4, COVER)) {
                 canvas.panel(x + 4, y + 4, COVER, COVER, 4, Colors.mix(theme.surface(), color, 0.35));
                 canvas.note(x + 9, y + 9, COVER - 10, color);
@@ -481,7 +481,7 @@ public final class HudElements {
 
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
-            canvas.panel(x, y, size(canvas, view).width(), 26, RADIUS, theme.panel);
+            canvas.panel(x, y, size(canvas, view).width(), 26, RADIUS, theme.panel());
             int left = x + 3;
             for (int i = 0; i < view.combat().stock().size(); i++) {
                 int count = view.combat().stock().get(i);
@@ -512,7 +512,7 @@ public final class HudElements {
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             double charge = Math.clamp(view.combat().charge(), 0, 1);
-            canvas.panel(x, y, WIDTH, 5, 2, theme.panel);
+            canvas.panel(x, y, WIDTH, 5, 2, theme.panel());
             canvas.panel(x + 1, y + 1, Math.max(3, (int) Math.round((WIDTH - 2) * charge)), 3, 1,
                     Colors.mix(theme.text, theme.accent, charge));
         }
@@ -549,7 +549,7 @@ public final class HudElements {
                 return;
             }
             boolean ready = c.smash() > 0;
-            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel());
             int at = part(canvas, theme, number(c.fall()), "blocks", x + PAD, y, ready ? theme.text : theme.muted());
             if (ready) {
                 canvas.fill(at + 6, y + 4, 1, size.height() - 8, Colors.fade(theme.text, 0.25));
@@ -583,7 +583,7 @@ public final class HudElements {
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             double drawn = Math.clamp(view.combat().draw(), 0, 1);
-            canvas.panel(x, y, WIDTH, 5, 2, theme.panel);
+            canvas.panel(x, y, WIDTH, 5, 2, theme.panel());
             canvas.panel(x + 1, y + 1, Math.max(3, (int) Math.round((WIDTH - 2) * drawn)), 3, 1,
                     drawn >= 1 ? theme.accent : theme.text);
         }
@@ -620,7 +620,7 @@ public final class HudElements {
         @Override
         public void draw(Canvas canvas, GameView view, Theme theme, int x, int y) {
             Size size = size(canvas, view);
-            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel());
             int row = y + 1;
             for (GameView.Cooldown c : view.body().cooldowns()) {
                 canvas.textMiddle(c.name(), x + PAD, row, ROW - 3, theme.text, false);
@@ -674,7 +674,7 @@ public final class HudElements {
                 return;
             }
             Size size = size(canvas, view);
-            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel);
+            canvas.panel(x, y, size.width(), size.height(), RADIUS, theme.panel());
             canvas.panel(x + 3, y + 4, 2, size.height() - 8, 1, RED);
             for (int i = 0; i < all.size(); i++) {
                 canvas.textMiddle(all.get(i), x + PAD + 4, y + 2 + i * 13, 13, RED, true);
